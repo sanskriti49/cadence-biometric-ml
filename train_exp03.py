@@ -12,9 +12,7 @@ currently finds confusing, with extra focus on targeted impostors
   * Smarter triplets: each training batch embeds P users x G genuine trials
     (plus their impostor trials), then for every genuine anchor we pick
       - positive: the same user's trial that looks LEAST like the anchor
-      - negative: one that looks slightly MORE similar than the positive,
-        but not absurdly so ("semi-hard": harder than the positive, still
-        within one margin). Targeted impostors (same user's false_data)
+      - negative: a negative farther than the positive but within the margin. Targeted impostors (same user's false_data)
         are preferred; other users' trials fill the rest.
     Why semi-hard: random negatives give zero loss (no learning), while
     the very hardest negatives make training unstable. Semi-hard is the
@@ -33,9 +31,12 @@ Usage (in Colab):
       --epochs 35 --steps 32 --P 16 --G 4 --K 5
 """
 import argparse
-import pickle
+from hashlib import sha256
+import json
 import random
 import time
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -47,11 +48,6 @@ import torch.optim as optim
 from dataset_v2 import load_kmt_dataset_v2, KEY_MAX, MOUSE_MAX
 from model_v2 import MultimodalBiometricEncoderV2
 from train import compute_eer
-
-CACHE_V3 = Path("kmt_cache_v3.pkl")
-OUT_PTH = Path("kmt_multimodal_siamese_exp03.pth")
-BEST_PTH = Path("kmt_multimodal_siamese_exp03_best.pth")
-
 
 def build_index_v2(samples):
     gen, imp = {}, {}
@@ -189,7 +185,22 @@ def main():
     ap.add_argument("--K", type=int, default=5)
     ap.add_argument("--eval_every", type=int, default=1)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--output-dir", type=Path)
+    ap.add_argument("--architecture", choices=("v2", "packed"), default="v2")
+    ap.add_argument("--fusion", choices=("uniform", "quality"), default="uniform")
+    ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--eval-test", action="store_true")
+    ap.add_argument("--app-repo", type=Path, default=Path(__file__).resolve().parent.parent /
+                    "behavioral-biometric-authentication")
     a = ap.parse_args()
+    if min(a.epochs, a.steps, a.eval_every, a.threads) < 1 or a.P < 2 or a.G < 2:
+        ap.error("positive run sizes are required, with at least two users and two genuine trials")
+    if not 1 <= a.K <= 9 or not 0 <= a.target_frac <= 1 or a.lr <= 0 or a.margin <= 0:
+        ap.error("invalid enrollment count, target fraction, learning rate or margin")
+    output = a.output_dir or Path("runs") / datetime.now(timezone.utc).strftime("exp03-%Y%m%dT%H%M%S%fZ")
+    if output.exists():
+        ap.error("output directory already exists")
+    torch.set_num_threads(a.threads)
 
     random.seed(a.seed)
     np.random.seed(a.seed)
@@ -197,24 +208,19 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"[*] Exp03 device: {device}")
 
-    cfg = {"key_max": KEY_MAX, "mouse_max": MOUSE_MAX, "data": str(a.data)}
-    t0 = time.time()
-    if CACHE_V3.exists():
-        with open(CACHE_V3, "rb") as f:
-            blob = pickle.load(f)
-        assert blob.get("config") == cfg, \
-            f"Stale {CACHE_V3}: config changed {blob.get('config')} vs {cfg}; delete it."
-        all_samples = blob["samples"]
-        print(f"[*] Loaded {len(all_samples)} v2 trials from cache ({time.time()-t0:.1f}s)")
-    else:
-        raw = Path(a.data)
-        assert raw.exists(), f"Dataset folder not found: {raw}"
-        all_samples, _ = load_kmt_dataset_v2(raw)
-        with open(CACHE_V3, "wb") as f:
-            pickle.dump({"config": cfg, "samples": all_samples}, f)
-        print(f"[*] Parsed {len(all_samples)} v2 trials from JSON ({time.time()-t0:.1f}s), cached.")
-
-    # Same 52/16/20 subject-disjoint split as the baseline (same seed, same math).
+    raw = Path(a.data)
+    files = sorted(raw.glob("raw_kmt_user_*.json"))
+    if len(files) != 88:
+        ap.error("expected all 88 KMT account files")
+    data_hash = sha256()
+    for file in files:
+        data_hash.update(file.name.encode())
+        data_hash.update(sha256(file.read_bytes()).digest())
+    all_samples, _ = load_kmt_dataset_v2(raw)
+    output.mkdir(parents=True, exist_ok=False)
+    best_path = output / "best.pth"
+    # This is account-owner-disjoint. The raw data does not identify actual
+    # typists for targeted impostor recordings.
     all_users = sorted({s.user_idx for s in all_samples})
     random.shuffle(all_users)
     n = len(all_users)
@@ -224,16 +230,23 @@ def main():
     te = set(all_users[n_tr + n_va:])
     pick = lambda S: [s for s in all_samples if s.user_idx in S]
     train_s, val_s, test_s = pick(tr), pick(va), pick(te)
-    print(f"[*] Split: {len(tr)} train | {len(va)} val | {len(te)} test users (subject-disjoint)")
+    print(f"[*] Split: {len(tr)} train | {len(va)} val | {len(te)} test users (account-owner-disjoint; actual typist overlap unknown)")
 
     index = build_index_v2(train_s)
-    model = MultimodalBiometricEncoderV2(128).to(device)
+    if a.architecture == "packed":
+        sys.path.insert(0, str(a.app_repo.resolve()))
+        from ml.browser_v1.encoder import BehavioralEncoder
+
+        model = BehavioralEncoder(key_features=4, fusion=a.fusion).to(device)
+    else:
+        model = MultimodalBiometricEncoderV2(128).to(device)
     opt = optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = optim.lr_scheduler.CosineAnnealingLR(opt, T_max=a.epochs)
     loss_fn = nn.TripletMarginLoss(margin=a.margin, p=2.0)
 
     print("\n" + "=" * 66 + "\n  EXP03: MASKED ENCODER + IMPOSTOR-AWARE MINING\n" + "=" * 66)
     best_auc, best_ep = -1.0, -1
+    history = []
     for ep in range(1, a.epochs + 1):
         te0 = time.time()
         model.train()
@@ -261,41 +274,37 @@ def main():
             yv, sv = evaluate_few_shot_v2(model, val_s, a.K, device)
             eer, _, auc = compute_eer(yv, sv)
             msg += f" | Val EER: {eer*100:5.2f}% | Val AUC: {auc:.3f}"
+            history.append({"epoch": ep, "val_auc": auc, "val_eer": eer,
+                            "targeted_negative_fraction": float(np.mean(tfrac))})
             if auc > best_auc:
                 best_auc, best_ep = auc, ep
-                torch.save(model.state_dict(), BEST_PTH)
+                torch.save(model.state_dict(), best_path)
         print(msg + f" | lr {opt.param_groups[0]['lr']:.2e} | {time.time()-te0:.1f}s",
               flush=True)
 
-    model.load_state_dict(torch.load(BEST_PTH, map_location=device))
+    model.load_state_dict(torch.load(best_path, map_location=device, weights_only=True))
     print(f"[*] Restored best-val checkpoint: epoch {best_ep} (val AUC {best_auc:.4f})")
     yv, sv = evaluate_few_shot_v2(model, val_s, a.K, device)
     v_eer, thr_val, v_auc = compute_eer(yv, sv)
-    yt, st = evaluate_few_shot_v2(model, test_s, a.K, device)
-    t_eer, _, t_auc = compute_eer(yt, st)
-    far = float(np.mean(st[yt == 0] >= thr_val))
-    frr = float(np.mean(st[yt == 1] < thr_val))
-
-    print("\n" + "=" * 66 +
-          f"\n  EXP03 UNSEEN TEST USERS ({len(te)}), K={a.K} few-shot (best-val ep {best_ep})\n" +
-          "=" * 66)
-    print(f"Val:   EER {v_eer*100:.2f}% | AUC {v_auc:.4f}")
-    print(f"Test:  EER {t_eer*100:.2f}% | AUC {t_auc:.4f}")
-    print(f"At val-tuned threshold {thr_val:.3f}: FAR {far*100:.2f}% | FRR {frr*100:.2f}")
-    torch.save(model.state_dict(), OUT_PTH)
-    print(f"[*] Saved {BEST_PTH} and {OUT_PTH} (baseline pth untouched)")
-
-    print(f"\n  FROZEN-MODEL K-SWEEP (no retraining):")
-    print(f"{'K':>3} | {'Test EER':>8} | {'AUC':>7} | {'FAR':>7} | {'FRR':>7} | {'thr(V)':>7}")
-    for K in (1, 3, 5, 7, 9):
-        yv2, sv2 = evaluate_few_shot_v2(model, val_s, K, device)
-        _, thr, _ = compute_eer(yv2, sv2)
-        yt2, st2 = evaluate_few_shot_v2(model, test_s, K, device)
-        eer, _, auc = compute_eer(yt2, st2)
-        far2 = float(np.mean(st2[yt2 == 0] >= thr))
-        frr2 = float(np.mean(st2[yt2 == 1] < thr))
-        print(f"{K:>3} | {eer*100:7.2f}% | {auc:.4f} | "
-              f"{far2*100:6.2f}% | {frr2*100:6.2f}% | {thr:.3f}")
+    report = {
+        "architecture": a.architecture, "fusion": a.fusion, "device": device,
+        "pytorch": torch.__version__, "settings": vars(a), "dataset_sha256": data_hash.hexdigest(),
+        "weight_sha256": sha256(best_path.read_bytes()).hexdigest(),
+        "protocol": "historical-fixed-enrollment-owner-disjoint",
+        "actual_typist_overlap": "unknown",
+        "split": {"train": sorted(tr), "validation": sorted(va), "test": sorted(te)},
+        "windows": [KEY_MAX, MOUSE_MAX], "history": history,
+        "best_epoch": best_ep, "validation": {"eer": v_eer, "auc": v_auc, "threshold": thr_val},
+    }
+    if a.eval_test:
+        yt, st = evaluate_few_shot_v2(model, test_s, a.K, device)
+        t_eer, _, t_auc = compute_eer(yt, st)
+        report["test"] = {"eer": t_eer, "auc": t_auc,
+                          "far": float(np.mean(st[yt == 0] >= thr_val)),
+                          "frr": float(np.mean(st[yt == 1] < thr_val))}
+    (output / "run.json").write_text(json.dumps(report, indent=2, default=str) + "\n",
+                                     encoding="utf-8")
+    print(f"[*] Run saved at {output}")
 
 
 if __name__ == "__main__":

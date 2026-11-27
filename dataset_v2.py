@@ -38,7 +38,8 @@ def _counted_key_matrix(events, max_len: int):
     mat = process_key_events(events, max_len=max_len)
     n_press = 0
     for e in events:
-        if isinstance(e, dict) and str(e.get("Event", "")).lower() == "pressed":
+        if (isinstance(e, dict) and "Epoch" in e and "Key" in e
+                and str(e.get("Event", "")).lower() == "pressed"):
             n_press += 1
     return mat, min(n_press, max_len)
 

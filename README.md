@@ -10,13 +10,15 @@
 
 ---
 
+See the [research protocol](RESEARCH_PROTOCOL.md) for the historical reproduction and the development-only modality, fusion, and embedding comparisons. The original benchmark and its local reproduction already used the 20-owner test partition. The current diagnostics exclude those records. Browser-native accuracy awaits genuine volunteer data.
+
 ## 📌 Project Overview
 
-This repository implements an end-to-end open-set few-shot behavioral biometric verification pipeline. Instead of relying solely on passwords, the system verifies users based on **how they type and move their mouse**.
+This research repository trains and evaluates models that compare an enrolled account's typing and pointer dynamics with later probes on the KMT task.
 
 * **Dataset:** CyberSignature KMT Dataset ([Mendeley Data, DOI: 10.17632/fnf8b85kr6.1](https://data.mendeley.com/datasets/fnf8b85kr6/1)) — 88 participants, 1,760 total trials.
-* **Strict Evaluation Protocol:** 52 train / 16 validation / 20 test users. **Test identities are strictly unseen during training** (zero leakage).
-* **Few-Shot Enrollment:** A new user is enrolled using only **$K = 5$ genuine samples** to form a behavioral profile centroid.
+* **Historical evaluation:** 52 train / 16 validation / 20 test card owners. Actual typist overlap in impostor trials is unresolved.
+* **Few-shot enrollment:** The historical primary setting averages **$K = 5$ genuine samples** into an account centroid. The development protocol compares several enrollment sizes.
 
 ```
 Keystrokes (Dwell, Flight RP/PP) ──► 1D-CNN + BiGRU ──┐
@@ -26,9 +28,9 @@ Mouse Trajectory (Δx, Δy, v, a)  ──► 1D-CNN + BiGRU ──┘
 
 ---
 
-## 🚀 Benchmark Results
+## 🚀 Historical Benchmark Results
 
-Evaluated on **20 strictly unseen test users** with decision thresholds calibrated on validation identities:
+Historical results on **20 held-out test card owners** with validation-selected thresholds. [Local re-scoring](RESEARCH_PROTOCOL.md#local-results) reproduced EXP-03 and found discrepancies for the local EXP-01 and EXP-02 artifacts.
 
 | Experiment | Pipeline Details | Test EER | ROC-AUC | Test FAR | Test FRR | Threshold ($\tau^*$) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -53,8 +55,8 @@ As enrollment samples increase, the behavioral profile stabilizes rapidly:
 ## 💡 Key Architectural Improvements (EXP-03)
 
 1. **Masked Temporal Pooling:** Evaluates only valid interaction frames and eliminates zero-padding dilution.
-2. **Extended Temporal Windows:** Expanded keystroke window to 96 and mouse window to 256 to cover the complete web transaction.
-3. **Semi-Hard Targeted-Impostor Mining:** Enforces a 50% quota of targeted impostor trials (`false_data`), penalizing mimics who type the exact same text and cutting baseline error in half.
+2. **Extended Temporal Windows:** Expanded keystroke window to 96 and mouse window to 256. Longer sequences are truncated.
+3. **Semi-Hard Targeted-Impostor Mining:** Uses a 50% default probability for the targeted impostor pool. The reported gain combines this with other encoder and training changes.
 4. **LayerNorm & Modality Gate:** Replaced batch-dependent BatchNorm with LayerNorm and dynamic softmax weighting between modalities.
 
 ---

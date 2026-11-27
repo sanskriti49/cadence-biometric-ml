@@ -27,7 +27,7 @@ from dataset import load_kmt_dataset, KMTSample
 from model import MultimodalBiometricEncoder
 
 CACHE = Path("kmt_cache_v2.pkl")
-CHECKPOINT_PATH = Path("kmt_multimodal_siamese_exp03.pth")
+CHECKPOINT_PATH = Path("kmt_multimodal_siamese_exp03_legacy_mining.pth")
 
 
 def compute_eer(y_true: np.ndarray, y_scores: np.ndarray) -> Tuple[float, float, float]:
@@ -163,6 +163,8 @@ def evaluate_few_shot(model, samples, K=5, device="cpu"):
 
 
 def main():
+    if CHECKPOINT_PATH.exists():
+        raise FileExistsError(f"Checkpoint already exists: {CHECKPOINT_PATH}")
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="C:/Users/sansk/Downloads/behaviour_biometrics_dataset/raw_kmt_dataset")
     ap.add_argument("--epochs", type=int, default=30)
