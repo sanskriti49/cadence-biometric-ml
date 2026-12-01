@@ -2,7 +2,7 @@
 Phase 15B — DB-aware readiness endpoint (``GET /health/ready``).
 
 Readiness checks PostgreSQL availability with a lightweight ``SELECT 1`` and
-reports the ML service's current load state WITHOUT forcing a load. PostgreSQL
+reports whether the encoder is loaded WITHOUT forcing a load. PostgreSQL
 being configured-but-unreachable produces the structured ``503
 database_unavailable`` envelope. ``/health`` (liveness) stays a zero-I/O
 constant ``200`` and is regressed here.
@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from backend.app.config import Settings
 from backend.app.main import create_app
 from backend.app.routes import health as health_module
-from backend.app.services.ml_service import BehavioralMLService
+from types import SimpleNamespace
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
@@ -30,25 +30,12 @@ requires_database = pytest.mark.skipif(
 )
 
 
-class _StubVerifier:
-    embedding_dim = 8
-
-
 def _machine(probe=True, database_url="postgresql://u:p@db:5432/db", *, loaded=False, monkeypatch=None):
-    """Build an app whose readiness probe returns ``probe``."""
+    """Build an app whose readiness probe returns ``probe`` and whose encoder state is ``loaded``."""
     if monkeypatch is not None:
         monkeypatch.setattr(health_module, "default_database_probe", lambda url: bool(probe))
-    settings = Settings(environment="test", database_url=database_url)
-    app = create_app(settings)
-    service = BehavioralMLService(
-        settings,
-        verifier_factory=lambda s: _StubVerifier(),
-        preprocessing_loader=lambda s: (None, None, {"artifact": "behavioral-preprocessing", "artifact_version": 1}),
-        verification_config_loader=lambda s: {"artifact": "verification-config", "calibration": {"threshold": 1.0}},
-    )
-    if loaded:
-        service.load()
-    app.state.ml_service = service
+    app = create_app(Settings(environment="test", database_url=database_url))
+    app.state.cadence = SimpleNamespace(scoring=SimpleNamespace(loaded=loaded), close=lambda: None)
     return app
 
 
@@ -61,14 +48,14 @@ class TestReadinessHealthy:
             body = response.json()
             assert body["status"] == "ok"
             assert body["database"] == "ok"
-            assert body["ml"] == "not_loaded"
+            assert body["model"] == "not_loaded"
 
-    def test_ready_ok_with_ml_loaded(self, monkeypatch):
+    def test_ready_ok_with_model_loaded(self, monkeypatch):
         app = _machine(probe=True, loaded=True, monkeypatch=monkeypatch)
         with TestClient(app) as client:
             body = client.get("/health/ready").json()
             assert body["database"] == "ok"
-            assert body["ml"] == "loaded"
+            assert body["model"] == "loaded"
 
     def test_ready_not_configured_database_is_ok(self, monkeypatch):
         app = _machine(probe=True, database_url="", monkeypatch=monkeypatch)
@@ -76,7 +63,7 @@ class TestReadinessHealthy:
             response = client.get("/health/ready")
             assert response.status_code == 200
             assert response.json()["database"] == "not_configured"
-            assert response.json()["ml"] == "not_loaded"
+            assert response.json()["model"] == "not_loaded"
 
 
 class TestReadinessDatabaseUnavailable:
@@ -131,7 +118,7 @@ class TestReadinessVersioned:
         with TestClient(app) as client:
             assert client.get("/api/v1/health/ready").status_code == 200
             assert client.get("/api/v1/health/ready").json()["database"] == "ok"
-            assert client.get("/api/v1/health/ready").json()["ml"] == "not_loaded"
+            assert client.get("/api/v1/health/ready").json()["model"] == "not_loaded"
 
     def test_versioned_ready_503_on_database_down(self, monkeypatch):
         app = _machine(probe=False, monkeypatch=monkeypatch)

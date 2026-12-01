@@ -26,6 +26,7 @@ from backend.app.repositories.user_repository import (
     UserRecord,
     UserRepository,
     UsernameExistsError,
+    login_key,
 )
 
 
@@ -37,6 +38,7 @@ class InMemoryUserRepository(UserRepository):
         self._by_id: Dict[str, UserRecord] = {}
         self._lock = threading.RLock()
         self._revoked: Dict[tuple[str, str], int] = {}
+        self._failures: Dict[bytes, tuple[int, float, float]] = {}
 
     def create(self, user: UserRecord) -> UserRecord:
         if not isinstance(user, UserRecord):
@@ -74,6 +76,24 @@ class InMemoryUserRepository(UserRepository):
         with self._lock:
             return username in self._by_username
 
+    def login_retry_after(self, username: str) -> int:
+        with self._lock:
+            _, _, locked_until = self._failures.get(login_key(username), (0, 0., 0.))
+            return max(0, int(locked_until - time() + .999))
+
+    def record_login_failure(self, username: str, max_failures: int, lockout_seconds: int) -> None:
+        key, now = login_key(username), time()
+        with self._lock:
+            failures, first, _ = self._failures.get(key, (0, now, 0.))
+            if now - first > lockout_seconds:
+                failures, first = 0, now
+            failures += 1
+            self._failures[key] = (failures, first, now + lockout_seconds if failures >= max_failures else 0.)
+
+    def clear_login_failures(self, username: str) -> None:
+        with self._lock:
+            self._failures.pop(login_key(username), None)
+
     def count(self) -> int:
         """Number of stored users (test/ops introspection)."""
         with self._lock:
@@ -86,6 +106,7 @@ class InMemoryUserRepository(UserRepository):
             self._by_username.clear()
             self._by_id.clear()
             self._revoked.clear()
+            self._failures.clear()
             return n
 
 

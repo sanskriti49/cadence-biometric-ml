@@ -1,0 +1,159 @@
+{
+ "schema": "cadence-live-pipeline-evaluation-v1",
+ "dataset": "KMT 10.17632/fnf8b85kr6.1 (true_data only)",
+ "dataset_sha256": "152e34fbfad2a1b5b31b3a9e9c31fcce4a367ea19659e9b7d7bf3d448966dcc9",
+ "model_id": "e1bd0eb87711f20c39557d68713dd8c48538a6e6c6519fa13339fc71dc86908b",
+ "split_seed": 2026,
+ "protocol": "This evaluates the code that runs in the API (``ml.cadence.scoring`` and\n``ml.cadence.policy``), not a research proxy:",
+ "selection": {
+  "split": "calibration (12 actors)",
+  "max_genuine_flag_rate": 0.05,
+  "chosen": {
+   "personal_k": 1.5,
+   "floor_spreads": 0.5,
+   "keyboard_weight": 1.0,
+   "suspicious_below": 0.34
+  },
+  "chosen_calibration_result": {
+   "actors": 12,
+   "failed_to_enroll": 0,
+   "windows": {
+    "genuine_windows": 167,
+    "impostor_windows": 1837,
+    "coverage": 0.9382022471910112,
+    "auc": 0.9032463108622169,
+    "eer": 0.16793685356559607,
+    "genuine_flagged_suspicious": 0.04790419161676647,
+    "impostor_flagged_suspicious": 0.6619488296135003,
+    "impostor_accepted_genuine_like": 0.19052803483941208
+   },
+   "sessions": {
+    "genuine_sessions": 12,
+    "genuine_active_minutes": 44.5,
+    "false_restriction_rate": 0.0,
+    "false_restrictions_per_active_hour": 0.0,
+    "takeover_sessions": 132,
+    "detection_rate": 0.7651515151515151,
+    "restricted_before_handover": 0.0,
+    "median_detection_seconds": 45,
+    "p90_detection_seconds": 120.0
+   }
+  },
+  "best_population_threshold": {
+   "personal_k": null,
+   "floor_spreads": null,
+   "keyboard_weight": 2.0,
+   "suspicious_below": 0.34
+  },
+  "grid_size": 156
+ },
+ "held_out_test": {
+  "chosen_pipeline": {
+   "actors": 16,
+   "failed_to_enroll": 2,
+   "windows": {
+    "genuine_windows": 231,
+    "impostor_windows": 3577,
+    "coverage": 0.8634920634920635,
+    "auc": 0.8600558885714044,
+    "eer": 0.21201531671198992,
+    "genuine_flagged_suspicious": 0.03463203463203463,
+    "impostor_flagged_suspicious": 0.5770198490355046,
+    "impostor_accepted_genuine_like": 0.26195135588481966
+   },
+   "sessions": {
+    "genuine_sessions": 14,
+    "genuine_active_minutes": 62.2,
+    "false_restriction_rate": 0.0,
+    "false_restrictions_per_active_hour": 0.0,
+    "takeover_sessions": 182,
+    "detection_rate": 0.7362637362637363,
+    "restricted_before_handover": 0.0,
+    "median_detection_seconds": 45.0,
+    "p90_detection_seconds": 150.0
+   }
+  },
+  "population_threshold_pipeline": {
+   "actors": 16,
+   "failed_to_enroll": 2,
+   "windows": {
+    "genuine_windows": 231,
+    "impostor_windows": 3577,
+    "coverage": 0.8634920634920635,
+    "auc": 0.8551483927497346,
+    "eer": 0.22319363610948736,
+    "genuine_flagged_suspicious": 0.10822510822510822,
+    "impostor_flagged_suspicious": 0.6801789208834219,
+    "impostor_accepted_genuine_like": 0.15040536762650267
+   },
+   "sessions": {
+    "genuine_sessions": 14,
+    "genuine_active_minutes": 62.2,
+    "false_restriction_rate": 0.0,
+    "false_restrictions_per_active_hour": 0.0,
+    "takeover_sessions": 182,
+    "detection_rate": 0.8846153846153846,
+    "restricted_before_handover": 0.0,
+    "median_detection_seconds": 45,
+    "p90_detection_seconds": 120.0
+   }
+  },
+  "shipped_defaults": {
+   "actors": 16,
+   "failed_to_enroll": 2,
+   "windows": {
+    "genuine_windows": 231,
+    "impostor_windows": 3577,
+    "coverage": 0.8634920634920635,
+    "auc": 0.8600558885714044,
+    "eer": 0.21201531671198992,
+    "genuine_flagged_suspicious": 0.03463203463203463,
+    "impostor_flagged_suspicious": 0.5770198490355046,
+    "impostor_accepted_genuine_like": 0.26195135588481966
+   },
+   "sessions": {
+    "genuine_sessions": 14,
+    "genuine_active_minutes": 62.2,
+    "false_restriction_rate": 0.0,
+    "false_restrictions_per_active_hour": 0.0,
+    "takeover_sessions": 182,
+    "detection_rate": 0.7362637362637363,
+    "restricted_before_handover": 0.0,
+    "median_detection_seconds": 45.0,
+    "p90_detection_seconds": 150.0
+   }
+  },
+  "previous_statistical_model": {
+   "actors": 16,
+   "failed_to_enroll": 2,
+   "windows": {
+    "genuine_windows": 117,
+    "impostor_windows": 1521,
+    "coverage": 0.37142857142857144,
+    "auc": 0.788814151733284,
+    "eer": 0.27383300460223536,
+    "genuine_flagged_suspicious": 0.0,
+    "impostor_flagged_suspicious": 0.04667981591058514,
+    "impostor_accepted_genuine_like": 0.4437869822485207
+   },
+   "sessions": {
+    "genuine_sessions": 14,
+    "genuine_active_minutes": 62.2,
+    "false_restriction_rate": 0.0,
+    "false_restrictions_per_active_hour": 0.0,
+    "takeover_sessions": 182,
+    "detection_rate": 0.02197802197802198,
+    "restricted_before_handover": 0.0,
+    "median_detection_seconds": 217.5,
+    "p90_detection_seconds": 402.00000000000006
+   }
+  }
+ },
+ "limitations": [
+  "KMT owners were recorded in one sitting. Cross-day drift is not measured.",
+  "KMT is a fixed card-entry form, not free text in a browser.",
+  "Impostors are other actors' genuine trials, not deliberate imitation.",
+  "Twelve calibration and sixteen test actors give wide uncertainty on every rate.",
+  "Session replays reuse each owner's probe windows across all takeover pairs."
+ ]
+}

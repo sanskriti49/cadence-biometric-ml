@@ -39,7 +39,7 @@ from backend.app.auth.security import create_access_token, hash_password, verify
 from backend.app.dependencies import get_settings, get_user_repository
 from backend.app.errors import AppError
 from backend.app.repositories.user_repository import UserRecord, UserRepository
-from backend.app.services.profile_store import utc_now
+from backend.app.repositories.errors import utc_now
 
 
 # Fixed dummy verifier, generated from random input. A login with no user
@@ -101,6 +101,10 @@ def build_versioned_router(prefix: str) -> APIRouter:
         repository: UserRepository = Depends(get_user_repository),  # noqa: B008
         settings=Depends(get_settings),  # noqa: B008
     ) -> TokenResponse:
+        retry_after = repository.login_retry_after(payload.username)
+        if retry_after:
+            raise AppError("too_many_attempts", "Too many sign-in attempts. Wait a few minutes and try again.",
+                           429, headers={"Retry-After": str(retry_after)})
         user = repository.get_by_username(payload.username)
         acquire_password_slot()
         try:
@@ -108,9 +112,16 @@ def build_versioned_router(prefix: str) -> APIRouter:
         finally:
             password_slots.release()
         if user is None or not valid:
+            repository.record_login_failure(payload.username, settings.login_max_failures,
+                                            settings.login_lockout_seconds)
             raise InvalidCredentialsError()
+        repository.clear_login_failures(payload.username)
         token = create_access_token(settings, subject=user.id)
         return TokenResponse(access_token=token, token_type="bearer")
+
+    @api.get("/auth/me", summary="Return the signed-in account")
+    def _me(user: CurrentUser = Depends(get_current_user)) -> dict:
+        return {"id": user.id, "username": user.username}
 
     @api.post("/auth/logout", status_code=204, response_class=Response,
               summary="Revoke the current bearer session")

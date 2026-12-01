@@ -1,30 +1,30 @@
 import { useAuth } from "../auth.js";
 import Emblem from "../landing/Emblem.jsx";
-import { Link } from "../router.jsx";
+import { Link, useLocation } from "react-router";
+import ThemeToggle from "./ThemeToggle.jsx";
 import "./public-access.css";
 
-export default function PublicHeader({ landing = false }) {
+export default function PublicHeader() {
   const session = useAuth();
+  const { pathname } = useLocation();
 
   return (
-    <header className="public-header">
-      <div className="public-wrap public-header-inner">
-        <Link className="public-brand" to="/" aria-label="Cadence home">
-          <Emblem size={35} />
-          <span>Cadence</span>
+    <header className="public-header site-nav">
+      <div className="public-wrap site-nav-inner">
+        <Link className="site-nav-brand" to="/" aria-label="Cadence home">
+          <Emblem size={34} /><span>Cadence</span>
         </Link>
-        <nav className="public-nav" aria-label="Primary">
-          {landing && (
-            <>
-              <a className="public-nav-detail" href="#how-it-works">How it works</a>
-              <a className="public-nav-detail" href="#security">Privacy</a>
-            </>
-          )}
-          <Link to="/study">Study</Link>
-          {landing && <Link className="public-nav-signin" to={session ? "/risk-pilot" : "/login"}>
-            {session ? "Security" : "Sign in"}
-          </Link>}
+        <nav className="site-nav-switch public-nav-switch" aria-label="Primary">
+          <Link to="/#how-it-works">How it works</Link>
+          <Link to="/#security">Privacy</Link>
         </nav>
+        <div className="site-nav-actions">
+          <ThemeToggle />
+          <Link className="site-nav-action site-nav-action--accent" to={session ? "/app" : "/login"}
+            aria-current={!session && pathname === "/login" ? "page" : undefined}>
+            {session ? "Open Cadence" : "Sign in"}
+          </Link>
+        </div>
       </div>
     </header>
   );

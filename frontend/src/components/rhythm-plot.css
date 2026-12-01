@@ -1,0 +1,79 @@
+.rhythm-plot {
+  --plot-gutter: 4.2rem;
+  --plot-cell: #22233c;
+  --signal-keyboard: #dbf89b;
+  --signal-pointer: #bdabff;
+  position: relative;
+  color: #b9b4cf;
+  border-block: 1px solid #34354f;
+  background: #121325;
+  isolation: isolate;
+}
+.rhythm-lane {
+  --trace-ink: var(--signal-keyboard);
+  display: grid;
+  grid-template-columns: var(--plot-gutter) minmax(0, 1fr);
+  align-items: center;
+  min-height: 4rem;
+}
+.rhythm-lane + .rhythm-lane { border-top: 1px solid #34354f; }
+.rhythm-lane[data-kind="pointer"] { --trace-ink: var(--signal-pointer); }
+.rhythm-lane-label {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  border-right: 1px solid #34354f;
+  color: var(--trace-ink);
+  font: .76rem/1.2 var(--cadence-mono);
+}
+.rhythm-track {
+  position: relative;
+
+  height: 100%;
+  min-height: inherit;
+  background:
+    linear-gradient(transparent calc(50% - .5px), #444562 calc(50% - .5px) calc(50% + .5px), transparent 0),
+    repeating-linear-gradient(90deg, var(--plot-cell) 0 1px, transparent 1px 12.5%);
+}
+.rhythm-slots {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(48, minmax(0, 1fr));
+  gap: 1px;
+  align-items: center;
+}
+.rhythm-slots > i {
+  height: 77%;
+  border-radius: 1px;
+  background: var(--trace-ink);
+  opacity: 0;
+  transform: scaleY(var(--amplitude));
+  transition: transform 220ms cubic-bezier(.18, .75, .3, 1.15), opacity 130ms ease-out;
+}
+.rhythm-slots > .has-input { opacity: .95; }
+.rhythm-sweep {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  width: 1px;
+  pointer-events: none;
+  background: #f4efff;
+  box-shadow: -4px 0 12px 1px #bda6ff90;
+  transition: left 125ms linear;
+}
+.rhythm-sweep::before {
+  content: "";
+  position: absolute;
+  inset: 0 -2px auto;
+  height: 5px;
+  background: #f4efff;
+}
+@media (max-width: 29rem) {
+  .rhythm-plot { --plot-gutter: 3.8rem; }
+  .rhythm-lane { min-height: 3.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rhythm-slots > i { transition: none; }
+  .rhythm-sweep { display: none; }
+}

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
 from backend.app.main import create_app
-from tests.auth_testing import settings as auth_settings
+from tests.auth_testing import CADENCE, settings as auth_settings
 
 
 def _app_with_error_routes():
@@ -139,12 +139,12 @@ def test_method_not_allowed_is_structured(client):
 
 
 def test_protected_post_routes_exist(client):
-    # The ML routes exist; authentication is evaluated before request-body
+    # The Cadence routes exist; authentication is evaluated before request-body
     # validation, so an unauthenticated empty-body POST is a structured 401
-    # (never a 404).
-    auth_app = create_app(auth_settings())
+    # (never a 404). No database connection is made for a missing token.
+    auth_app = create_app(auth_settings(**CADENCE))
     with TestClient(auth_app) as auth_client:
-        for endpoint in ("/api/v1/enrollment", "/api/v1/verification"):
+        for endpoint in ("/api/v1/cadence/window", "/api/v1/cadence/profile", "/api/v1/cadence/note"):
             response = auth_client.post(endpoint)
             assert response.status_code == 401
             assert response.json()["error"]["code"] == "authentication_required"

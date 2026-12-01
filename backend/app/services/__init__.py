@@ -1,3 +1,1 @@
-"""Phase 9B backend services (ML service + in-memory profile store)."""
-
-__all__: list = []
+"""Application services: behavioral scoring and profile encryption."""

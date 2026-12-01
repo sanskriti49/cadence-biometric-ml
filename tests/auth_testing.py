@@ -21,12 +21,22 @@ TEST_JWT_SECRET = "phase11-test-secret-" + "X9" * 24
 VALID_PASSWORD = "CorrectHorseBatteryStaple!1"
 VALID_PASSWORD_2 = "Another.Completely-Different.Pass!42"
 
+# A complete, local-development Cadence configuration. No database connection is
+# opened until a route needs one.
+CADENCE = {
+    "environment": "test", "jwt_secret_key": TEST_JWT_SECRET,
+    "database_url": "postgresql://cadence:unused@127.0.0.1:1/cadence",
+    "origin": "http://localhost:5173", "cors_origins": ("http://localhost:5173",),
+    "profile_key": "fXqhzJZ4mBkm0bS-bN3pV3yJ2Sx7nK3QqD1o6lK2aQ8=",
+}
+
 REGISTER = "/api/v1/auth/register"
 LOGIN = "/api/v1/auth/login"
 
 
 def settings(**overrides) -> Settings:
     """Test ``Settings`` with auth enabled via :data:`TEST_JWT_SECRET`."""
+    overrides = dict(overrides)
     overrides.setdefault("environment", "test")
     overrides.setdefault("jwt_secret_key", TEST_JWT_SECRET)
     return Settings(**overrides)

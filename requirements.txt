@@ -44,3 +44,4 @@ argon2-cffi>=23.1.0
 # docker-compose (provided by Docker tooling, not pip)
 # Optional browser risk pilot, via the same backend image.
 webauthn==2.7.1
+cryptography>=42.0.0   # Fernet encryption of behavioral profiles

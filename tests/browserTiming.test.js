@@ -52,30 +52,3 @@ test("practice progress counts each accepted move once across repeated reads", (
   assert.deepEqual(capture.signalProgress(), { typing: 100, movement: 16, keyPairs: 8, pointerMoves: 2 });
   assert.deepEqual(createTimingCapture(0).signalProgress(), { typing: 0, movement: 0, keyPairs: 0, pointerMoves: 0 });
 });
-
-test("task cards restrict enrollments to the typist and single-mode exports drop the other stream", async () => {
-  const { parseStudyCard, prepareStudyRecording } = await import("../frontend/src/lib/studyCard.js");
-  const card = { format: "browser-study-task-card-v1", typist: "p-abcdefgh",
-    tasks: [{ visit: 2, account: "p-abcdefgh", phase: "enrollment", condition: "keyboard", attempts: 2 }] };
-  assert.equal(parseStudyCard(JSON.stringify(card)).typist, card.typist);
-  card.tasks[0].account = "p-ijklmnop";
-  assert.throws(() => parseStudyCard(JSON.stringify(card)), /valid study task card/);
-  const recording = { schema_version: "browser-timing-v1",
-    keyboard: Array.from({ length: 8 }, (_, i) => ({ start_ms: i * 50, end_ms: i * 50 + 25 })),
-    pointer: [{ at_ms: 3, x: .2, y: .3, kind: "move" }] };
-  assert.equal(prepareStudyRecording(recording, "keyboard").recording.pointer.length, 0);
-  assert.equal(prepareStudyRecording(recording, "keyboard").keep, true);
-  assert.equal(prepareStudyRecording(recording, "pointer").keep, false);
-  assert.equal(prepareStudyRecording(recording, "desktop").keep, true);
-  assert.equal(prepareStudyRecording(recording, "desktop", true).keep, false);
-  const trace = Array.from({ length: 13 }, (_, i) => ({ at_ms: 3 + i * 25, x: i / 20, y: .3, kind: "move" }));
-  assert.equal(prepareStudyRecording({ ...recording, pointer: trace }, "desktop", true).keep, true);
-  assert.equal(prepareStudyRecording({ ...recording, keyboard: [] }, "autofill").keep, true);
-});
-test("insufficient pilot windows cannot display optimistic guidance", async () => {
-  const { observations, resultGuidance, pilotErrorMessage } = await import("../frontend/src/lib/pilotPresentation.js");
-  assert.equal(observations.insufficient.label, "Insufficient evidence");
-  assert.match(resultGuidance({ observation: "insufficient", recommendation: "low_risk" }), /Try another practice window/);
-  assert.match(resultGuidance({ observation: "insufficient", recommendation: "step_up_suggested" }), /extra passkey check/);
-  assert.match(pilotErrorMessage({ name: "NotAllowedError" }), /prompt ended before verification/);
-});

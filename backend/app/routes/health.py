@@ -10,13 +10,11 @@ Two kinds of probes are exposed, each in a canonical (unversioned) and an
   Phase 15B.
 * ``GET /health/ready`` — readiness probe (Phase 15B). Checks the two things
   a load-balanced / orchestrated deployment needs before routing traffic:
-  PostgreSQL availability (a lightweight ``SELECT 1``) and the ML service's
-  current load state. The database check decides the status: 200 when the
+  PostgreSQL availability (a lightweight ``SELECT 1``) and whether the
+  encoder is loaded. The database check decides the status: 200 when the
   database is reachable (or deliberately not configured), otherwise the
-  structured ``503 database_unavailable`` envelope. The ``ml`` field reports
-  ``loaded``/``not_loaded`` from the (lazy, Phase 9B) ML service WITHOUT
-  forcing a load — readiness gives operators visibility without changing the
-  lazy-load semantics of the ML endpoints.
+  structured ``503 database_unavailable`` envelope. The ``model`` field reports
+  whether the lazily loaded encoder is in memory, without forcing a load.
 
 Unlike ``/health``, readiness is allowed to perform I/O. The probe never
 leaks SQL, connection strings, credentials, passwords, stack traces or
@@ -31,7 +29,7 @@ from typing import Dict, Tuple
 from fastapi import APIRouter, Request
 
 from backend.app.config import Settings
-from backend.app.dependencies import get_ml_service, get_settings
+from backend.app.dependencies import get_settings
 from backend.app.repositories.errors import DatabaseUnavailableError
 
 router = APIRouter(tags=["health"])
@@ -69,8 +67,8 @@ def read_health_ready(request: Request) -> Dict[str, str]:
     ``database`` is ``ok`` when the configured PostgreSQL is reachable,
     ``not_configured`` when no ``BBA_DATABASE_URL`` is set (the in-memory dev
     mode is a supported configuration), and drives a structured
-    ``503`` ``database_unavailable`` when configured but unreachable. ``ml``
-    mirrors :attr:`BehavioralMLService.is_loaded` and never forces a load.
+    ``503`` ``database_unavailable`` when configured but unreachable. ``model``
+    reports whether the encoder is loaded and never forces a load.
     """
     settings: Settings = get_settings(request)
     if not settings.database_url:
@@ -79,9 +77,9 @@ def read_health_ready(request: Request) -> Dict[str, str]:
         database = "ok" if default_database_probe(settings.database_url) else "unavailable"
     if database == "unavailable":
         raise DatabaseUnavailableError()
-    ml_service = get_ml_service(request)
-    ml = "loaded" if ml_service.is_loaded else "not_loaded"
-    return {"status": "ok", "database": database, "ml": ml}
+    cadence = getattr(request.app.state, "cadence", None)
+    model = "not_configured" if cadence is None else "loaded" if cadence.scoring.loaded else "not_loaded"
+    return {"status": "ok", "database": database, "model": model}
 
 
 @router.get("/health", summary="Health probe (canonical)", operation_id="read_health_canonical")

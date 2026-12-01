@@ -87,5 +87,25 @@ class UserRepository(ABC):
     def contains_username(self, username: str) -> bool:
         """Return whether a user exists for ``username``."""
 
+    # Sign-in throttling is keyed by a digest of the submitted username, so it
+    # applies equally to existing and unknown names and reveals neither.
+    @abstractmethod
+    def login_retry_after(self, username: str) -> int:
+        """Seconds until sign-in may be attempted again for ``username`` (0 = allowed)."""
 
-__all__ = ["UserRecord", "UserRepository", "UsernameExistsError"]
+    @abstractmethod
+    def record_login_failure(self, username: str, max_failures: int, lockout_seconds: int) -> None:
+        """Count a failed sign-in; pause further attempts after ``max_failures``."""
+
+    @abstractmethod
+    def clear_login_failures(self, username: str) -> None:
+        """Forget failures after a successful sign-in."""
+
+
+def login_key(username: str) -> bytes:
+    from hashlib import sha256
+
+    return sha256(b"cadence-login:" + username.casefold().encode("utf-8")).digest()
+
+
+__all__ = ["UserRecord", "UserRepository", "UsernameExistsError", "login_key"]

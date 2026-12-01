@@ -223,8 +223,13 @@ class TestSettingsValidation:
     def test_production_requires_secret(self):
         with pytest.raises(ValueError, match="BBA_JWT_SECRET_KEY"):
             Settings(environment="production")
-        # A strong secret satisfies production validation.
-        assert Settings(environment="production", jwt_secret_key=TEST_JWT_SECRET)
+        # A strong secret plus the full HTTPS Cadence configuration satisfies production validation.
+        with pytest.raises(ValueError, match="BBA_ORIGIN"):
+            Settings(environment="production", jwt_secret_key=TEST_JWT_SECRET)
+        assert Settings(environment="production", jwt_secret_key=TEST_JWT_SECRET,
+                        database_url="postgresql://u:p@db/x", origin="https://cadence.example",
+                        cors_origins=("https://cadence.example",),
+                        profile_key="A" * 43 + "=")
 
     def test_algorithm_is_hs256_only(self):
         with pytest.raises(ValueError, match="jwt_algorithm"):

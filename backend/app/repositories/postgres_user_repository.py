@@ -49,7 +49,7 @@ from backend.app.repositories.errors import (
     DatabaseOperationError,
     DatabaseUnavailableError,
 )
-from backend.app.repositories.postgres_profile_repository import (
+from backend.app.repositories.errors import (
     iso_timestamp,
     is_unique_violation,
     raise_for_database_error,
@@ -58,6 +58,7 @@ from backend.app.repositories.user_repository import (
     UserRecord,
     UserRepository,
     UsernameExistsError,
+    login_key,
 )
 
 # ---------------------------------------------------------------------------
@@ -280,6 +281,32 @@ class PostgresUserRepository(UserRepository):
             lambda conn: conn.execute(SELECT_USER_EXISTS_SQL, (username,)).fetchone()
         )
         return row is not None
+
+
+    def login_retry_after(self, username: str) -> int:
+        row = self._run(lambda conn: conn.execute(
+            """SELECT ceil(extract(epoch FROM locked_until - clock_timestamp()))::int FROM auth_login_failures
+               WHERE key = %s AND locked_until > clock_timestamp()""", (login_key(username),)).fetchone())
+        return max(1, row[0]) if row else 0
+
+    def record_login_failure(self, username: str, max_failures: int, lockout_seconds: int) -> None:
+        self._run(lambda conn: conn.execute(
+            """
+            INSERT INTO auth_login_failures (key, failures, first_at, locked_until)
+            VALUES (%(key)s, 1, clock_timestamp(),
+                    CASE WHEN %(max)s <= 1 THEN clock_timestamp() + make_interval(secs => %(lock)s) END)
+            ON CONFLICT (key) DO UPDATE SET
+              failures = CASE WHEN auth_login_failures.first_at < clock_timestamp() - make_interval(secs => %(lock)s)
+                              THEN 1 ELSE auth_login_failures.failures + 1 END,
+              first_at = CASE WHEN auth_login_failures.first_at < clock_timestamp() - make_interval(secs => %(lock)s)
+                              THEN clock_timestamp() ELSE auth_login_failures.first_at END,
+              locked_until = CASE WHEN (CASE WHEN auth_login_failures.first_at < clock_timestamp() - make_interval(secs => %(lock)s)
+                                             THEN 1 ELSE auth_login_failures.failures + 1 END) >= %(max)s
+                                  THEN clock_timestamp() + make_interval(secs => %(lock)s) END
+            """, {"key": login_key(username), "max": max_failures, "lock": lockout_seconds}))
+
+    def clear_login_failures(self, username: str) -> None:
+        self._run(lambda conn: conn.execute("DELETE FROM auth_login_failures WHERE key = %s", (login_key(username),)))
 
 
 def _insert_values(conn: Any, values: Tuple[Any, ...]) -> None:

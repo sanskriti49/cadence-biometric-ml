@@ -50,6 +50,7 @@ class CurrentUser:
     username: str
     session_id: str = ""
     expires_at: int = 0
+    issued_at: int = 0
 
 
 def _session_id_from_token(raw_token: str) -> str:
@@ -101,6 +102,7 @@ def get_current_user(
         username=user.username,
         session_id=session_id,
         expires_at=int(claims["exp"]),
+        issued_at=int(claims["iat"]),
     )
 
 

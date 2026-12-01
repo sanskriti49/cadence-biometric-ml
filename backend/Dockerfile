@@ -1,24 +1,12 @@
 # syntax=docker/dockerfile:1
 #
-# Phase 15A — FastAPI backend image (CPU PyTorch inference).
+Cadence API image (CPU PyTorch inference).
 #
-# Build context: repository ROOT (see compose.yaml `build.context: .`), so the
-# top-level packages are importable exactly as in the venv workflow:
-#
-#     backend.app.main   (ASGI entrypoint `backend.app.main:app`)
-#     ml.*               (inference pipeline, lazy-loaded by the API)
-#     dataset.*          (schema/loaders)
-#     baseline.*         (baseline evaluators)
-#
-# The approved ML artifacts are intentionally NOT baked into the image. The
-# three frozen artifacts (models/siamese_behavioral_encoder.pt,
-# models/behavioral_preprocessing.json, models/verification_config.json) are
-# tracked in Git (Phase 16B) and are mounted read-only at runtime
-# (./models:/app/models:ro). They are never retrained or regenerated.
-#
-# .env is never copied into the image. All configuration (PostgreSQL URL, JWT
-# secret, CORS, artifact paths) arrives via BBA_* environment variables, which
-# fail closed when required secrets are missing (see backend/app/config.py).
+# Build context: repository ROOT, so `backend.*` and the runtime `ml.cadence`
+# package import exactly as in local development. Research code is not copied.
+# The model directory is mounted read-only at runtime (./models:/app/models:ro).
+# .env is never copied. All configuration arrives via BBA_* variables, which
+# fail closed when required secrets are missing (backend/app/config.py).
 
 FROM python:3.14-slim
 
@@ -51,8 +39,6 @@ RUN pip install -r requirements.txt
 # Top-level packages the ASGI app imports at run time.
 COPY backend ./backend
 COPY ml ./ml
-COPY dataset ./dataset
-COPY baseline ./baseline
 
 # Run as an unprivileged user. The models directory is a read-only mount owned
 # by the host, so no write permission inside /app/models is required.

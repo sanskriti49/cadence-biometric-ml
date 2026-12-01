@@ -17,8 +17,8 @@ from backend.app.main import create_app
 class TestSettingsDefaults:
     def test_defaults_load(self):
         settings = Settings()
-        assert settings.app_name == "Behavioral Biometric Authentication API"
-        assert settings.app_version == "0.1.0"
+        assert settings.app_name == "Cadence API"
+        assert settings.app_version == "1.0.0"
         assert settings.environment == "development"
         assert settings.debug is False
         assert settings.api_prefix == "/api/v1"
@@ -31,7 +31,7 @@ class TestSettingsDefaults:
         ):
             monkeypatch.delenv(key, raising=False)
         settings = Settings.from_env()
-        assert settings.app_name == "Behavioral Biometric Authentication API"
+        assert settings.app_name == "Cadence API"
         assert settings.environment == "development"
         assert settings.cors_origins == ("http://localhost:5173",)
 

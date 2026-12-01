@@ -41,7 +41,8 @@ _STATUS_CODES = {
 class AppError(Exception):
     """A domain error with a machine-readable code and HTTP status."""
 
-    def __init__(self, code: str, message: str, status_code: int = 400) -> None:
+    def __init__(self, code: str, message: str, status_code: int = 400,
+                 headers: Optional[Dict[str, str]] = None) -> None:
         super().__init__(message)
         if not isinstance(code, str) or not code:
             raise ValueError("AppError code must be a non-empty string")
@@ -52,6 +53,7 @@ class AppError(Exception):
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.headers = dict(headers or {})
 
 
 def error_payload(code: str, message: str, details: Optional[List[Any]] = None) -> Dict[str, Any]:
@@ -105,7 +107,9 @@ async def _handle_app_error(
     request: Request, exc: AppError  # pylint: disable=unused-argument
 ) -> JSONResponse:
     """Structured response for domain errors raised by services/routes."""
-    return error_response(status_code=exc.status_code, code=exc.code, message=exc.message)
+    response = error_response(status_code=exc.status_code, code=exc.code, message=exc.message)
+    response.headers.update(exc.headers)
+    return response
 
 
 async def _handle_unhandled_exception(

@@ -50,7 +50,7 @@ async function request(path, { method = "GET", token = null, body, timeoutMs = D
     if (response.ok) return { ok: true, status: response.status, data };
     const code = typeof data?.error?.code === "string" ? data.error.code : null;
     const message = typeof data?.error?.message === "string" ? data.error.message : null;
-    const passwordConfirmation = path === "/browser-v1/passkey/options" && message === "Password confirmation failed.";
+    const passwordConfirmation = response.status === 401 && code === "invalid_credentials" && path.startsWith("/cadence/");
     if (token && response.status === 401 && !passwordConfirmation) expireSession(token);
     return { ok: false, status: response.status, code, message };
   } catch (error) {
@@ -106,102 +106,16 @@ export async function loginAccount({ username, password }, { signal } = {}) {
   return { ok: true, token, tokenType };
 }
 
-export async function enrollSessions({ sessions, token, timeoutMs, signal }) {
-  if (!token) {
-    return { ok: false, status: 401, code: "missing_token", message: null };
-  }
-  const result = await request("/enrollment", {
-    method: "POST",
-    token,
-    body: { sessions },
-    timeoutMs,
-    signal,
-  });
-  if (!result.ok) {
-    return {
-      ok: false,
-      status: result.status,
-      code: result.code,
-      message: result.message,
-    };
-  }
-  return { ok: true, result: result.data };
-}
-
-export async function verifySession({ session, token, timeoutMs, signal }) {
-  if (!token) {
-    return { ok: false, status: 401, code: "missing_token", message: null };
-  }
-  const result = await request("/verification", {
-    method: "POST",
-    token,
-    body: { session },
-    timeoutMs,
-    signal,
-  });
-  if (!result.ok) {
-    return {
-      ok: false,
-      status: result.status,
-      code: result.code,
-      message: result.message,
-    };
-  }
-  return { ok: true, result: result.data };
-}
-
-export async function continuousVerify({ session, token, timeoutMs, signal }) {
-  if (!token) {
-    return { ok: false, status: 401, code: "missing_token", message: null };
-  }
-  const result = await request("/continuous-verification", {
-    method: "POST",
-    token,
-    body: session,
-    timeoutMs,
-    signal,
-  });
-  if (!result.ok) {
-    return {
-      ok: false,
-      status: result.status,
-      code: result.code,
-      message: result.message,
-    };
-  }
-  return { ok: true, result: result.data };
-}
-
-/*
- * GET /continuous-verification/state (Phase 14B) — read the
- * server-authoritative behavioral verification state for the current session.
- * Used on page mount/refresh so the UI decision truth comes from the server,
- * never from client storage.
- */
-export async function getContinuousSessionState({ token, timeoutMs, signal }) {
-  if (!token) {
-    return { ok: false, status: 401, code: "missing_token", message: null };
-  }
-  const result = await request("/continuous-verification/state", {
-    method: "GET",
-    token,
-    timeoutMs,
-    signal,
-  });
-  if (!result.ok) {
-    return {
-      ok: false,
-      status: result.status,
-      code: result.code,
-      message: result.message,
-    };
-  }
-  return { ok: true, result: result.data };
-}
-export function requestBrowserPilot(path, options) {
-  return request("/browser-v1" + path, options);
-}
-
 export function logoutAccount({ token }) {
   return request("/auth/logout", { method: "POST", token, timeoutMs: 5000 });
+}
+
+/* Cadence API call that resolves to data or throws an Error carrying the server's code and status. */
+export async function cadence(token, path, { body, method = body === undefined ? "GET" : "POST", signal, timeoutMs } = {}) {
+  const response = await request("/cadence" + path, { method, token, body, signal, timeoutMs });
+  if (response.ok) return response.data;
+  const error = new Error(response.message || "");
+  error.code = response.code;
+  error.status = response.status;
+  throw error;
 }

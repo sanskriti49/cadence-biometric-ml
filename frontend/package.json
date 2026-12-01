@@ -1,21 +1,24 @@
 {
-  "name": "behavioral-biometric-collector",
-  "version": "0.2.0",
+  "name": "cadence-frontend",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Phase 2 browser-based behavioral data collector (React + Vite). Development/test only.",
+  "description": "Cadence web app (React + Vite).",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test ../tests/collector.test.js ../tests/frontend.test.js ../tests/continuous.test.js ../tests/sessionExport.test.js ../tests/browserTiming.test.js"
+    "test": "node --test ../tests/frontend.test.js ../tests/browserTiming.test.js ../tests/monitor.test.js"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@gsap/react": "^2.1.2",
+    "gsap": "^3.15.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-router": "^7.18.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
 from backend.app.main import create_app
+from tests.auth_testing import CADENCE
 
 _FRONTEND_ORIGIN = "http://localhost:5173"
 
@@ -186,14 +187,15 @@ def test_versioned_root_available(client):
     assert body["status"] == "ok"
 
 
-def test_ml_endpoints_registered(client):
-    # Phase 9B registers the ML POST endpoints; GET is not allowed (405).
-    assert client.get("/api/v1/enrollment").status_code == 405
-    assert client.get("/api/v1/verification").status_code == 405
+def test_cadence_endpoints_registered_only_when_configured(client):
     spec = client.get("/openapi.json").json()
-    assert "/api/v1/enrollment" in spec["paths"]
-    assert "/api/v1/verification" in spec["paths"]
-    assert "post" in spec["paths"]["/api/v1/enrollment"]
+    assert not any(path.startswith("/api/v1/cadence") for path in spec["paths"])
+    app = create_app(Settings(**CADENCE))
+    with TestClient(app) as cadence_client:
+        paths = cadence_client.get("/openapi.json").json()["paths"]
+    assert "post" in paths["/api/v1/cadence/window"]
+    assert "post" in paths["/api/v1/cadence/session-check/verify"]
+    assert not any("/study" in path for path in paths)
 
 
 def test_api_prefix_configurable():

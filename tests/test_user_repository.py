@@ -52,7 +52,7 @@ from backend.app.repositories.user_repository import (
     UserRepository,
     UsernameExistsError,
 )
-from tests.test_postgres_profile_repository import (
+from tests.fake_db import (
     _FakeCursor,
     _FakePool,
     _RecordedConnection,

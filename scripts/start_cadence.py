@@ -1,4 +1,10 @@
-"""Launch the local Cadence application from Windows Git Bash."""
+"""Launch Cadence locally (Windows, macOS or Linux).
+
+Creates a password-protected PostgreSQL cluster under study-private/local-runtime
+on first run, applies migrations, installs frontend packages if needed, then
+runs the API on 127.0.0.1:8019 and the web app on http://localhost:5193/app.
+Secrets are generated once and kept in study-private/local-runtime/secrets.json.
+"""
 import argparse
 from base64 import urlsafe_b64encode
 import json
@@ -16,6 +22,11 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "study-private/local-runtime"
+WINDOWS = os.name == "nt"
+
+
+def tool(binaries, name):
+    return binaries / (name + ".exe" if WINDOWS else name)
 
 
 def postgres_bin():
@@ -25,12 +36,13 @@ def postgres_bin():
     command = shutil.which("pg_ctl")
     if command:
         return Path(command).parent
-    installs = Path(os.getenv("ProgramFiles", "C:/Program Files")) / "PostgreSQL"
-    versions = sorted((path for path in installs.glob("*") if path.name.isdigit()),
-                      key=lambda path: int(path.name), reverse=True)
-    for version in versions:
-        if (version / "bin/pg_ctl.exe").is_file():
-            return version / "bin"
+    roots = ([Path(os.getenv("ProgramFiles", "C:/Program Files")) / "PostgreSQL"] if WINDOWS else
+             [Path("/usr/lib/postgresql"), Path("/opt/homebrew/opt"), Path("/usr/local/opt"),
+              Path("/Applications/Postgres.app/Contents/Versions")])
+    for root in roots:
+        for version in sorted(root.glob("*"), reverse=True):
+            if tool(version / "bin", "pg_ctl").is_file():
+                return version / "bin"
     raise RuntimeError("Install PostgreSQL or set CADENCE_PG_BIN to its bin directory.")
 
 
@@ -54,17 +66,17 @@ def start_database(credentials, port):
         with password_file.open("x", encoding="ascii") as stream:
             stream.write(credentials["database"] + "\n")
         try:
-            subprocess.run([binaries / "initdb.exe", "-D", data, "-U", "postgres",
+            subprocess.run([tool(binaries, "initdb"), "-D", data, "-U", "postgres",
                             "-A", "scram-sha-256", "--pwfile", password_file,
                             "--no-locale", "-E", "UTF8"], check=True)
         finally:
             password_file.unlink()
-    control = [binaries / "pg_ctl.exe", "-D", data]
+    control = [tool(binaries, "pg_ctl"), "-D", data]
     running = subprocess.run([*control, "status"], stdout=subprocess.DEVNULL).returncode == 0
     if not running:
         subprocess.run([*control, "-l", RUNTIME / "postgres.log", "-o",
                         f"-h 127.0.0.1 -p {port}", "-w", "start"], check=True)
-    connection = [binaries / "psql.exe", "-X", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+    connection = [tool(binaries, "psql"), "-X", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
                   "-p", str(port), "-U", "postgres", "-d", "postgres", "-q", "-w"]
     for migration in sorted((ROOT / "db/migrations").glob("*.sql")):
         subprocess.run([*connection, "-f", migration], check=True,
@@ -102,17 +114,15 @@ def main():
     port = 55441
     start_database(credentials, port)
     if not Path("frontend/node_modules/vite/bin/vite.js").is_file():
-        subprocess.run(["npm.cmd", "--prefix", "frontend", "ci"], check=True)
+        subprocess.run(["npm.cmd" if WINDOWS else "npm", "--prefix", "frontend", "ci"], check=True)
     origin = "http://localhost:5193"
     api = "http://127.0.0.1:8019"
     environment = {**os.environ, "BBA_DATABASE_URL":
                    f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres",
-                   "BBA_BROWSER_BUNDLE_PATH": "personal", "BBA_BROWSER_ORIGIN": origin,
-                   "BBA_CORS_ORIGINS": origin, "BBA_JWT_SECRET_KEY": credentials["jwt"],
-                   "BBA_BROWSER_PROFILE_KEY": credentials["profile"],
+                   "BBA_ORIGIN": origin, "BBA_CORS_ORIGINS": origin,
+                   "BBA_JWT_SECRET_KEY": credentials["jwt"], "BBA_PROFILE_KEY": credentials["profile"],
                    "VITE_API_BASE_URL": f"{api}/api/v1"}
     environment.setdefault("OMP_NUM_THREADS", "1")
-    environment.setdefault("BBA_BROWSER_NEURAL_PATH", "models/browser-human-kmt")
     processes = []
     try:
         processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
@@ -122,7 +132,7 @@ def main():
                                             "--port", "5193", "--strictPort"], cwd=ROOT / "frontend",
                                            env=environment))
         wait_until_ready("http://127.0.0.1:5193", processes[-1])
-        print(f"Cadence is ready at {origin}/risk-pilot", flush=True)
+        print(f"Cadence is ready at {origin}/app", flush=True)
         if not args.check:
             while all(process.poll() is None for process in processes):
                 time.sleep(.5)

@@ -3,7 +3,7 @@
  * Frontend integration tests (auth store, API client, payloads, privacy,
  * enrollment session limit).
  *
- * Run with: npm test (node --test ../tests/collector.test.js ../tests/frontend.test.js)
+ * Run with: npm test
  */
 "use strict";
 
@@ -15,19 +15,8 @@ const {
   normalizeApiBaseUrl,
   registerAccount,
   loginAccount,
-  enrollSessions,
-  verifySession,
+  cadence,
 } = require("../frontend/src/api.js");
-const {
-  MAX_ENROLLMENT_SESSIONS,
-  hasUsableContent,
-  hasReachedMaxSessions,
-  canAddEnrollmentSession,
-  collectEnrollmentSession,
-  buildEnrollmentPayload,
-  buildVerificationPayload,
-} = require("../frontend/src/lib/enrollment.js");
-const { BehavioralSession } = require("../frontend/src/lib/collector.js");
 
 function memoryStorage() {
   const map = new Map();
@@ -207,177 +196,20 @@ test("31. aborted request surfaces code timeout", async () => {
     error.name = "AbortError";
     throw error;
   }, async () => {
-    const result = await verifySession({ session: {}, token: "tok" });
-    assert.equal(result.ok, false);
+    const result = await cadence("tok", "/status").catch((error) => error);
     assert.equal(result.status, 0);
     assert.equal(result.code, "timeout");
   });
 });
 
-test("32. enrollSessions without a token is rejected client-side", async () => {
-  await withFetch(async () => {
-    throw new Error("fetch should not be called");
-  }, async () => {
-    const result = await enrollSessions({ sessions: [], token: null });
-    assert.equal(result.ok, false);
-    assert.equal(result.status, 401);
-    assert.equal(result.code, "missing_token");
-  });
-});
-
-test("33. enrollSessions sends sessions with bearer auth", async () => {
+test("32. cadence() returns data and throws structured errors", async () => {
   await withFetch(async (url, init) => {
-    assert.equal(url.endsWith("/enrollment"), true);
-    assert.equal(init.method, "POST");
-    assert.equal(init.headers.Authorization, "Bearer jwt-abc");
-    const body = JSON.parse(init.body);
-    assert.equal(body.sessions.length, 1);
-    assert.equal(body.sessions[0].session_id, "sess-1");
-    return jsonResponse(201, {
-      user_ref: "alice",
-      status: "enrolled",
-      embedding_dimension: 128,
-      session_count: 1,
-    });
-  }, async () => {
-    const result = await enrollSessions({
-      sessions: [{ session_id: "sess-1" }],
-      token: "jwt-abc",
-    });
-    assert.equal(result.ok, true);
-    assert.equal(result.result.status, "enrolled");
-    assert.equal(result.result.embedding_dimension, 128);
+    assert.match(url, /\/cadence\/status$/);
+    assert.equal(init.headers.Authorization, "Bearer t");
+    return jsonResponse(200, { revision: 3 });
+  }, async () => assert.deepEqual(await cadence("t", "/status"), { revision: 3 }));
+  await withFetch(async () => jsonResponse(403, { error: { code: "fresh_evidence_required", message: "m" } }), async () => {
+    await assert.rejects(cadence("t", "/note", { body: { note: "x" } }),
+      (error) => error.code === "fresh_evidence_required" && error.status === 403);
   });
-});
-
-test("34. verifySession sends the probe with bearer auth", async () => {
-  await withFetch(async (url, init) => {
-    assert.equal(url.endsWith("/verification"), true);
-    assert.equal(init.headers.Authorization, "Bearer jwt-abc");
-    const body = JSON.parse(init.body);
-    assert.equal(body.session.session_id, "probe-1");
-    return jsonResponse(200, {
-      user_ref: "alice",
-      decision: "VERIFIED",
-      distance: 0.1024,
-      threshold: 0.463513,
-    });
-  }, async () => {
-    const result = await verifySession({
-      session: { session_id: "probe-1" },
-      token: "jwt-abc",
-    });
-    assert.equal(result.ok, true);
-    assert.equal(result.result.decision, "VERIFIED");
-    assert.equal(result.result.distance, 0.1024);
-  });
-});
-
-/* ---------------------- payloads + privacy -------------------------- */
-
-test("35. payload builders deep-copy without adding fields", () => {
-  const session = { session_id: "s1", keyboard_events: [], mouse_events: [] };
-  const enrolled = buildEnrollmentPayload([session, { session_id: "s2", keyboard_events: [], mouse_events: [] }]);
-  assert.deepEqual(enrolled, {
-    sessions: [
-      { session_id: "s1", keyboard_events: [], mouse_events: [] },
-      { session_id: "s2", keyboard_events: [], mouse_events: [] },
-    ],
-  });
-  const probe = buildVerificationPayload(session);
-  assert.deepEqual(probe, { session });
-});
-
-test("36. captured sessions carry no key identity", () => {
-  const s = new BehavioralSession();
-  assert.equal(s.start(), true);
-  s.addKeyboardEvent("keydown", 100);
-  s.addKeyboardEvent("keyup", 150);
-  s.addMouseEvent("mousemove", 10, 20, 200);
-  s.addMouseEvent("mousedown", 30, 40, 300);
-  assert.equal(s.stop(), true);
-  const session = s.getSession();
-  assert.ok(session);
-  for (const event of session.keyboard_events) {
-    assert.deepEqual(Object.keys(event).sort(), ["event", "event_type", "timestamp"]);
-    assert.equal("key" in event, false);
-    assert.equal("code" in event, false);
-    assert.equal("value" in event, false);
-  }
-  for (const event of session.mouse_events) {
-    assert.deepEqual(Object.keys(event).sort(), ["event", "event_type", "timestamp", "x", "y"]);
-    assert.equal("type" in event, false);
-  }
-});
-
-test("37. hasUsableContent requires keyboard and mouse activity", () => {
-  const counts = (kb, mouse) =>
-    hasUsableContent({
-      keyboard_events: Array.from({ length: kb }),
-      mouse_events: Array.from({ length: mouse }),
-    });
-  assert.equal(counts(2, 2), true);
-  assert.equal(counts(1, 2), false);
-  assert.equal(counts(2, 1), false);
-  assert.equal(counts(0, 0), false);
-  assert.equal(hasUsableContent(null), false);
-});
-
-/* ----------------------- max session limit -------------------------- */
-
-function usableSession(id) {
-  return {
-    session_id: id,
-    keyboard_events: [{}, {}],
-    mouse_events: [{}, {}],
-  };
-}
-
-test("38. enrollment logic recognizes the 16-session maximum", () => {
-  assert.equal(MAX_ENROLLMENT_SESSIONS, 16);
-  assert.equal(hasReachedMaxSessions(15), false);
-  assert.equal(hasReachedMaxSessions(16), true);
-  assert.equal(hasReachedMaxSessions(17), true);
-  assert.equal(canAddEnrollmentSession(15), true);
-  assert.equal(canAddEnrollmentSession(16), false);
-  assert.equal(canAddEnrollmentSession(17), false);
-});
-
-test("39. sessions accumulate up to the maximum of 16", () => {
-  let sessions = [];
-  for (let i = 1; i <= MAX_ENROLLMENT_SESSIONS; i += 1) {
-    const outcome = collectEnrollmentSession(sessions, usableSession("s" + i));
-    assert.equal(outcome.added, true, "session " + i + " should be added");
-    assert.equal(outcome.reason, null);
-    sessions = outcome.sessions;
-    assert.equal(sessions.length, i);
-  }
-  assert.equal(sessions.length, 16);
-});
-
-test("40. a 17th session cannot be added", () => {
-  let sessions = [];
-  for (let i = 1; i <= MAX_ENROLLMENT_SESSIONS; i += 1) {
-    sessions = collectEnrollmentSession(sessions, usableSession("s" + i)).sessions;
-  }
-  assert.equal(sessions.length, 16);
-  const outcome = collectEnrollmentSession(sessions, usableSession("s17"));
-  assert.equal(outcome.added, false);
-  assert.equal(outcome.reason, "max-sessions");
-  assert.equal(outcome.sessions, sessions, "the session list must not change");
-});
-
-test("41. collectEnrollmentSession preserves existing validation behavior", () => {
-  const nullOutcome = collectEnrollmentSession([], null);
-  assert.deepEqual(nullOutcome, { sessions: [], added: false, reason: "no-usable-content" });
-  const thin = usableSession("thin");
-  thin.keyboard_events = [{}];
-  const thinOutcome = collectEnrollmentSession([], thin);
-  assert.equal(thinOutcome.added, false);
-  assert.equal(thinOutcome.reason, "no-usable-content");
-  assert.deepEqual(thinOutcome.sessions, []);
-  assert.deepEqual(collectEnrollmentSession(undefined, null).sessions, []);
-  const one = collectEnrollmentSession([], usableSession("a")).sessions;
-  const two = collectEnrollmentSession(one, usableSession("b"));
-  assert.deepEqual(two.sessions.map((s) => s.session_id), ["a", "b"]);
 });

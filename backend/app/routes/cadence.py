@@ -1,0 +1,425 @@
+"""Cadence API: passkeys, enrollment, live behavioral checks and the protected note.
+
+Mounted at ``<api_prefix>/cadence``. Every route requires a signed-in session.
+Behavior only decides *when* to ask for the passkey. The passkey is the proof
+(see docs/THREAT_MODEL.md).
+"""
+from hashlib import sha256
+import json
+import logging
+from pathlib import Path
+from secrets import choice, token_bytes
+from threading import BoundedSemaphore
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import anyio
+from fastapi import APIRouter, Depends
+from psycopg import Error as DatabaseError
+from psycopg_pool import PoolTimeout
+from pydantic import Field, SecretStr
+from webauthn import (
+    generate_authentication_options, generate_registration_options, options_to_json,
+    verify_authentication_response, verify_registration_response,
+)
+from webauthn.helpers import base64url_to_bytes
+from webauthn.helpers.exceptions import WebAuthnException
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor, ResidentKeyRequirement, UserVerificationRequirement,
+)
+
+from backend.app.auth.dependencies import CurrentUser, get_current_user
+from backend.app.auth.security import verify_password
+from backend.app.dependencies import get_user_repository
+from backend.app.errors import AppError, error_response
+from backend.app.repositories.cadence import CadenceRepository
+from backend.app.services.scoring import ScoringService
+from backend.app.services.vault import ProfileVault, canonical
+from ml.cadence.events import Recording, StrictModel
+from ml.cadence.policy import WINDOW_SECONDS
+from ml.cadence.scoring import (
+    MAX_ENROLL_WINDOWS, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, adapt, enroll, quality, score,
+)
+
+logger = logging.getLogger(__name__)
+Token = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_\-]{43}$")]
+Purpose = Literal["profile_write", "profile_delete", "passkey_rotate"]
+Authenticated = Annotated[CurrentUser, Depends(get_current_user)]
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+RECOVERY_CODES = 8
+MAX_BODY_BYTES = 2_000_000
+
+
+class Password(StrictModel):
+    password: SecretStr = Field(min_length=1, max_length=128)
+
+
+class Recovery(Password):
+    code: str = Field(min_length=8, max_length=32, pattern=r"^[A-Za-z0-9\- ]+$")
+
+
+class Ceremony(StrictModel):
+    ticket: Token
+    credential: dict
+
+
+class Grant(StrictModel):
+    grant: Token
+
+
+class Ticket(StrictModel):
+    ticket: Token
+
+
+class Enrollment(Grant):
+    consent: Literal[True]
+    expected_revision: int | None = Field(default=None, ge=1, le=2**53 - 1)
+    recordings: list[Recording] = Field(min_length=MIN_ENROLL_WINDOWS, max_length=MAX_ENROLL_WINDOWS)
+
+
+class Sample(StrictModel):
+    consent: Literal[True]
+    recording: Recording
+
+
+class Window(StrictModel):
+    consent: Literal[True]
+    ticket: Token
+    recording: Recording
+
+
+class Note(StrictModel):
+    note: str = Field(max_length=2000, pattern=r"^[^\x00]*$")
+
+
+def recovery_codes():
+    return ["".join(choice(RECOVERY_ALPHABET) for _ in range(10)) for _ in range(RECOVERY_CODES)]
+
+
+def normalize_code(code):
+    return code.replace("-", "").replace(" ", "").upper()
+
+
+def digests(recordings):
+    return [sha256(canonical(recording.model_dump())).digest()
+            for recording in recordings if recording.keyboard or recording.pointer]
+
+
+def active_seconds(recording):
+    times = [key.end_ms for key in recording.keyboard] + [point.at_ms for point in recording.pointer]
+    return len({min(int(at / 1000), WINDOW_SECONDS - 1) for at in times})
+
+
+class BoundedBody:
+    """Cap request bytes (including chunked bodies) before JSON parsing."""
+
+    def __init__(self, app, prefix):
+        self.app = app
+        self.prefix = prefix + "/"
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith(self.prefix) or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+        data = bytearray()
+        try:
+            with anyio.fail_after(8):
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return
+                    data.extend(message.get("body", b""))
+                    if len(data) > MAX_BODY_BYTES:
+                        await error_response(413, "body_too_large", "The request is too large.")(scope, receive, send)
+                        return
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            await error_response(408, "body_timeout", "The request body timed out.")(scope, receive, send)
+            return
+        sent = False
+
+        async def replay():
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": bytes(data), "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+class Cadence:
+    """Long-lived services for one application instance."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        manifest = Path(settings.model_path) / "manifest.json"
+        self.model_id = sha256(manifest.read_bytes()).hexdigest()
+        self.scoring = ScoringService(settings)
+        self.policy = self.scoring.policy
+        self.vault = ProfileVault(settings.profile_key)
+        self.store = CadenceRepository(settings.database_url, settings)
+        self.store.model_id = self.model_id
+
+    def binding(self, user):
+        return f"{user.id}:{self.model_id}"
+
+    def open_profile(self, user, sealed):
+        try:
+            return Profile.from_dict(self.vault.open(sealed, self.binding(user)))
+        except (ValueError, KeyError, TypeError):
+            raise AppError("profile_unavailable", "Your saved rhythm could not be opened. Set it up again.", 409) from None
+
+    def seal_profile(self, user, profile):
+        return self.vault.seal(self.binding(user), profile.to_dict())
+
+    def close(self):
+        self.scoring.close()
+        self.store.close()
+
+
+def build_router(settings, cadence):
+    api = APIRouter(prefix=settings.api_prefix + "/cadence", tags=["cadence"])
+    origin = settings.origin
+    rp_id = urlsplit(origin).hostname
+    store = cadence.store
+    uv = UserVerificationRequirement.REQUIRED
+    password_slots = BoundedSemaphore(2)
+
+    def check_password(user, users, password):
+        if not password_slots.acquire(blocking=False):
+            raise AppError("auth_busy", "Try again in a moment.", 503)
+        try:
+            account = users.get_by_id(user.id)
+            ok = account and verify_password(password.get_secret_value(), account.password_hash)
+        finally:
+            password_slots.release()
+        if not ok:
+            raise AppError("invalid_credentials", "That password is not correct.", 401)
+
+    def verify_assertion(user, credential, challenge, key):
+        handle = credential.get("response", {}).get("userHandle")
+        if handle is not None and base64url_to_bytes(handle) != UUID(user.id).bytes:
+            raise ValueError("wrong user handle")
+        verified = verify_authentication_response(
+            credential=credential, expected_challenge=challenge, expected_origin=origin, expected_rp_id=rp_id,
+            require_user_verification=True, credential_public_key=key[1], credential_current_sign_count=key[2])
+        if verified.credential_id != key[0]:
+            raise ValueError("wrong credential id")
+        return verified
+
+    def authentication_options(key):
+        return generate_authentication_options(
+            rp_id=rp_id, user_verification=uv, timeout=60_000, challenge=token_bytes(32),
+            allow_credentials=[PublicKeyCredentialDescriptor(id=key[0])])
+
+    def registration_options(user, resident):
+        return generate_registration_options(
+            rp_id=rp_id, rp_name="Cadence", user_name=user.username, user_id=UUID(user.id).bytes,
+            challenge=token_bytes(32), timeout=60_000,
+            authenticator_selection=AuthenticatorSelectionCriteria(user_verification=uv, resident_key=resident))
+
+    # -- status ---------------------------------------------------------------
+
+    @api.get("/status")
+    def status(user: Authenticated):
+        return {**store.status(user, cadence.policy), "model_ready": True, "window_seconds": WINDOW_SECONDS,
+                "enrollment_windows": {"minimum_per_input": MIN_ENROLL_WINDOWS, "maximum": MAX_ENROLL_WINDOWS},
+                "idle_timeout_seconds": settings.idle_timeout_seconds,
+                "evidence_max_age_seconds": settings.evidence_max_age_seconds,
+                "research_mode": settings.research_mode}
+
+    @api.get("/activity")
+    def activity(user: Authenticated):
+        return store.activity(user)
+
+    # -- passkeys --------------------------------------------------------------
+
+    @api.post("/passkey/options")
+    def passkey_options(body: Password, user: Authenticated, users=Depends(get_user_repository)):
+        store.rate(user, "passkey-registration", 4, 600)
+        if store.passkey(user) is not None:
+            raise AppError("passkey_exists", "A passkey is already registered.", 409)
+        check_password(user, users, body.password)
+        options = registration_options(user, ResidentKeyRequirement.PREFERRED)
+        ticket = store.issue(user, "register-passkey", 90, options.challenge)
+        return {"ticket": ticket, "options": json.loads(options_to_json(options))}
+
+    @api.post("/passkey/verify")
+    def passkey_verify(body: Ceremony, user: Authenticated):
+        challenge = store.consume(user, "register-passkey", body.ticket)
+        try:
+            verified = verify_registration_response(
+                credential=body.credential, expected_challenge=challenge, expected_origin=origin,
+                expected_rp_id=rp_id, require_user_verification=True)
+        except (WebAuthnException, ValueError, TypeError, KeyError):
+            raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
+        codes = recovery_codes()
+        store.add_passkey(user, verified, codes)
+        return {"registered": True, "recovery_codes": codes}
+
+    @api.post("/passkey/recover")
+    def passkey_recover(body: Recovery, user: Authenticated, users=Depends(get_user_repository)):
+        store.rate(user, "passkey-recovery", 5, 900)
+        check_password(user, users, body.password)
+        store.recover(user, normalize_code(body.code))
+        return {"recovered": True}
+
+    @api.post("/step-up/{purpose}/options")
+    def step_up_options(purpose: Purpose, user: Authenticated):
+        store.rate(user, "step-up", 12, 300)
+        key = store.passkey(user)
+        if key is None:
+            raise AppError("passkey_required", "Create a passkey first.", 403)
+        options = authentication_options(key)
+        ticket = store.issue(user, f"webauthn:{purpose}", 90, options.challenge + key[0], expected_key=key[0])
+        return {"ticket": ticket, "options": json.loads(options_to_json(options))}
+
+    @api.post("/step-up/{purpose}/verify")
+    def step_up_verify(purpose: Purpose, body: Ceremony, user: Authenticated):
+        proof = store.consume(user, f"webauthn:{purpose}", body.ticket)
+        key = store.passkey(user)
+        if key is None or proof is None or key[0] != proof[32:]:
+            raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
+        try:
+            verified = verify_assertion(user, body.credential, proof[:32], key)
+        except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
+            raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
+        return {"grant": store.authorize_passkey_action(user, key[0], key[2], verified.new_sign_count, purpose)}
+
+    @api.post("/passkey/rotate/options")
+    def rotate_options(body: Grant, user: Authenticated):
+        previous = store.consume_grant(user, "passkey_rotate", body.grant)
+        store.rate(user, "passkey-rotation", 4, 600)
+        options = registration_options(user, ResidentKeyRequirement.DISCOURAGED)
+        ticket = store.issue(user, "rotate-passkey", 90, options.challenge + previous, expected_key=previous)
+        return {"ticket": ticket, "options": json.loads(options_to_json(options))}
+
+    @api.post("/passkey/rotate/verify")
+    def rotate_verify(body: Ceremony, user: Authenticated):
+        proof = store.consume(user, "rotate-passkey", body.ticket)
+        try:
+            verified = verify_registration_response(
+                credential=body.credential, expected_challenge=proof[:32], expected_origin=origin,
+                expected_rp_id=rp_id, require_user_verification=True)
+        except (WebAuthnException, ValueError, TypeError, KeyError):
+            raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
+        codes = recovery_codes()
+        store.rotate_passkey(user, proof[32:], verified, codes)
+        return {"rotated": True, "recovery_codes": codes}
+
+    # -- passkey session check: restore a restricted session, or confirm a save --
+
+    @api.post("/session-check/options")
+    def session_check_options(user: Authenticated):
+        store.rate(user, "session-check", 12, 300)
+        key = store.passkey(user)
+        if key is None:
+            raise AppError("passkey_required", "Create a passkey first.", 403)
+        options = authentication_options(key)
+        return {"ticket": store.issue_session_check(user, options.challenge, key[0]),
+                "options": json.loads(options_to_json(options))}
+
+    @api.post("/session-check/verify")
+    def session_check_verify(body: Ceremony, user: Authenticated):
+        proof = store.consume_session_check(user, body.ticket)
+        key = store.passkey(user)
+        if key is None or key[0] != proof[32:]:
+            store.finish_session_check(user)
+            raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
+        try:
+            verified = verify_assertion(user, body.credential, proof[:32], key)
+        except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
+            store.finish_session_check(user)
+            raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
+        restored = store.finish_session_check(user, (key[0], key[2], verified.new_sign_count))
+        return {"verified": True, "restored": restored}
+
+    @api.post("/session-check/abandon")
+    def session_check_abandon(body: Ticket, user: Authenticated):
+        store.consume_session_check(user, body.ticket, abandon=True)
+        return {"abandoned": True}
+
+    # -- enrollment -------------------------------------------------------------
+
+    @api.post("/enrollment/sample")
+    def enrollment_sample(body: Sample, user: Authenticated):
+        store.rate(user, "enrollment-sample", 40, 300)
+        return cadence.scoring.run(lambda model: quality(model, body.recording))
+
+    @api.post("/profile")
+    def save_profile(body: Enrollment, user: Authenticated):
+        key = store.consume_grant(user, "profile_write", body.grant)
+        store.rate(user, "profile-write", 5, 600)
+        try:
+            profile = cadence.scoring.run(lambda model: enroll(model, body.recordings))
+        except InsufficientEnrollment as exc:
+            raise AppError("insufficient_evidence",
+                           "Cadence needs a little more typing to learn your rhythm. Keep writing and try again.",
+                           422) from exc
+        revision = store.save_profile(user, cadence.seal_profile(user, profile), len(body.recordings),
+                                      body.expected_revision, digests(body.recordings), key)
+        return {"revision": revision, "inputs": profile.enrolled()}
+
+    @api.post("/profile/delete")
+    def delete_profile(body: Grant, user: Authenticated):
+        key = store.consume_grant(user, "profile_delete", body.grant)
+        store.delete_profiles(user, key)
+        return {"deleted": True}
+
+    # -- live checks -------------------------------------------------------------
+
+    @api.post("/window/options")
+    def window_options(user: Authenticated):
+        store.rate(user, "capture-ticket", 20, 60)
+        return {"ticket": store.issue_capture(user)}
+
+    @api.post("/window")
+    def window(body: Window, user: Authenticated):
+        recording = body.recording
+        span = recording.span_ms()
+        if span > WINDOW_SECONDS * 1000 + 250:
+            raise AppError("capture_timing", "That check ran longer than a check window.", 422)
+        revision, sealed, started, finished = store.consume_capture(user, body.ticket, span)
+        profile = cadence.open_profile(user, sealed)
+        result = cadence.scoring.run(lambda model: score(model, profile, recording))
+        observation = cadence.policy.observation(result.score)
+        adapted, changed = adapt(profile, result)
+        return store.observe(user, revision, result, observation, active_seconds(recording), started, finished,
+                             cadence.policy, digests([recording]),
+                             cadence.seal_profile(user, adapted) if changed else None)
+
+    # -- the protected note ------------------------------------------------------
+
+    @api.get("/note")
+    def read_note(user: Authenticated):
+        return store.note(user)
+
+    @api.post("/note")
+    def save_note(body: Note, user: Authenticated):
+        return store.note(user, body.note)
+
+    if settings.research_mode:
+        from backend.app.routes.study import install_study
+
+        install_study(api, settings, cadence)
+    return api
+
+
+def install(app, settings):
+    cadence = Cadence(settings)
+    app.state.cadence = cadence
+    app.add_middleware(BoundedBody, prefix=settings.api_prefix + "/cadence")
+    app.include_router(build_router(settings, cadence))
+
+    async def unavailable(request, exc):
+        logger.warning("database_operation_failed error_type=%s", type(exc).__name__)
+        return error_response(503, "database_unavailable", "Cadence could not reach its database.")
+
+    app.add_exception_handler(DatabaseError, unavailable)
+    app.add_exception_handler(PoolTimeout, unavailable)
+
+
+__all__ = ["Cadence", "build_router", "install"]

@@ -1,19 +1,16 @@
 import { useRef, useState } from "react";
 import { logoutAccount } from "../api.js";
 import { getAccessToken, logOut, useAuth } from "../auth.js";
-import { Link } from "../router.jsx";
+import { Link } from "react-router";
 import Emblem from "../landing/Emblem.jsx";
-import "./authenticated-header.css";
+import ThemeToggle from "./ThemeToggle.jsx";
 
-export default function AuthenticatedHeader({
-	active,
-	legacyAvailable = true,
-}) {
+
+export default function AuthenticatedHeader({ children }) {
 	const session = useAuth();
 	const pending = useRef(false);
 	const [signingOut, setSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState(false);
-	const inLab = ["enrollment", "verification", "continuous"].includes(active);
 
 	async function handleLogout() {
 		if (!session || pending.current) return;
@@ -32,53 +29,31 @@ export default function AuthenticatedHeader({
 	}
 
 	return (
-		<header className="auth-header cadence-header">
-			<div className="auth-header-inner">
-				<Link to="/" className="auth-brand" aria-label="Cadence home">
-					<Emblem size={32} className="auth-brand-emblem" />
-					<span>
-						<strong>Cadence</strong>
-						<small>Session protection</small>
-					</span>
+		<header className="auth-header cadence-header site-nav">
+			<div className="site-nav-inner">
+				<Link to="/app" className="site-nav-brand" aria-label="Cadence">
+					<Emblem size={32} className="site-nav-emblem" />
+					<span>Cadence</span>
 				</Link>
-				<nav className="auth-header-nav" aria-label="Primary">
-					<Link
-						to="/risk-pilot"
-						aria-current={active === "riskPilot" ? "page" : undefined}
-					>
-						My protection
-					</Link>
-				</nav>
-				<nav className="auth-research-nav" aria-label="Research tools">
-					<span>Research</span>
-					<Link to="/study">Participant study</Link>
-					{legacyAvailable && (
-						<Link
-							to="/enrollment"
-							aria-current={active === "enrollment" ? "page" : undefined}
-							className={inLab ? "auth-current-area" : undefined}
-						>
-							Legacy lab
-						</Link>
-					)}
-				</nav>
-				<div className="auth-controls">
+				{children}
+				<div className="site-nav-actions">
 					<span className="auth-username" title={session?.user}>
 						{session?.user}
 					</span>
+					<ThemeToggle />
 					<button
 						type="button"
-						className="auth-logout"
+						className="site-nav-action auth-logout"
 						onClick={handleLogout}
 						disabled={!session || signingOut}
 					>
-						{signingOut ? "Signing out…" : "Sign out"}
+						{signingOut ? "Signing out" : "Sign out"}
 					</button>
 				</div>
 			</div>
 			{signOutError && (
 				<div role="alert" className="auth-signout-error">
-					Server sign-out failed. Retry to revoke the session.
+					Signing out on the server failed. Try again so this session is fully closed.
 					<button type="button" onClick={() => logOut({ broadcast: false })}>
 						Clear this tab
 					</button>

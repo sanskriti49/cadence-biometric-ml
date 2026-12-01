@@ -88,6 +88,7 @@ export function capturePointer(capture, event, kind, area = event.currentTarget)
 }
 
 export function isTypingEvent(event) {
-  return event.isTrusted && !event.repeat && !event.nativeEvent.isComposing && !event.ctrlKey &&
+  // Works for native DOM events and React synthetic events (which wrap the native one).
+  return event.isTrusted && !event.repeat && !(event.nativeEvent ?? event).isComposing && !event.ctrlKey &&
     !event.metaKey && !event.altKey;
 }

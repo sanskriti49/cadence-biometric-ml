@@ -148,7 +148,7 @@ def decode_access_token(settings: Settings, token: str) -> Dict[str, Any]:
             token,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
-            options={"require": ["exp", "sub"]},
+            options={"require": ["exp", "sub", "iat"]},
         )
     except jwt.exceptions.InvalidTokenError:
         raise InvalidCredentialsError() from None
