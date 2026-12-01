@@ -26,7 +26,7 @@ def test_enrollment_builds_unit_centroids_and_bounded_personal_thresholds(model,
     assert profile.model_id == model.id
     assert profile.enrolled() == {"keyboard": True, "pointer": True}
     for modality in ("keyboard", "pointer"):
-        centroid = torch.tensor(profile.centroids[modality])
+        centroid = torch.tensor(profile.centroids[modality], dtype=torch.float64)
         assert abs(float(centroid.norm()) - 1) < 1e-9
         population = model.calibration[modality]
         assert population["threshold"] - DEFAULT_CONFIG.floor_spreads * population["spread"] - 1e-12 \
@@ -86,7 +86,7 @@ def test_adaptation_is_slow_bounded_and_ignores_low_scores(model, profile):
     updated, changed = adapt(profile, high)
     assert changed and updated.adaptations == 1
     assert updated.thresholds == profile.thresholds
-    before = torch.tensor(profile.centroids["keyboard"])
-    after = torch.tensor(updated.centroids["keyboard"])
+    before = torch.tensor(profile.centroids["keyboard"], dtype=torch.float64)
+    after = torch.tensor(updated.centroids["keyboard"], dtype=torch.float64)
     assert abs(float(after.norm()) - 1) < 1e-9
     assert float(torch.dot(before, after)) > .99
