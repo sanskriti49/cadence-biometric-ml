@@ -1,30 +1,9 @@
-import { DeviceCue, HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import EditorialArt from "../../components/EditorialArt.jsx";
 import TrustDiagram, { DiagramArrow } from "../../components/TrustDiagram.jsx";
 
 function HandoffPlate({ stage, setup }) {
-  return (
-    <ScorePlate className="setup-handoff-plate">
-      {stage === "device" ? (
-        <g data-diagram-cue>
-          <path className="plate-rule" d="M20 56h200m-100-41v82" />
-          <DeviceCue />
-        </g>
-      ) : (
-        <>
-          <path className="plate-strong" d="M33 19h174v74H33zM33 32h174M44 25h12" />
-          {stage === "before" ? <g data-diagram-cue>
-            <path className="plate-ink plate-stroke" d="M48 46h58m-58 11h83" />
-            <path className="plate-accent plate-stroke" d="M48 69h74v14H48zm61 7h26m-5-5 5 5-5 5" />
-          </g> : setup ? <g data-diagram-cue>
-            <path className="plate-accent plate-stroke" d="M54 48h26m10 0h31m10 0h28m-105 13h42m10 0h25m10 0h40m-127 13h25m10 0h40m10 0h30" />
-          </g> : <g data-diagram-cue>
-            <ScoreStaff from={48} to={192} top={42} gap={9} />
-            <HoldMarks tone="match" marks={[[52, 58, 17], [79, 49, 13], [106, 68, 24], [142, 51, 13], [163, 61, 21]]} />
-          </g>}
-        </>
-      )}
-    </ScorePlate>
-  );
+  const scene = stage === "device" ? "verify" : stage === "after" ? (setup ? "codes" : "home-check") : "before";
+  return <EditorialArt className="setup-handoff-plate" scene={scene} animated />;
 }
 
 export default function PasskeyHandoff({ setup = false, screenTitle }) {
