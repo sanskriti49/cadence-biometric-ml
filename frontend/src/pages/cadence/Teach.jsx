@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
+import { ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
 import useMonitor from "../../hooks/useMonitor.js";
 import { errorMessage } from "../../lib/messages.js";
@@ -15,6 +16,7 @@ const prompts = [
 
 function SampleTrack({ name, kind, count, needed, description }) {
   const collected = Math.min(count, needed);
+  const step = 192 / needed;
 
   return (
     <div className="setup-sample-track" data-kind={kind}>
@@ -23,11 +25,18 @@ function SampleTrack({ name, kind, count, needed, description }) {
         <span>{collected} / {needed}</span>
       </div>
       <progress className="sr-only" max={needed} value={collected} aria-label={name + " samples"} />
-      <div className="setup-sample-cells" style={{ "--samples": needed }} aria-hidden="true">
-        {Array.from({ length: needed }, (_, index) => (
-          <i key={index} data-filled={index < collected} />
-        ))}
-      </div>
+      <ScorePlate viewBox="0 0 220 64" className="setup-sample-score">
+        <ScoreStaff from={8} to={212} top={12} gap={10} />
+        {Array.from({ length: needed }, (_, index) => {
+          const x = 14 + step * index;
+          const filled = index < collected;
+          return kind === "keyboard"
+            ? <rect key={index} className="setup-sample-note" data-filled={filled} x={x} y={17 + (index % 3) * 10}
+                rx="2" width={Math.min(step * .65, 27)} height="10" />
+            : <circle key={index} className="setup-sample-note" data-filled={filled} cx={x + step / 3}
+                cy={index % 2 ? 25 : 38} r={Math.min(step * .3, 6)} />;
+        })}
+      </ScorePlate>
       <small>{description}</small>
     </div>
   );
@@ -79,7 +88,7 @@ export default function Teach({ token, status, busy, onSave, onCancel }) {
     <section className="cx-panel cx-teach setup-card" aria-labelledby="teach-title">
       <header className="setup-card-heading">
         <h2 id="teach-title">{status.revision ? "Teach Cadence your rhythm again" : "Teach Cadence your rhythm"}</h2>
-        <p>Write freely at your usual pace. Cadence looks for patterns across short windows as you type and move.</p>
+        <p>Write at your usual pace. A mark fills when a practice window provides a usable sample.</p>
       </header>
 
       <div className="setup-sample-tracks" role="group" aria-label="Practice sample counts">
@@ -99,7 +108,7 @@ export default function Teach({ token, status, busy, onSave, onCancel }) {
             <Button onClick={() => setPrompt((current) => (current + 1) % prompts.length)}>Another prompt</Button>
           </div>
           <p className="setup-footnote">
-            Practice sends key timings and pointer movement for analysis. Your draft stays on this page.
+            Practice sends timing and pointer movement. Your draft stays here.
           </p>
           <div className="cx-actions">
             <Button variant="primary" disabled={busy} onClick={() => setStage("practicing")}>Agree and start</Button>

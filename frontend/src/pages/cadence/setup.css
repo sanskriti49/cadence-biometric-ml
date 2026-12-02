@@ -115,21 +115,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.setup-sample-cells {
-  display: grid;
-  grid-template-columns: repeat(var(--samples), 1fr);
-  gap: .24rem;
-}
-
-.setup-sample-cells i {
-  height: .34rem;
-  border-radius: .08rem;
-  background: var(--cadence-line);
-}
-
-.setup-sample-cells i[data-filled="true"] {
-  background: var(--sample-fill);
-}
+.setup-sample-score { aspect-ratio: 55 / 16; }
+.setup-sample-note { stroke: var(--cx-line-strong); }
+.setup-sample-note[data-filled="true"] { fill: var(--sample-fill); stroke: var(--sample-fill); }
 
 .setup-sample-track small {
   color: var(--cadence-muted);
