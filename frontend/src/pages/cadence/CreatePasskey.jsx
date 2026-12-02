@@ -41,7 +41,7 @@ export default function CreatePasskey({ busy, onCreate, title = "Create your pas
         </form>
         <div className="setup-aside">
           <strong>Keep your recovery codes</strong>
-          <p>Cadence will show them after you create the passkey. Store them somewhere safe so you can recover your account if you lose access to the passkey.</p>
+          <p>Store them somewhere safe in case you lose access to your passkey.</p>
         </div>
       </div>
       {supported && <PasskeyHandoff setup screenTitle={title} />}

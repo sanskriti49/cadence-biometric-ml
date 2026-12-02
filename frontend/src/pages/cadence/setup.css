@@ -285,3 +285,10 @@
   .cx-app .cx-steps li { min-height: 2.65rem; }
   .setup-sample-track { padding: .65rem; }
 }
+
+.setup-handoff-plate {
+  max-width: 17rem;
+  margin: 0 auto .55rem;
+  aspect-ratio: 15 / 7;
+  border-bottom: 1px solid var(--cadence-line);
+}
