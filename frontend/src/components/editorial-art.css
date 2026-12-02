@@ -1,0 +1,8 @@
+.editorial-art { aspect-ratio: 60 / 31; overflow: hidden; }
+.editorial-art g { stroke: var(--cadence-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.editorial-art .ea-wash { fill: var(--cadence-paper); stroke: none; }
+.editorial-art .ea-paper { fill: var(--cadence-surface); }
+.editorial-art .ea-red { fill: var(--cadence-accent); }
+.editorial-art .ea-blue { fill: var(--success); }
+.editorial-art .ea-gold { fill: var(--warn); }
+.editorial-art .ea-light { stroke: var(--cadence-canvas); }

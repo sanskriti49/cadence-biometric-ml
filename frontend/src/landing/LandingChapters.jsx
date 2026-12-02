@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import OutcomeBadge from "../components/OutcomeBadge.jsx";
-import { DeviceCue, HoldMarks, ScorePlate, ScoreStaff } from "../components/ScorePlate.jsx";
-import { StaffRules } from "../components/RhythmPlot.jsx";
+import EditorialArt from "../components/EditorialArt.jsx";
+import { ScorePlate } from "../components/ScorePlate.jsx";
 import TrustDiagram from "../components/TrustDiagram.jsx";
 import "./landing-chapters.css";
 
@@ -23,11 +23,6 @@ const reasons = [
 const applications = [
   "Banking and payments", "Health records", "Remote teams", "Admin consoles",
   "Online assessments", "Shared devices",
-];
-
-const sessionNotes = [
-  [117, 40, 13], [142, 29, 8], [163, 46, 18], [198, 35, 12], [220, 49, 9],
-  [244, 29, 17], [284, 40, 10], [308, 51, 15], [342, 33, 11], [381, 43, 17],
 ];
 
 const threatRows = [
@@ -72,18 +67,8 @@ const threatScopes = {
 function SessionScore() {
   return (
     <figure className="chapter-score">
-      <svg viewBox="0 0 420 87" aria-hidden="true" fill="none">
-        <g transform="translate(99 3) scale(.6666667 1)"><StaffRules /></g>
-        <path className="chapter-score-rule" d="M98 10v60" />
-        <path className="chapter-score-cue" d="M38 35V27h8m15 0h8v8m0 16v8h-8m-15 0h-8v-8m9-8 5 5 9-10" />
-        <path className="chapter-score-rule" d="M100 79h319m-5-4 5 4-5 4" />
-        <g className="chapter-score-notes">
-          {sessionNotes.map(([x, y, width]) => (
-            <rect key={x} x={x} y={y} width={width} height="8" rx="3" />
-          ))}
-        </g>
-      </svg>
-      <figcaption><span>Password sign-in</span><span>Example timing in the Session Desk</span></figcaption>
+      <EditorialArt scene="why" />
+      <figcaption><span>Same signed-in tab</span><span>Different person at the keyboard</span></figcaption>
     </figure>
   );
 }
@@ -190,23 +175,7 @@ const handover = [
 ];
 
 function HandoverPlate({ stage }) {
-  return (
-    <ScorePlate className="security-handover-plate">
-      <ScoreStaff top={29} />
-      {stage === "handover" && <g data-diagram-cue>
-        <HoldMarks tone="match" marks={[[25, 39, 20], [57, 56, 18], [86, 28, 26], [132, 42, 15], [160, 48, 21], [192, 30, 24]]} />
-        <path className="plate-match plate-stroke" d="M25 87c35 0 44-15 79-15s39 21 65 21 35-10 47-18" />
-      </g>}
-      {stage === "repeat" && <g data-diagram-cue>
-        <HoldMarks tone="drift" marks={[[20, 37, 31], [68, 60, 11], [89, 23, 21], [127, 50, 28], [171, 32, 17], [202, 54, 19]]} />
-        <path className="plate-drift plate-stroke" d="M20 84c30-31 47 28 76 10s36-34 51-18 45 24 74 4" />
-      </g>}
-      {stage === "verify" && <>
-        <path className="plate-accent plate-stroke plate-draw" pathLength="1" data-diagram-line d="M22 56h46m-7-6 7 6-7 6" />
-        <g data-diagram-cue><DeviceCue /></g>
-      </>}
-    </ScorePlate>
-  );
+  return <EditorialArt className="security-handover-plate" scene={stage} animated />;
 }
 
 function SecurityChapter({ playing, onPlay }) {

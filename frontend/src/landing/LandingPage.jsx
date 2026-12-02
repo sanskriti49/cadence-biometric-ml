@@ -5,7 +5,7 @@ import PublicHeader from "../components/PublicHeader.jsx";
 import CadenceFooter from "../components/CadenceFooter.jsx";
 import RhythmPlot, { TRACE_LENGTH } from "../components/RhythmPlot.jsx";
 import LandingChapters from "./LandingChapters.jsx";
-import { DeviceCue, HoldMarks, ScorePlate, ScoreStaff } from "../components/ScorePlate.jsx";
+import EditorialArt from "../components/EditorialArt.jsx";
 import LandingFaq from "./LandingFaq.jsx";
 import "./landing-studio.css";
 
@@ -164,24 +164,7 @@ const workflow = [
 ];
 
 function WorkflowPlate({ kind }) {
-  return (
-    <ScorePlate className="landing-workflow-plate">
-      <ScoreStaff />
-      {kind === "verify" && <>
-        <path className="plate-rule" d="M120 10v92M18 56h204" />
-        <DeviceCue />
-      </>}
-      {kind === "learn" && <>
-        <HoldMarks marks={[[24, 46, 18], [51, 29, 12], [82, 57, 25], [125, 41, 12], [149, 47, 30], [200, 29, 15]]} />
-        <path className="plate-match plate-stroke" d="M24 86c22 0 26-14 47-14s28 22 49 22 25-13 47-13 24 10 48-8" />
-      </>}
-      {kind === "check" && <>
-        <path className="plate-strong plate-dash" d="M24 18v77m64-77v77m64-77v77m64-77v77" />
-        <HoldMarks tone="match" marks={[[34, 44, 21], [66, 35, 10], [99, 31, 12], [122, 52, 21], [161, 43, 17], [187, 32, 21]]} />
-        <path className="plate-match plate-stroke" d="M46 74l5 5 8-9m51 4 5 5 8-9m51 4 5 5 8-9" />
-      </>}
-    </ScorePlate>
-  );
+  return <EditorialArt className="landing-workflow-plate" scene={"home-" + kind} />;
 }
 
 export default function LandingPage() {
