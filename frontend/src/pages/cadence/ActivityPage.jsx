@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
-import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import EditorialArt from "../../components/EditorialArt.jsx";
 import TrustDiagram from "../../components/TrustDiagram.jsx";
 import { activityPath } from "../../lib/activity.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
@@ -140,11 +140,7 @@ export function ActivityStatus({ phase, total, retainedTotal, unfiltered, onRetr
   if (phase === "loading") return <p className="activity-state" role="status">Loading your check history…</p>;
   return (
     <div className="activity-state" role="status">
-      {retainedTotal !== 0 && <ScorePlate viewBox="0 0 240 58" className="activity-quiet-plate">
-        <ScoreStaff top={12} gap={8} />
-        <path className="plate-strong plate-dash" d="M34 6v46m172-46v46" />
-        <path className="plate-ink plate-stroke" d="M109 28h22" />
-      </ScorePlate>}
+      {retainedTotal !== 0 && <EditorialArt scene="quiet" className="activity-quiet-plate" />}
       <h3>{total ? "No checks fit these filters" : retainedTotal === 0 ? "No retained rhythm checks"
         : unfiltered ? "No checks in this time range" : "No rhythm checks yet"}</h3>
       <p>{total
@@ -163,26 +159,7 @@ const firstUse = [
 ];
 
 function FirstCheckPlate({ stage }) {
-  return (
-    <ScorePlate className="activity-first-plate">
-      <ScoreStaff />
-      {stage === "input" && <>
-        <path className="plate-match plate-stroke plate-draw" pathLength="1" data-diagram-line d="M22 84c18 20 42-21 65-8s40 24 63 5 45-13 67 0" />
-        <g data-diagram-cue><HoldMarks marks={[[25, 43, 18], [56, 31, 12], [82, 57, 23], [123, 44, 14], [146, 50, 22], [183, 34, 29]]} /></g>
-      </>}
-      {stage === "window" && <>
-        <path className="plate-strong plate-dash" d="M53 19v76m105-76v76" />
-        <g data-diagram-cue><HoldMarks tone="ink" marks={[[62, 49, 23], [98, 34, 13], [121, 58, 29]]} /></g>
-        <path className="plate-accent plate-stroke plate-draw" pathLength="1" data-diagram-line d="M172 55h46m-7-6 7 6-7 6" />
-      </>}
-      {stage === "result" && <g data-diagram-cue>
-        <path className="plate-strong" d="M85 22h70v68H85zM96 67h48" />
-        <path className="plate-accent plate-stroke" d="m120 34 11 11-11 11-11-11Z" />
-        <rect className="plate-marks plate-ink" x="101" y="74" width="15" height="5" rx="2" />
-        <circle className="plate-marks plate-match" cx="134" cy="76" r="3" />
-      </g>}
-    </ScorePlate>
-  );
+  return <EditorialArt className="activity-first-plate" scene={stage} animated />;
 }
 
 function FirstCheckPath() {
