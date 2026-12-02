@@ -61,7 +61,7 @@ function AccountRoute({ registering = false }) {
   const session = useAuth();
   const { state } = useLocation();
   if (session) {
-    const returnTo = ["/app", "/app/settings", "/app/teach", "/risk-pilot", "/dashboard"].includes(state?.returnTo)
+    const returnTo = ["/app", "/app/settings", "/app/teach", "/activity", "/risk-pilot", "/dashboard"].includes(state?.returnTo)
       ? state.returnTo : "/app";
     return <Navigate to={returnTo} replace />;
   }
@@ -74,22 +74,22 @@ function AccountRoute({ registering = false }) {
   );
 }
 
-function WorkspaceRoute() {
+function WorkspaceRoute({ activity = false }) {
   const session = useAuth();
   const { pathname } = useLocation();
   const { section } = useParams();
   if (section && section !== "settings" && section !== "teach") return <Navigate to="/app" replace />;
   if (!session) return <Navigate to="/login" replace state={{ returnTo: pathname }} />;
   return (
-    <PageFrame title={section === "settings" ? "Settings" : section === "teach" ? "Practice" : "Session desk"} page="workspace">
-      <Cadence view={section ?? "session"} />
+    <PageFrame title={activity ? "Activity" : section === "settings" ? "Settings" : section === "teach" ? "Practice" : "Session desk"} page="workspace">
+      <Cadence view={activity ? "activity" : section ?? "session"} />
     </PageFrame>
   );
 }
 
 export default function App() {
   const { pathname } = useLocation();
-  const boundary = /^\/(?:app(?:\/(?:settings|teach))?|risk-pilot|dashboard)\/?$/i.test(pathname)
+  const boundary = /^\/(?:app(?:\/(?:settings|teach))?|activity|risk-pilot|dashboard)\/?$/i.test(pathname)
     ? "/app" : pathname;
   return (
     <>
@@ -103,6 +103,7 @@ export default function App() {
             <Route path="/register" element={<AccountRoute registering />} />
             <Route path="/login" element={<AccountRoute />} />
             <Route path="/app/:section?" element={<WorkspaceRoute />} />
+            <Route path="/activity" element={<WorkspaceRoute activity />} />
             <Route path="/risk-pilot" element={<WorkspaceRoute />} />
             <Route path="/dashboard" element={<WorkspaceRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />

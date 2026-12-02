@@ -57,7 +57,7 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
             <dt>Check history</dt>
             <dd>
               Recent rhythm results and passkey events for this sign-in.{" "}
-              <Link to="/app#checks-title">View session activity</Link>
+              <Link to="/activity">View all activity</Link>
             </dd>
           </div>
         </dl>

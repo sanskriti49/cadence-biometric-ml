@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { logoutAccount } from "../api.js";
 import { getAccessToken, logOut, useAuth } from "../auth.js";
 import { Link } from "react-router";
-import Emblem from "../landing/Emblem.jsx";
+import CadenceWordmark from "./CadenceWordmark.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 
@@ -32,8 +32,7 @@ export default function AuthenticatedHeader({ children }) {
 		<header className="auth-header cadence-header site-nav">
 			<div className="site-nav-inner">
 				<Link to="/app" className="site-nav-brand" aria-label="Cadence">
-					<Emblem size={32} className="site-nav-emblem" />
-					<span>Cadence</span>
+					<CadenceWordmark />
 				</Link>
 				{children}
 				<div className="site-nav-actions">

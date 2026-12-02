@@ -1,0 +1,14 @@
+.outcome-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  color: var(--cadence-ink);
+  font-family: var(--cadence-sans);
+  font-weight: 700;
+}
+.outcome-badge svg { width: 1.2em; height: 1.2em; flex: none; }
+.outcome-badge[data-tone="ok"] svg { color: var(--success); }
+.outcome-badge[data-tone="neutral"] svg,
+.outcome-badge[data-tone="idle"] svg { color: var(--cadence-muted); }
+.outcome-badge[data-tone="warn"] { color: var(--warn); }
+.outcome-cutout { stroke: var(--cadence-canvas); }

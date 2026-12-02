@@ -15,6 +15,10 @@ export function StaffRules({ top = 0 }) {
   return <g className="score-rules">{RULES.map((y) => <path key={y} d={`M0 ${y + top}H480`} />)}</g>;
 }
 
+export function ScoreNoteGlyph({ radius }) {
+  return <><path d="M3 0v-13" /><ellipse rx={radius} ry="3" transform="rotate(-18)" /></>;
+}
+
 const ScoreMarks = memo(function ScoreMarks({ keyboard, pointer, notes, baton, duration }) {
   const keys = notes ?? exampleNotes(keyboard);
   const path = (baton ?? pointer.map((value, i) => ({ at_ms: i * duration / TRACE_LENGTH, x: .5, y: value / 9 })))
@@ -28,7 +32,7 @@ const ScoreMarks = memo(function ScoreMarks({ keyboard, pointer, notes, baton, d
           const x = Math.min(WIDTH - 4, Math.max(4, start_ms / duration * WIDTH));
           const y = 59 - Math.min(38, dwell / 5.8);
           return <g key={start_ms} className="score-note" transform={`translate(${x} ${y})`}>
-            <path d="M3 0v-13" /><ellipse rx={Math.min(5, 2.6 + dwell / 80)} ry="3" transform="rotate(-18)" />
+            <ScoreNoteGlyph radius={Math.min(5, 2.6 + dwell / 80)} />
             {notes && <path className="score-hold" d={`M0 6h${dwell / duration * WIDTH}`} />}
           </g>;
         })}

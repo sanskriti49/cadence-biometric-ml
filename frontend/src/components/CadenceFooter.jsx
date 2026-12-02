@@ -1,5 +1,5 @@
 import { useAuth } from "../auth.js";
-import Emblem from "../landing/Emblem.jsx";
+import CadenceWordmark from "./CadenceWordmark.jsx";
 import { Link } from "react-router";
 
 const bars = [12, 26, 16, 36, 58, 90, 66, 42, 20, 10, 18, 28, 48, 77, 100, 62, 34, 18, 12, 22, 34, 18, 10, 5];
@@ -11,7 +11,7 @@ export default function CadenceFooter({ workspace = false }) {
     <footer className={workspace ? "site-footer site-footer--compact" : "site-footer"}>
       <div className="site-footer-inner">
         <div className="site-footer-identity">
-          <Link className="site-footer-brand" to="/" {...linkProps}><Emblem size={30} /> Cadence</Link>
+          <Link className="site-footer-brand" to="/" {...linkProps}><CadenceWordmark /></Link>
           {!workspace && <p>Session protection that checks your typing and mouse rhythm.</p>}
         </div>
         {!workspace && <div className="site-footer-trace" aria-hidden="true">

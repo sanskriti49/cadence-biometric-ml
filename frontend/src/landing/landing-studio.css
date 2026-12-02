@@ -1,29 +1,42 @@
+[data-page="landing"] {
+  --landing-copy-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  --landing-copy-color: color-mix(in srgb, var(--cadence-ink) 94%, var(--cadence-canvas));
+}
+
 .public-page .landing-stage::before {
   inset: 0 0 0 46%;
   background:
     linear-gradient(var(--cadence-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--cadence-line) 1px, transparent 1px);
   background-size: 44px 44px;
-  opacity: .35;
+  opacity: .18;
   mask-image: linear-gradient(115deg, transparent 8%, #000 57%, transparent 100%);
   mask-composite: add;
 }
 .public-page .landing-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
   padding-block: clamp(3.1rem, 7.3vw, 7rem);
   gap: clamp(2rem, 4.6vw, 5rem);
 }
+.public-page .landing-copy,
+.public-page .landing-capture { min-width: 0; }
 .public-page .landing-copy h1 {
-  max-width: 12ch;
-  font-size: clamp(3.55rem, 7.3vw, 7.05rem);
+  max-width: none;
+  font-size: clamp(3rem, 5.6vw, 5.5rem);
+  line-height: 1;
 }
 .public-page .landing-copy h1 em {
+  display: inline;
   font-style: italic;
   color: var(--cadence-accent);
 }
 .public-page .landing-stage .landing-lede {
-  max-width: 41ch;
-  color: var(--cadence-muted);
-  font-size: clamp(.98rem, 1.35vw, 1.15rem);
+  max-width: 42ch;
+  color: var(--landing-copy-color);
+  font-size: clamp(1.2rem, 1.6vw, 1.4rem);
+  line-height: 1.55;
 }
 .public-page .landing-capture {
   border-color: var(--rule);
@@ -32,13 +45,157 @@
   background: var(--cadence-surface);
   color: var(--cadence-ink);
 }
-.public-page .landing-capture .capture-status { color: var(--cadence-muted); }
+.public-page .landing-capture :is(.capture-status, .score-legend) {
+  color: var(--landing-copy-color);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.public-page .landing-capture .capture-body { gap: .6rem; }
+.public-page .landing-capture :is(.capture-body label, .capture-body input, .capture-controls button) { font-size: 1rem; }
+.public-page .landing-capture .capture-body input::placeholder { color: var(--landing-copy-color); }
+.public-page .landing-capture .capture-controls > span {
+  color: var(--landing-copy-color);
+  font: 400 1rem/1.45 var(--cadence-sans);
+}
 .public-page .capture-body input { border-color: var(--cx-line-strong); background: var(--cadence-input); }
 .public-page .capture-play { border-color: var(--cx-line-strong); background: var(--cadence-paper); }
 .public-page .capture-play:hover { border-color: var(--signal); }
-.landing-section-link { display: inline-block; margin-top: 1rem; }
+.public-page .landing-section h2 { letter-spacing: normal; word-spacing: .08em; }
+.public-page .landing-steps h3 { font-size: 1.25rem; line-height: 1.35; }
+.public-page .landing-steps p, [data-page="landing"] .site-footer-identity p {
+  color: var(--landing-copy-color);
+  font-size: var(--landing-copy-size);
+  line-height: 1.6;
+}
+[data-page="landing"] :is(.public-actions a, .site-footer-nav a) { font-size: 1rem; }
+[data-page="landing"] .site-footer-nav a { color: var(--landing-copy-color); }
+[data-page="landing"] .site-footer-nav a:hover { color: var(--cadence-accent); }
+.landing-section-link { display: inline-block; margin-top: 1rem; font-size: 1rem; }
 .landing-section-link span { display: inline-block; transition: transform 150ms ease; }
 .landing-section-link:hover span { transform: translate(.12rem, -.12rem); }
+[data-page="landing"] :is(#how-it-works, #security, #faq):focus { outline: none; }
+.landing-faq {
+  display: grid;
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+.landing-faq .chapter-title { font-size: clamp(2.65rem, 4.35vw, 4.15rem); text-wrap: initial; }
+.landing-faq-lede {
+  max-width: 34ch;
+  margin-top: 1rem;
+  color: var(--landing-copy-color);
+  font-size: var(--landing-copy-size);
+  line-height: 1.55;
+}
+
+/* ---------- Rhythm illustration ---------- */
+.faq-rhythm {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2rem;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: .75rem;
+  background: var(--cadence-surface);
+  color: var(--cadence-ink);
+}
+.faq-rhythm .rhythm-dot { fill: var(--cadence-line); }
+.faq-rhythm .rhythm-label {
+  fill: color-mix(in srgb, var(--cadence-ink) 70%, transparent);
+  font: 500 12px/1 var(--cadence-sans);
+}
+.faq-rhythm .rhythm-label-mine { fill: var(--cadence-accent); }
+.faq-rhythm .rhythm-key-mine { fill: var(--cadence-accent); }
+.faq-rhythm .rhythm-key-other { fill: color-mix(in srgb, var(--cadence-ink) 38%, transparent); }
+.faq-rhythm .rhythm-path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.faq-rhythm .rhythm-path-mine { stroke: var(--cadence-accent); stroke-width: 2.5; }
+.faq-rhythm .rhythm-path-other { stroke: color-mix(in srgb, var(--cadence-ink) 45%, transparent); stroke-width: 1.75; }
+.faq-rhythm .rhythm-guide { stroke: var(--cx-line-strong); stroke-width: 1; stroke-dasharray: 3 4; }
+.faq-rhythm .rhythm-ring { fill: none; stroke: var(--cadence-accent); stroke-width: 1.5; opacity: .45; }
+.faq-rhythm .rhythm-node { fill: var(--cadence-accent); }
+.faq-rhythm .rhythm-pill { fill: var(--cadence-paper); stroke: var(--cx-line-strong); }
+.faq-rhythm .rhythm-pill-icon { stroke: var(--cadence-accent); }
+.faq-rhythm .rhythm-pill-text { fill: var(--cadence-ink); font: 600 13px/1 var(--cadence-sans); }
+
+/* ---------- Accordion ---------- */
+.landing-faq-items { border-block-start: 1px solid var(--cx-line-strong); }
+.landing-faq details { border-block-end: 1px solid var(--rule); }
+.landing-faq summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 4.5rem;
+  align-items: center;
+  gap: 1rem;
+  padding-block: .85rem;
+  color: var(--cadence-ink);
+  font-size: var(--landing-copy-size);
+  font-weight: 680;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.landing-faq summary::-webkit-details-marker { display: none; }
+.landing-faq summary:focus-visible {
+  outline: 2px solid var(--cadence-accent);
+  outline-offset: 2px;
+  border-radius: .5rem;
+}
+.landing-faq summary::after {
+  content: "";
+  width: .9rem;
+  height: .9rem;
+  flex: none;
+  background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+.landing-faq details[open] summary::after { background-size: 100% 1px, 0 0; color: var(--cadence-accent); }
+
+.faq-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: .75rem;
+  background: var(--cadence-surface);
+  color: var(--cadence-ink);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.landing-faq summary:hover .faq-icon { border-color: var(--cadence-accent); }
+.landing-faq details[open] .faq-icon {
+  border-color: var(--cadence-accent);
+  background: var(--cadence-accent);
+  color: var(--cadence-canvas);
+}
+
+.landing-faq-answer {
+  padding: 0 2.6rem 1.4rem calc(2.75rem + 1rem);
+  color: var(--landing-copy-color);
+  font-size: var(--landing-copy-size);
+  line-height: 1.6;
+}
+.landing-faq-answer p { max-width: 62ch; }
+.landing-faq-answer a { display: inline-block; margin-top: .6rem; }
+
+.landing-faq-more {
+  margin-top: 1.75rem;
+  color: var(--landing-copy-color);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 55rem) {
+  .landing-faq { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .landing-faq-head { position: sticky; top: 6rem; }
+}
+@media (max-width: 40rem) {
+  .faq-icon { width: 2.25rem; height: 2.25rem; border-radius: .6rem; }
+  .landing-faq summary { gap: .75rem; }
+  .landing-faq-answer { padding: 0 0 1.25rem; }
+}
+@media (max-width: 55rem) {
+  .public-page .landing-intro { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 49rem) {
   .public-page .landing-stage::before {
     inset: 0;
@@ -48,4 +205,17 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-page="landing"] [data-route-reveal] { animation: landing-enter 285ms ease-out; }
   @keyframes landing-enter { from { transform: translateY(.4rem); } to { transform: translateY(0); } }
+
+  /* One moment: the other person's keystrokes settle in, out of step with yours. */
+  .faq-rhythm .rhythm-key-other {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: rhythm-settle 650ms cubic-bezier(.2, .7, .2, 1) both;
+    animation-delay: calc(var(--i) * 45ms + 250ms);
+  }
+  @keyframes rhythm-settle { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+
+  /* Answers respond to the click that opened them. */
+  .landing-faq details[open] .landing-faq-answer { animation: faq-open 220ms ease-out; }
+  @keyframes faq-open { from { opacity: 0; transform: translateY(-.25rem); } to { opacity: 1; transform: none; } }
 }

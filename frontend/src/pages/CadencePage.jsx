@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cadence } from "../api.js";
 import { useAuth } from "../auth.js";
@@ -18,6 +18,7 @@ import Workspace from "./cadence/Workspace.jsx";
 import "./cadence.css";
 
 const STATUS_POLL_MS = 15_000;
+const Activity = lazy(() => import("./cadence/ActivityPage.jsx"));
 
 function Steps({ status }) {
   const steps = [["Create a passkey", status.has_passkey], ["Teach Cadence your rhythm", Boolean(status.revision)],
@@ -184,8 +185,13 @@ export default function CadencePage({ view }) {
     await refresh();
   }, "Your rhythm, note and rhythm check history were deleted.");
 
+  const activity = view === "activity";
   let body;
-  if (!status) {
+  if (activity && !codes) {
+    body = <Suspense fallback={<p role="status" className="cx-muted">Opening Activity…</p>}>
+      <Activity token={token} />
+    </Suspense>;
+  } else if (!status) {
     body = loadError ? (
       <div className="cx-panel" role="alert">
         <p>{loadError}</p>
@@ -227,19 +233,22 @@ export default function CadencePage({ view }) {
   return (
     <>
       <AuthenticatedHeader>
-        {tabs ? (
+        {!codes && (
           <nav className="site-nav-switch workspace-nav" aria-label="Sections">
             <Link to="/app" aria-current={view === "session" ? "page" : undefined}>
               <span className="site-nav-symbol" data-symbol="session" aria-hidden="true" />Session
             </Link>
-            <Link to="/app/settings" aria-current={view !== "session" ? "page" : undefined}>
-              <span className="site-nav-symbol" data-symbol="settings" aria-hidden="true" />Settings
+            <Link to="/activity" aria-current={activity ? "page" : undefined}>
+              <span className="site-nav-symbol" data-symbol="activity" aria-hidden="true" />Activity
             </Link>
+            {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>
+              <span className="site-nav-symbol" data-symbol="settings" aria-hidden="true" />Settings
+            </Link>}
           </nav>
-        ) : !status && <div className="site-nav-switch workspace-nav-placeholder" aria-hidden="true" />}
+        )}
       </AuthenticatedHeader>
-      <main id="main-content" tabIndex={-1} className={wide ? "cx-app cx-app--session" : "cx-app"}>
-        {status && (
+      <main id="main-content" tabIndex={-1} className={activity ? "cx-app cx-app--activity" : wide ? "cx-app cx-app--session" : "cx-app"}>
+        {status && !activity && (
           <header className="cx-head">
             <h1>{title}</h1>
             {sessionDesk && <p>Write a note as you normally would. The rhythm trace follows your typing and pointer activity in this tab.</p>}
@@ -248,13 +257,13 @@ export default function CadencePage({ view }) {
           </header>
         )}
 
-        {notice && (
+        {notice && !activity && (
           <p className={notice.kind === "ok" ? "cx-nice" : "cx-notice cx-notice--warn"}
             role={notice.kind === "ok" ? "status" : "alert"}>{notice.text}</p>
         )}
         {body}
       </main>
-      {status && <CadenceFooter workspace />}
+      {(status || activity) && <CadenceFooter workspace />}
     </>
   );
 }

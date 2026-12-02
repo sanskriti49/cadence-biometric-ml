@@ -179,7 +179,8 @@ body {
 
 .collector-workspace .app-header h1 {
 	font: 400 clamp(2.1rem, 4vw, 3.1rem) / 1.08 var(--cadence-display);
-	letter-spacing: -0.03em;
+	letter-spacing: normal;
+	word-spacing: .08em;
 }
 
 .collector-workspace .footer a {

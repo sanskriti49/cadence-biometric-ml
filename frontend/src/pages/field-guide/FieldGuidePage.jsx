@@ -4,7 +4,8 @@ import { useAuth } from "../../auth.js";
 import CadenceFooter from "../../components/CadenceFooter.jsx";
 import PublicHeader from "../../components/PublicHeader.jsx";
 import RhythmPlot from "../../components/RhythmPlot.jsx";
-import { CHECKS } from "../../lib/messages.js";
+import OutcomeBadge from "../../components/OutcomeBadge.jsx";
+import { OUTCOMES } from "../../lib/outcomes.js";
 import "./field-guide.css";
 
 const source = "https://github.com/sanskriti49/cadence-biometric-ml/blob/main/docs/";
@@ -20,7 +21,6 @@ const familiarPointer = [
 const examples = [
   {
     observation: "genuine_like",
-    name: "Familiar rhythm",
     keyboard: familiarKeys,
     pointer: familiarPointer,
     explanation: "The usable timing in this window was close to the reference from enrollment.",
@@ -28,7 +28,6 @@ const examples = [
   },
   {
     observation: "uncertain",
-    name: "Mixed evidence",
     keyboard: familiarKeys.map((value, index) => index > 22 && index < 37 ? value * .48 : value),
     pointer: familiarPointer.map((value, index) => index < 13 ? value * .42 : value),
     explanation: "There was enough activity to score, but the rhythm fell between a familiar and a different result.",
@@ -36,7 +35,6 @@ const examples = [
   },
   {
     observation: "suspicious",
-    name: "Different rhythm",
     keyboard: [
       0, 0, 3, 0, 0, 0, .8, 0, 0, 2.7, 0, 0, .8, 0, 0, 0, 0, 2.9, 0, 0, 0, 1.2, 1.8, 0,
       2.8, 0, 0, 0, 0, 0, 2.6, 0, 1.1, 0, 2.9, 0, 0, 0, 0, 0, 0, 2.8, 0, 1.2, 0, 0, 2.5, 0,
@@ -47,7 +45,6 @@ const examples = [
   },
   {
     observation: "insufficient",
-    name: "Too little activity",
     keyboard: familiarKeys.map((value, index) => index < 5 ? value : 0),
     pointer: familiarPointer.map((value, index) => index > 40 && index < 44 ? value : 0),
     explanation: "The window didn’t include enough usable timing from an enrolled signal.",
@@ -153,17 +150,16 @@ function ExampleReader() {
     return () => cancelAnimationFrame(frame);
   }, [playing, observation]);
   const active = examples.find((example) => example.observation === observation);
-  const check = CHECKS[observation];
   return (
     <div className="field-guide-reader">
       <fieldset className="field-guide-selector">
         <legend>Choose an example window</legend>
         <div>
-          {examples.map(({ observation: value, name }) => (
+          {examples.map(({ observation: value }) => (
             <label key={value}>
               <input className="sr-only" type="radio" name="cadence-example" value={value}
                 checked={observation === value} onChange={() => { setObservation(value); setPosition(0); setPlaying(true); }} />
-              <span>{name}</span>
+              <span>{OUTCOMES[value].label}</span>
             </label>
           ))}
         </div>
@@ -184,7 +180,8 @@ function ExampleReader() {
           </div>
         </figure>
         <div className="field-guide-reading" aria-live="polite">
-          <h3 data-tone={check.tone}><span aria-hidden="true" />{check.text}</h3>
+          <h3><OutcomeBadge observation={observation} /></h3>
+          <p>{OUTCOMES[observation].meaning}</p>
           <p>{active.explanation}</p>
           <p><strong>What follows</strong> {active.consequence}</p>
         </div>

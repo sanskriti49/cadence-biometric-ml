@@ -39,7 +39,6 @@
   margin: 0;
   color: var(--cadence-ink);
   font: 400 clamp(3.75rem, 7.25vw, 7.15rem)/.98 var(--cadence-display);
-  letter-spacing: -.068em;
 }
 .public-page .landing-copy h1 em {
   display: block;

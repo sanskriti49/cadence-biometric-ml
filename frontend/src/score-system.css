@@ -25,18 +25,9 @@
   box-shadow: none;
   transform: none;
 }
-:root .workspace-nav::before { border-radius: 2px; box-shadow: none; }
 :root .site-nav-switch { border-color: transparent; background: transparent; }
 :root .site-nav-switch > [aria-current="page"] { border-bottom-color: var(--signal); }
 :root .site-nav .site-nav-inner { min-height: 4rem; }
-:root .site-nav-brand { letter-spacing: -.025em; }
-:root .brand-mark {
-  border-radius: 2px;
-  border-color: var(--rule);
-}
-:root .brand-mark-orbit { border-radius: 0; inset: 18%; transform: rotate(-22deg); border-right-color: transparent; }
-:root .brand-mark-pulse i { border-radius: 0; }
-:root :is(.brand-mark-orbit, .brand-mark-pulse i) { animation: none !important; }
 :root :is(.cx-monitor-label, .cx-signal-heading, .score-legend, .score-tempo,
   .cx-note-count, .capture-status, .field-guide-topic, .verdict-measure figcaption, .verdict-legend) {
   font-family: var(--cadence-mono);
@@ -44,20 +35,14 @@
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-:root :is(.cx-head h1, .landing-copy h1, .field-guide-hero h1) { letter-spacing: -.025em; }
+:root :is(.cx-head h1, .landing-copy h1, .field-guide-hero h1) {
+  letter-spacing: normal;
+  word-spacing: .08em;
+}
 :root .cx-head h1 { font-size: clamp(3.15rem, 7vw, 6rem); }
 :root .public-page .landing-intro { align-items: center; }
-:root .public-page .landing-copy h1 { font-size: clamp(3.45rem, 8vw, 8rem); }
 :root .public-page .landing-capture,
 :root .access-panel { box-shadow: none; border-radius: 2px; }
-:root .public-page .landing-stage::before {
-  background: var(--staff-paper);
-  background-size: 100% 61px;
-  background-repeat: no-repeat;
-  background-position: center 40%;
-  mask-image: none;
-  opacity: .65;
-}
 :root .landing-stage [data-route-reveal] { animation: none; }
 :root .cx-workbench { animation: none; }
 :root .cx-app--session .cx-head { padding-bottom: .8rem; border-bottom: 1px solid var(--rule); }
@@ -97,11 +82,7 @@
 .measure-distance { stroke: currentColor; stroke-dasharray: 2 3; }
 .verdict-measure ul { list-style: none; padding: 0; margin: 0; color: var(--cadence-ink); }
 .verdict-measure li { font-size: .8rem; }
-:root .cx-session-log { grid-template-columns: minmax(0, 1fr); }
-.score-history { min-width: 0; }
-:root .cx-session-events { display: flex; overflow: auto; gap: .35rem; padding: .22rem; }
-:root .cx-session-events > li { display: block; flex: 1 0 8.5rem; border: 0; padding: 0; }
-.score-history button, .recording-controls button {
+.recording-controls button {
   width: 100%;
   color: var(--cadence-ink);
   background: var(--cadence-input);
@@ -109,11 +90,6 @@
   font: inherit;
   cursor: pointer;
 }
-.score-history button { min-height: 4.7rem; display: grid; gap: .3rem; text-align: left; padding: .55rem; border-top: 3px solid var(--cx-line-strong); align-content: start; }
-.score-history [data-tone="ok"] button { border-top-color: var(--success); }
-.score-history [data-tone="warn"] button { border-top-color: var(--warn); }
-.score-history button[aria-expanded="true"] { background: var(--cadence-paper); border-bottom-color: var(--signal); }
-#score-history-detail { padding: .35rem .2rem; }
 .recording-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: .6rem; margin-top: .6rem; }
 .recording-controls button { min-height: 2.75rem; padding: .35rem; font-size: .85rem; }
 .recording-controls label { display: grid; gap: .2rem; font-size: .8rem; }
@@ -218,7 +194,6 @@
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
-:root .workspace-nav::before { display: none; }
 :root .site-nav-switch > :is(a, button) {
   border-radius: 0;
   border: 0;

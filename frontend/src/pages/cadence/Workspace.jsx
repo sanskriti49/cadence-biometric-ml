@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
+import OutcomeBadge from "../../components/OutcomeBadge.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
-import { CHECKS, PHASES, errorMessage } from "../../lib/messages.js";
-import SessionLog from "./SessionLog.jsx";
-import VerdictMeasure from "./VerdictMeasure.jsx";
+import { PHASES, errorMessage } from "../../lib/messages.js";
+import { OUTCOMES } from "../../lib/outcomes.js";
 
 const NOTE_LIMIT = 2000;
+const checkTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const phaseNotes = {
   ready: "Type or move your pointer to start a window.",
   collecting: "The trace shows activity captured in this tab.",
@@ -17,12 +18,49 @@ const phaseNotes = {
   off: "Open your session to start recording rhythm.",
 };
 
-function comparedSignals(check) {
-  if (!check?.modalities) return "";
-  return [["keyboard", "typing"], ["pointer", "pointer"]]
-    .filter(([key]) => Object.hasOwn(check.modalities, key))
-    .map(([, label]) => label)
-    .join(" and ");
+function LatestCheck({ token, lastCheck }) {
+  const [previous, setPrevious] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (lastCheck) return;
+    const request = new AbortController();
+    cadence(token, "/activity", { signal: request.signal })
+      .then((history) => {
+        if (!request.signal.aborted) {
+          setPrevious(history?.checks?.[0] ?? null);
+          setFailed(false);
+        }
+      })
+      .catch(() => { if (!request.signal.aborted) setFailed(true); });
+    return () => request.abort();
+  }, [token, lastCheck]);
+
+  const latest = lastCheck ?? previous;
+  const outcome = OUTCOMES[latest?.observation];
+  return (
+    <section className="cx-status-last" aria-labelledby="latest-check-title">
+      <div className="cx-latest-head">
+        <h3 id="latest-check-title">Latest check</h3>
+        <Link to="/activity">View all activity <span aria-hidden="true">↗</span></Link>
+      </div>
+      <div role="status" aria-live="polite">
+        {outcome ? (
+          <>
+            <div className="cx-latest-outcome">
+              <OutcomeBadge observation={latest.observation} />
+              {latest.recorded_at && <time dateTime={latest.recorded_at}>
+                {checkTime.format(new Date(latest.recorded_at))}
+              </time>}
+            </div>
+            <p className="cx-check-inputs">{outcome.meaning}</p>
+            {outcome.tone === "warn" && <p className="cx-check-inputs">{outcome.action}</p>}
+          </>
+        ) : <p className="cx-check-inputs">{failed
+          ? "Couldn’t load your last check. New checks will still appear here."
+          : "The next comparison will appear here."}</p>}
+      </div>
+    </section>
+  );
 }
 
 export default function Workspace({ token, pendingNote, monitor, lastCheck, onSave, busy, onRestricted }) {
@@ -50,10 +88,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
     return () => controller.abort();
   }, [token, pendingNote, onRestricted]);
 
-  const check = lastCheck && CHECKS[lastCheck.observation];
   const phase = monitor.phase;
-  const evidence = lastCheck?.quality;
-  const compared = comparedSignals(lastCheck);
   return (
     <>
       <div className="cx-workbench">
@@ -69,21 +104,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
             </div>
           </header>
           <SignalBoard phase={phase} signal={monitor.signal} />
-          <div className="cx-status-last" data-tone={check?.tone} role="status">
-            <p className="cx-check-title">
-              {check ? <><strong>Last check:</strong> {check.text}</> : "The next comparison will appear here."}
-            </p>
-            {evidence && (
-              <p className="cx-check-inputs">
-                {evidence.key_pairs} key pairs · {evidence.pointer_moves} pointer moves
-              </p>
-            )}
-            {compared && <p className="cx-check-inputs">Compared {compared} with your saved rhythm.</p>}
-            {lastCheck && <VerdictMeasure verdict={lastCheck} />}
-            {lastCheck?.observation === "insufficient" && (
-              <p className="cx-check-inputs">Try typing a few lines or using your pointer normally for another window.</p>
-            )}
-          </div>
+          <LatestCheck token={token} lastCheck={lastCheck} />
         </section>
 
         <section className="cx-note" aria-labelledby="note-title">
@@ -119,7 +140,6 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
           {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
         </section>
       </div>
-      <SessionLog token={token} lastCheck={lastCheck} />
       <p className="cx-session-guide">
         <Link to="/guide" target="_blank" rel="noopener" aria-label="How to read a rhythm check (opens in a new tab)">
           How to read a rhythm check <span aria-hidden="true">↗</span>

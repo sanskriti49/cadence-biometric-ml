@@ -1,20 +1,29 @@
 import { useAuth } from "../auth.js";
-import Emblem from "../landing/Emblem.jsx";
+import CadenceWordmark from "./CadenceWordmark.jsx";
 import { Link, useLocation } from "react-router";
 import ThemeToggle from "./ThemeToggle.jsx";
 import "./public-access.css";
 
+const homeSections = [
+  ["how-it-works", "How it works"], ["why-cadence", "Why Cadence"],
+  ["security", "Security"], ["faq", "FAQ"],
+];
+
 export default function PublicHeader() {
   const session = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const home = pathname === "/";
 
   return (
-    <header className="public-header site-nav">
+    <header className={`public-header site-nav${home ? " site-nav--home" : ""}`}>
       <div className="public-wrap site-nav-inner">
         <Link className="site-nav-brand" to="/" aria-label="Cadence home">
-          <Emblem size={34} /><span>Cadence</span>
+          <CadenceWordmark />
         </Link>
-        <nav className="site-nav-switch public-nav-switch" aria-label="Primary">
+        <nav className={`site-nav-switch public-nav-switch${home ? " home-page-links" : ""}`} aria-label="Primary">
+          {home && homeSections.map(([id, label]) => (
+            <Link key={id} to={`/#${id}`} aria-current={hash === `#${id}` ? "location" : undefined}>{label}</Link>
+          ))}
           <Link to="/guide" aria-current={pathname === "/guide" ? "page" : undefined}>Rhythm guide</Link>
           <Link to="/privacy" aria-current={pathname === "/privacy" ? "page" : undefined}>Privacy</Link>
         </nav>

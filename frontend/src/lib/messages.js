@@ -35,22 +35,6 @@ export function errorMessage(error) {
   return error?.message || "Something went wrong. Please try again.";
 }
 
-export const CHECKS = {
-  genuine_like: { text: "In time", tone: "ok" },
-  uncertain: { text: "Unclear rhythm", tone: "neutral" },
-  suspicious: { text: "Rhythm drift", tone: "warn" },
-  insufficient: { text: "Too little activity to score", tone: "idle" },
-};
-
-export const PASSKEY_EVENTS = {
-  required: "Cadence asked for your passkey",
-  requested: "Passkey prompt opened",
-  failed: "Passkey check failed",
-  abandoned: "Passkey prompt closed",
-  verified: "Verified with your passkey",
-  recovered: "Passkey removed with a recovery code",
-};
-
 export const RESTRICTIONS = {
   behavior: {
     title: "Let’s confirm it’s you",
