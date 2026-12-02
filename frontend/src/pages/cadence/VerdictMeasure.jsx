@@ -1,7 +1,7 @@
 import { StaffRules } from "../../components/RhythmPlot.jsx";
 import { comparedSignals } from "../../lib/signalEvidence.js";
 
-export default function VerdictMeasure({ verdict }) {
+export default function VerdictMeasure({ verdict, compact = false }) {
   const signals = comparedSignals(verdict).map((entry) => ({
     ...entry, x: entry.key === "keyboard" ? 132 : 348, met: entry.score >= .5,
   }));
@@ -23,7 +23,7 @@ export default function VerdictMeasure({ verdict }) {
       <ul>{signals.map(({ key, label, score, met }) => (
         <li key={key}><strong>{label}</strong> {met ? "Met reference threshold" : "Below reference threshold"} · {score.toFixed(2)}</li>
       ))}</ul>
-      <p className="verdict-context">These are individual signal scores. The check outcome comes from the combined score.</p>
+      {!compact && <p className="verdict-context">These are individual signal scores. The check outcome comes from the combined score.</p>}
     </figure>
   );
 }

@@ -3,20 +3,38 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
+import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
 import { PHASES, errorMessage } from "../../lib/messages.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
+import VerdictMeasure from "./VerdictMeasure.jsx";
 
 const NOTE_LIMIT = 2000;
 const checkTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const phaseNotes = {
   ready: "Type or move your pointer to start a window.",
-  collecting: "The trace shows activity captured in this tab.",
-  checking: "Waiting for the server to compare this window with your saved rhythm.",
   hidden: "Capture resumes when you return to this tab.",
   retrying: "Cadence will retry when you use the page again.",
   off: "Open your session to start recording rhythm.",
 };
+
+function NoteBoundary() {
+  return (
+    <figure className="cx-note-boundary">
+      <ScorePlate viewBox="0 0 280 84">
+        <path className="plate-strong plate-dash" d="M140 4v76" />
+        <path className="plate-ink plate-stroke" d="M32 13h67l12 12v45H32zM99 13v12h12M44 31h42M44 43h54M44 55h33" />
+        <ScoreStaff from={158} to={270} top={15} gap={10} />
+        <HoldMarks marks={[[162, 31, 13], [183, 23, 17], [207, 39, 13], [228, 27, 12], [246, 35, 17]]} />
+        <path className="plate-match plate-stroke" d="M159 68q14 9 28-1t29 1q15 7 26-1t26 0" />
+      </ScorePlate>
+      <figcaption>
+        <span><strong>Note text</strong><span>Sent when you save.</span></span>
+        <span><strong>Rhythm checks</strong><span>Use timing only.</span></span>
+      </figcaption>
+    </figure>
+  );
+}
 
 function LatestCheck({ token, lastCheck }) {
   const [previous, setPrevious] = useState(null);
@@ -57,8 +75,9 @@ function LatestCheck({ token, lastCheck }) {
           </>
         ) : <p className="cx-check-inputs">{failed
           ? "Couldn’t load your last check. New checks will still appear here."
-          : "The next comparison will appear here."}</p>}
+          : "The next check will appear here."}</p>}
       </div>
+      {outcome && <VerdictMeasure verdict={latest} compact />}
     </section>
   );
 }
@@ -100,7 +119,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
                 <span className="cx-phase-light" aria-hidden="true" />
                 <h2 id="status-title">{PHASES[phase] ?? PHASES.ready}</h2>
               </div>
-              <p className="cx-monitor-detail">{phaseNotes[phase]}</p>
+              {phaseNotes[phase] && <p className="cx-monitor-detail">{phaseNotes[phase]}</p>}
             </div>
           </header>
           <SignalBoard phase={phase} signal={monitor.signal} receipt={monitor.receipt} />
@@ -136,7 +155,8 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
               {busy ? "Saving" : "Save note"}
             </Button>
           </div>
-          <p id="cadence-note-help" className="cx-note-help">Your note is saved separately from rhythm checks. Saving may ask for your passkey.</p>
+          <NoteBoundary />
+          <p id="cadence-note-help" className="cx-note-help">Saving may ask for your passkey.</p>
           {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
         </section>
       </div>
