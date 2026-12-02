@@ -5,6 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { activityPath } from "../src/lib/activity.js";
 import { OUTCOMES } from "../src/lib/outcomes.js";
+import { comparedSignals } from "../src/lib/signalEvidence.js";
+
+test("comparison labels come only from stored modality scores", () => {
+  assert.deepEqual(comparedSignals({ quality: { keyboard: true, pointer: true },
+    modalities: { keyboard: { score: 0 }, pointer: { score: null } } }),
+  [{ key: "keyboard", label: "Typing", score: 0 }]);
+  assert.deepEqual(comparedSignals({ quality: { keyboard: true, pointer: true } }), []);
+});
 
 test("each backend observation has a distinct tone, shape and outcome label", () => {
   assert.deepEqual(Object.fromEntries(Object.entries(OUTCOMES).map(([key, { label, tone, shape }]) =>

@@ -150,6 +150,8 @@
 }
 .activity-row:hover { background: var(--cadence-surface); }
 .activity-row-meaning { color: var(--cadence-muted); font-size: .87rem; }
+.activity-row-signals { display: block; margin-top: .28rem; color: var(--cadence-ink); font-weight: 650; }
+.activity-detail .verdict-context { margin-top: .4rem; color: var(--cadence-muted); font-size: .9rem; }
 .activity-row time, .activity-session-label { color: var(--cadence-muted); }
 .activity-row-arrow { position: absolute; right: .38rem; color: var(--cadence-muted); }
 .activity-state { padding-block: 1rem; color: var(--cadence-muted); }

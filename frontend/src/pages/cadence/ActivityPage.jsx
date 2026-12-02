@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
+import TrustDiagram, { DiagramArrow } from "../../components/TrustDiagram.jsx";
 import { activityPath } from "../../lib/activity.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
+import { comparedSignals } from "../../lib/signalEvidence.js";
 import VerdictMeasure from "./VerdictMeasure.jsx";
 import "./activity.css";
 
@@ -109,7 +112,7 @@ function Timeline({ checks, onOpen }) {
   );
 }
 
-export function ActivityStatus({ phase, total, onRetry }) {
+export function ActivityStatus({ phase, total, retainedTotal, unfiltered, onRetry }) {
   if (phase === "error") return (
     <div className="activity-state" role="alert">
       <h3>Activity couldn’t load</h3>
@@ -120,12 +123,40 @@ export function ActivityStatus({ phase, total, onRetry }) {
   if (phase === "loading") return <p className="activity-state" role="status">Loading your check history…</p>;
   return (
     <div className="activity-state" role="status">
-      <h3>{total ? "No checks fit these filters" : "No rhythm checks yet"}</h3>
+      <h3>{total ? "No checks fit these filters" : retainedTotal === 0 ? "No retained rhythm checks"
+        : unfiltered ? "No checks in this time range" : "No rhythm checks yet"}</h3>
       <p>{total
         ? "Change the outcome or session filter to see more checks."
-        : "Checks appear here after Cadence receives activity from the Session Desk. You can also choose a wider time range."}</p>
+        : retainedTotal === 0
+          ? "Checks appear here after the server records a result from the Session Desk."
+          : "Checks appear here after Cadence receives activity from the Session Desk. You can also choose a wider time range."}</p>
     </div>
   );
+}
+
+function FirstCheckPath() {
+  return (
+    <TrustDiagram title="How a check reaches Activity"
+      description="After setup, activity in your Session Desk starts a window. The server records a result even when there is too little usable input for a comparison.">
+      <div className="diagram-row">
+        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Use the Session Desk</strong>
+          <p>Type or move your pointer while the monitor is active.</p></div>
+        <DiagramArrow />
+        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Window closes</strong>
+          <p>Cadence submits the timing for a check.</p></div>
+        <DiagramArrow />
+        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Result in Activity</strong>
+          <p>Open the check to see which signals contributed.</p></div>
+      </div>
+      <Link className="public-text-link" to="/app">Open Session Desk</Link>
+    </TrustDiagram>
+  );
+}
+
+function signalSummary(check) {
+  const signals = comparedSignals(check).map(({ label }) => label.toLowerCase());
+  if (signals.length) return `Compared ${signals.join(" and ")}`;
+  return check.observation === "insufficient" ? "Comparison skipped" : "Signal details unavailable";
 }
 
 function CheckDetail({ check, onClose }) {
@@ -134,9 +165,7 @@ function CheckDetail({ check, onClose }) {
     dialog.current.showModal();
   }, []);
   const outcome = OUTCOMES[check.observation];
-  const signals = [["keyboard", "Typing"], ["pointer", "Pointer"]]
-    .filter(([key]) => Number.isFinite(check.modalities?.[key]?.score))
-    .map(([, label]) => label);
+  const signals = comparedSignals(check).map(({ label }) => label);
   return (
     <dialog ref={dialog} className="activity-detail" aria-labelledby="check-detail-title" onClose={onClose}>
       <header>
@@ -150,7 +179,7 @@ function CheckDetail({ check, onClose }) {
       <p>{outcome.meaning}</p>
       <dl>
         <div><dt>Session</dt><dd>{sessionLabel(check)}</dd></div>
-        <div><dt>Signals compared</dt><dd>{signals.join(" and ") || "No comparison data recorded"}</dd></div>
+        <div><dt>Signals compared</dt><dd>{signals.join(" and ") || signalSummary(check)}</dd></div>
         <div><dt>Confidence range</dt><dd>Unavailable for this check</dd></div>
         <div><dt>Device and browser</dt><dd>Unavailable for this check</dd></div>
       </dl>
@@ -186,6 +215,14 @@ export default function ActivityPage({ token }) {
         { signal: controller.signal, timeoutMs: 10_000 });
       if (controller.signal.aborted) return;
       if (!data?.summary || !Array.isArray(data.checks)) throw new Error("Invalid history response");
+      let retainedTotal;
+      if (!cursor && data.summary.total === 0 && filters.session === "all" && !filters.outcome) {
+        const retained = filters.range === "all" ? data : await cadence(token,
+          activityPath({ range: "all", session: "all" }) + "&limit=1",
+          { signal: controller.signal, timeoutMs: 2_500 }).catch(() => null);
+        if (controller.signal.aborted) return;
+        retainedTotal = retained?.summary?.total;
+      }
       setFeed((previous) => ({
         query,
         range: filters.range,
@@ -193,6 +230,7 @@ export default function ActivityPage({ token }) {
         summary: data.summary,
         checks: cursor ? [...previous.checks, ...data.checks] : data.checks,
         next: data.next_cursor,
+        retainedTotal,
       }));
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -248,14 +286,18 @@ export default function ActivityPage({ token }) {
                     {fullDate.format(new Date(check.recorded_at))}
                   </time>
                   <OutcomeBadge observation={check.observation} />
-                  <span className="activity-row-meaning">{OUTCOMES[check.observation].meaning}</span>
+                  <span className="activity-row-meaning">{OUTCOMES[check.observation].meaning}
+                    <span className="activity-row-signals">{signalSummary(check)}</span>
+                  </span>
                   <span className="activity-session-label">{sessionLabel(check)}</span>
                   <span className="activity-row-arrow" aria-hidden="true">→</span>
                 </button>
               </li>
             ))}
           </ol>
-        ) : <ActivityStatus phase={phase} total={current?.summary?.total} onRetry={() => load()} />}
+        ) : <ActivityStatus phase={phase} total={current?.summary?.total} retainedTotal={current?.retainedTotal}
+          unfiltered={filters.session === "all" && !filters.outcome} onRetry={() => load()} />}
+        {phase === "ready" && checks.length === 0 && current?.retainedTotal === 0 && <FirstCheckPath />}
         {phase === "more-error" && (
           <p className="activity-more-message" role="alert">{current.cursorExpired
             ? "Some older checks expired. Reload the list to keep browsing."
