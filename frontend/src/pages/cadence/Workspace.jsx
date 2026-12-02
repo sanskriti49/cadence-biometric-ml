@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
-import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import EditorialArt from "../../components/EditorialArt.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
 import { PHASES, errorMessage } from "../../lib/messages.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
@@ -21,13 +21,7 @@ const phaseNotes = {
 function NoteBoundary() {
   return (
     <figure className="cx-note-boundary">
-      <ScorePlate viewBox="0 0 280 84">
-        <path className="plate-strong plate-dash" d="M140 4v76" />
-        <path className="plate-ink plate-stroke" d="M32 13h67l12 12v45H32zM99 13v12h12M44 31h42M44 43h54M44 55h33" />
-        <ScoreStaff from={158} to={270} top={15} gap={10} />
-        <HoldMarks marks={[[162, 31, 13], [183, 23, 17], [207, 39, 13], [228, 27, 12], [246, 35, 17]]} />
-        <path className="plate-match plate-stroke" d="M159 68q14 9 28-1t29 1q15 7 26-1t26 0" />
-      </ScorePlate>
+      <div className="cx-note-art"><EditorialArt scene="note" /><EditorialArt scene="input" /></div>
       <figcaption>
         <span><strong>Note text</strong><span>Sent when you save.</span></span>
         <span><strong>Rhythm checks</strong><span>Use timing only.</span></span>

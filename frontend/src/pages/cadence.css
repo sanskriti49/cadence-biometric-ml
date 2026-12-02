@@ -189,3 +189,5 @@
 .cx-note-boundary figcaption > span { display: grid; }
 .cx-note-boundary strong { color: var(--cadence-ink); }
 .cx-status-last .verdict-measure { margin-top: .7rem; }
+
+.cx-note-art { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; width: min(100%, 26rem); justify-self: center; }
