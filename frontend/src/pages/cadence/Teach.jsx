@@ -113,7 +113,7 @@ export default function Teach({ token, status, busy, onSave, onCancel }) {
             <textarea ref={input} rows={6} autoComplete="off" spellCheck={false} disabled={busy || stage === "paused"}
               placeholder={prompts[prompt]} />
           </label>
-          {!done && stage === "practicing" && <SignalBoard phase={monitor.phase} signal={monitor.signal} />}
+          {!done && stage === "practicing" && <SignalBoard phase={monitor.phase} signal={monitor.signal} receipt={monitor.receipt} practice />}
           {stage === "paused" && <p className="setup-footnote" role="status">Practice paused. You can resume with the samples you’ve collected.</p>}
           {hint && stage === "practicing" && !done && <p className="setup-footnote" role="status">{hint}</p>}
           {enoughTyping && !done && stage === "practicing" && (
