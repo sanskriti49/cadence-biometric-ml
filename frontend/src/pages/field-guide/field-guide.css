@@ -291,3 +291,28 @@
   .field-guide-axis { padding-left: 3.8rem; }
   .field-guide-metrics small { display: block; margin-top: .38rem; }
 }
+.field-guide-figure :is(.score-note, .score-baton) { animation: none; }
+.guide-window-marker {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--rule);
+  color: var(--cadence-ink);
+}
+.guide-window-marker span {
+  display: inline-block;
+  flex: 0 0 .65rem;
+  height: .65rem;
+  border: 1px dashed var(--cx-line-strong);
+  border-radius: 2px;
+}
+.guide-window-marker[data-closed="true"] span { border-style: solid; background: var(--cadence-accent); }
+.guide-window-marker p { margin: 0; }
+.guide-reading-result, .guide-reading-pending { grid-area: 1 / 1; }
+.guide-reading-result { display: grid; align-content: start; gap: .65rem; }
+.guide-reading-result[aria-hidden="true"] { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .recording-controls .guide-play { display: none; }
+}

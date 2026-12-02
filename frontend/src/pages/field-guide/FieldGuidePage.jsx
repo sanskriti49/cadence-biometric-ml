@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../auth.js";
 import CadenceFooter from "../../components/CadenceFooter.jsx";
@@ -10,6 +10,18 @@ import "./field-guide.css";
 import PrivacyFlow from "./PrivacyFlow.jsx";
 
 const source = "https://github.com/sanskriti49/cadence-biometric-ml/blob/main/docs/";
+function StaticPlayback({ onPosition, onFinish }) {
+  useEffect(() => {
+    onPosition(15);
+    onFinish();
+  }, [onPosition, onFinish]);
+  return null;
+}
+
+const TimingPlayback = lazy(() => import("../../components/diagramMotion.jsx").then((module) => {
+  module.registerDiagramMotion();
+  return { default: module.TimingPlayback };
+}, () => ({ default: StaticPlayback })));
 
 const familiarKeys = [
   0, 0, 1.4, 2, 0, 1.7, 2.4, 0, .9, 2.3, 2, 0, 0, 1.5, 1.9, 0, 2, 1.6, 0, 2.4, 2, 0, 0, 1.1,
@@ -24,6 +36,7 @@ const examples = [
     observation: "genuine_like",
     keyboard: familiarKeys,
     pointer: familiarPointer,
+    signals: "Typing and pointer both contribute in this example.",
     explanation: "The usable timing in this window was close to the reference from enrollment.",
     consequence: "Keep working. Cadence will compare the next window as activity comes in.",
   },
@@ -31,6 +44,7 @@ const examples = [
     observation: "uncertain",
     keyboard: familiarKeys.map((value, index) => index > 22 && index < 37 ? value * .48 : value),
     pointer: familiarPointer.map((value, index) => index < 13 ? value * .42 : value),
+    signals: "Typing and pointer both contribute in this example.",
     explanation: "There was enough activity to score, but the rhythm fell between a familiar and a different result.",
     consequence: "Keep typing or moving as you normally would. The next window provides another comparison.",
   },
@@ -41,6 +55,7 @@ const examples = [
       2.8, 0, 0, 0, 0, 0, 2.6, 0, 1.1, 0, 2.9, 0, 0, 0, 0, 0, 0, 2.8, 0, 1.2, 0, 0, 2.5, 0,
     ],
     pointer: familiarPointer.map((value, index) => index % 4 === 0 ? 8 : value * .24),
+    signals: "Typing and pointer both contribute in this example.",
     explanation: "The timing differs from your reference. A new keyboard, fatigue, or another user can all change the pattern.",
     consequence: "Cadence looks at recent scored windows. A sustained difference can trigger a passkey check.",
   },
@@ -48,6 +63,7 @@ const examples = [
     observation: "insufficient",
     keyboard: familiarKeys.map((value, index) => index < 5 ? value : 0),
     pointer: familiarPointer.map((value, index) => index > 40 && index < 44 ? value : 0),
+    signals: "Neither signal has enough usable timing in this example.",
     explanation: "The window didn’t include enough usable timing from an enrolled signal.",
     consequence: "Cadence skips the score. Continue normally to make a fresh sample available.",
   },
@@ -132,34 +148,19 @@ function ExampleReader() {
   const [observation, setObservation] = useState(examples[0].observation);
   const [position, setPosition] = useState(15);
   const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    if (!playing) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setPosition(15);
-      setPlaying(false);
-      return;
-    }
-    const start = performance.now();
-    let frame;
-    function advance(now) {
-      const time = Math.min(15, (now - start) / 300);
-      setPosition(time);
-      if (time < 15) frame = requestAnimationFrame(advance);
-      else setPlaying(false);
-    }
-    frame = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, observation]);
+  const [played, setPlayed] = useState(false);
+  const scope = useRef(null);
   const active = examples.find((example) => example.observation === observation);
+  const closed = position >= 15;
   return (
-    <div className="field-guide-reader">
+    <div className="field-guide-reader" ref={scope}>
       <fieldset className="field-guide-selector">
         <legend>Choose an example window</legend>
         <div>
           {examples.map(({ observation: value }) => (
             <label key={value}>
               <input className="sr-only" type="radio" name="cadence-example" value={value}
-                checked={observation === value} onChange={() => { setObservation(value); setPosition(0); setPlaying(true); }} />
+                checked={observation === value} onChange={() => { setObservation(value); setPosition(15); setPlaying(false); }} />
               <span>{OUTCOMES[value].label}</span>
             </label>
           ))}
@@ -167,11 +168,16 @@ function ExampleReader() {
       </fieldset>
       <div className="field-guide-example">
         <figure className="field-guide-figure">
-          <figcaption>Illustrative timing trace</figcaption>
+          <figcaption>Illustrative timing trace · one window</figcaption>
           <RhythmPlot keyboard={active.keyboard} pointer={active.pointer} revealed={position / 15} progress={position / 15} />
           <div className="field-guide-axis" aria-hidden="true"><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span></div>
           <div className="recording-controls">
-            <button type="button" onClick={() => setPlaying(!playing)}>{playing ? "Stop recording" : "Play recording"}</button>
+            <button type="button" className="guide-play" disabled={played && !playing} onClick={() => {
+              if (playing) { setPlaying(false); return; }
+              setPlayed(true);
+              setPosition(0);
+              setPlaying(true);
+            }}>{playing ? "Stop example" : "Play example"}</button>
             <label>Position <input type="range" min="0" max="15" step=".1" value={position}
               aria-valuetext={position.toFixed(1) + " seconds"} onChange={(event) => {
                 setPlaying(false);
@@ -179,14 +185,24 @@ function ExampleReader() {
               }} /></label>
             <span aria-hidden="true">{position.toFixed(1)} / 15 s</span>
           </div>
+          <div className="guide-window-marker" data-closed={closed}>
+            <span aria-hidden="true" />
+            <p>{closed ? "Window closed. See which inputs contributed." : "Window open. Input accumulates before a result is available."}</p>
+          </div>
         </figure>
         <div className="field-guide-reading" aria-live="polite">
-          <h3><OutcomeBadge observation={observation} /></h3>
-          <p>{OUTCOMES[observation].meaning}</p>
-          <p>{active.explanation}</p>
-          <p><strong>What follows</strong> {active.consequence}</p>
+          <div className="guide-reading-result" aria-hidden={closed ? undefined : true}>
+            <h3><OutcomeBadge observation={observation} /></h3>
+            <p><strong>{observation === "insufficient" ? "Comparison skipped" : "Signals compared"}</strong> {active.signals}</p>
+            <p>{active.explanation}</p>
+            <p><strong>What follows</strong> {active.consequence}</p>
+          </div>
+          {!closed && <p className="guide-reading-pending">Move to the end of the example to read its result.</p>}
         </div>
       </div>
+      {playing && <Suspense fallback={null}>
+        <TimingPlayback scope={scope} onPosition={setPosition} onFinish={() => setPlaying(false)} />
+      </Suspense>}
     </div>
   );
 }
