@@ -17,6 +17,7 @@ export function createTimingCapture(start, duration = MAX_DURATION) {
   const validTime = (at) => Number.isFinite(at) && at >= 0 && at <= duration;
   const orderedKeys = () => [...keyboard].sort((a, b) => a.start_ms - b.start_ms)
     .filter((key, index, sorted) => key.start_ms !== sorted[index - 1]?.start_ms);
+  let visualKeys = -1, visualMoves = -1, notes = [], baton = [];
 
   function practiceProgress() {
     if (checkedKeys !== keyboard.length) {
@@ -69,6 +70,18 @@ export function createTimingCapture(start, duration = MAX_DURATION) {
       pressed.clear();
     },
     practiceProgress,
+    visualSample() {
+      if (visualKeys !== keyboard.length) {
+        visualKeys = keyboard.length;
+        notes = orderedKeys().slice(-120);
+      }
+      if (visualMoves !== pointer.length) {
+        visualMoves = pointer.length;
+        const stride = Math.max(1, Math.ceil(pointer.length / 96));
+        baton = pointer.filter((_, index) => index % stride === 0 || index === pointer.length - 1);
+      }
+      return { notes, baton };
+    },
     signalProgress() {
       return { ...practiceProgress(), keyPairs, pointerMoves: moves };
     },

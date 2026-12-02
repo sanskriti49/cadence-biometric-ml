@@ -1,33 +1,23 @@
-import { useEffect, useState } from "react";
-import RhythmPlot, { TRACE_LENGTH } from "./RhythmPlot.jsx";
+import { useEffect, useRef, useState } from "react";
+import RhythmPlot from "./RhythmPlot.jsx";
+import { playTick, tickEnabled, unlockTick } from "./metronomeAudio.js";
 
-function recordSample(previous, sample) {
-  const sameWindow = previous?.windowStart === sample.windowStart;
-  const keyboard = sameWindow ? [...previous.keyboard] : Array(TRACE_LENGTH).fill(0);
-  const pointer = sameWindow ? [...previous.pointer] : Array(TRACE_LENGTH).fill(0);
-  const progress = Math.min(1, sample.elapsedMs / sample.durationMs);
-  const slot = Math.min(TRACE_LENGTH - 1, Math.floor(progress * TRACE_LENGTH));
-  keyboard[slot] += sample.keyPairs - (sameWindow ? previous.keyPairs : 0);
-  pointer[slot] += sample.pointerMoves - (sameWindow ? previous.pointerMoves : 0);
-  return { ...sample, keyboard, pointer, progress };
+const labels = { ready: "Waiting for input", collecting: "Recording", checking: "Comparing",
+  hidden: "Paused in background", retrying: "Reconnecting", off: "Capture off" };
+
+function tempo(notes) {
+  const recent = (notes ?? []).slice(-9);
+  const intervals = recent.slice(1).map((note, index) => note.start_ms - recent[index].start_ms)
+    .filter((gap) => gap >= 70 && gap <= 1500);
+  if (intervals.length < 2) return 0;
+  return Math.round(60000 * intervals.length / intervals.reduce((sum, gap) => sum + gap, 0));
 }
 
-const labels = {
-  ready: "Waiting for activity",
-  collecting: "Recording activity",
-  checking: "Analyzing window",
-  hidden: "Tab in background",
-  retrying: "Reconnecting",
-  off: "Waiting for activity",
-};
-
 function Meter({ label, value, count, unit, kind }) {
-  return (
-    <div className="cx-signal-meter" data-kind={kind}>
-      <div><strong>{label}</strong><span>{count} {unit}{count === 1 ? "" : "s"}</span></div>
-      <progress aria-label={`Usable ${label.toLowerCase()} activity`} max={100} value={value} />
-    </div>
-  );
+  return <div className="cx-signal-meter" data-kind={kind}>
+    <div><strong>{label}</strong><span>{count} {unit}{count === 1 ? "" : "s"}</span></div>
+    <progress aria-label={`Usable ${label.toLowerCase()} activity`} max={100} value={value} />
+  </div>;
 }
 
 export default function SignalBoard({ phase, signal }) {
@@ -35,31 +25,61 @@ export default function SignalBoard({ phase, signal }) {
   useEffect(() => {
     if (phase === "off" || phase === "hidden") {
       setSnapshot(null);
-      return undefined;
+      return;
     }
-    if (phase !== "collecting" && phase !== "checking") return undefined;
+    if (phase !== "collecting" && phase !== "checking") return;
     const sample = () => {
       const current = signal();
-      if (current) setSnapshot((previous) => recordSample(previous, current));
+      if (Number.isFinite(current?.windowStart)) setSnapshot(current);
     };
     sample();
-    if (phase === "checking") return undefined;
-    const timer = setInterval(sample, 120);
+    if (phase === "checking") return;
+    const timer = setInterval(sample, 100);
     return () => clearInterval(timer);
   }, [phase, signal]);
 
-  const active = phase === "collecting" || phase === "checking";
-  const countdown = phase === "collecting" && snapshot ? `${snapshot.secondsLeft}s left` : null;
-
+  const collecting = phase === "collecting";
+  const bpm = collecting ? tempo(snapshot?.notes) : 0;
+  const ticking = bpm > 0 && (snapshot?.elapsedMs - snapshot?.notes.at(-1)?.start_ms) < 1700;
+  const period = useRef(0);
+  period.current = bpm ? 60000 / bpm : 0;
+  useEffect(() => {
+    if (!tickEnabled()) return;
+    window.addEventListener("pointerdown", unlockTick, { once: true });
+    window.addEventListener("keydown", unlockTick, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlockTick);
+      window.removeEventListener("keydown", unlockTick);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ticking || !tickEnabled()) return;
+    let timer;
+    function next() {
+      playTick();
+      timer = setTimeout(next, Math.max(70, period.current));
+    }
+    next();
+    return () => clearTimeout(timer);
+  }, [ticking]);
+  const title = collecting ? "Live staff" : phase === "checking" ? "Recorded staff"
+    : snapshot ? "Previous staff" : "Live staff";
+  const countdown = collecting && snapshot?.durationMs ? `${snapshot.secondsLeft}s left` : null;
   return (
     <div className="cx-signal-board" data-phase={phase}>
       <div className="cx-signal-heading">
-        <strong>{active || !snapshot ? "Activity trace" : "Last activity trace"}</strong>
-        <span className="cx-signal-timer" aria-live="off">{countdown ?? labels[phase]}</span>
+        <strong>{title}</strong>
+        <span className="cx-signal-timer" role={countdown ? "timer" : undefined}>{countdown ?? labels[phase]}</span>
       </div>
-      <RhythmPlot keyboard={snapshot?.keyboard} pointer={snapshot?.pointer} progress={active ? snapshot?.progress : undefined} />
+      <RhythmPlot notes={snapshot?.notes} baton={snapshot?.baton} duration={snapshot?.durationMs}
+        progress={collecting ? snapshot?.elapsedMs / snapshot?.durationMs : undefined} />
+      <div className="score-tempo">
+        <i className="score-pendulum" data-ticking={ticking || undefined}
+          style={bpm ? { "--beat": `${120000 / bpm}ms` } : undefined} aria-hidden="true" />
+        <span>{ticking ? `Approx. ${bpm} keys/min` : "Tempo · waiting for a steady interval"}</span>
+      </div>
       <div className="cx-signal-meters" aria-live="off">
-        <Meter label="Typing" kind="keyboard" value={snapshot?.typing ?? 0} count={snapshot?.keyPairs ?? 0} unit="keystroke" />
+        <Meter label="Typing" kind="keyboard" value={snapshot?.typing ?? 0} count={snapshot?.keyPairs ?? 0} unit="key pair" />
         <Meter label="Pointer" kind="pointer" value={snapshot?.movement ?? 0} count={snapshot?.pointerMoves ?? 0} unit="movement" />
       </div>
     </div>

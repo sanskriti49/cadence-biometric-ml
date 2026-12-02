@@ -1,89 +1,88 @@
 /* Cadence base styles */
-@import url("https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap");
 @font-face {
-	font-family: "Plus Jakarta Sans";
-	src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2")
-		format("woff2");
-	font-weight: 200 800;
-	font-display: swap;
+  font-family: "Instrument Serif";
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
 }
-
 @font-face {
-	font-family: "Newsreader";
-	src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2")
-		format("woff2");
-	font-weight: 200 800;
-	font-display: swap;
+  font-family: "Instrument Serif";
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
 }
-
 @font-face {
-	font-family: "Newsreader";
-	src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2")
-		format("woff2");
-	font-weight: 200 800;
-	font-style: italic;
-	font-display: swap;
+  font-family: "Hanken Grotesk";
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
+  --ink: #0D1015;
+  --bone: #E8E3D6;
+  --signal: #FF4A2B;
+  --match: #7FD6E6;
+  --drift: #F2B84B;
+  --rule: rgba(232,227,214,.14);
+  --cadence-display: "Instrument Serif", Georgia, serif;
+  --cadence-sans: "Hanken Grotesk", Arial, sans-serif;
+  --cadence-mono: "JetBrains Mono", monospace;
+  --cadence-canvas: var(--ink);
+  --cadence-surface: #12161c;
+  --cadence-paper: #1c222a;
+  --cadence-input: #10141a;
+  --cadence-ink: var(--bone);
+  --cadence-muted: #aaa9a2;
+  --cadence-line: var(--rule);
+  --cadence-accent: #ff694e;
+  --cadence-action: var(--signal);
+  --cadence-on-action: var(--ink);
+  --primary-hover: #ff795e;
+  --cadence-offset: #22262e;
+  --cx-line-strong: #777770;
+  --cx-accent-soft: #241b1c;
+  --cx-warn-soft: #302616;
+  --cx-warn-ink: var(--drift);
+  --cx-danger-soft: #321e20;
+  --success: var(--match);
+  --warn: var(--drift);
+  --danger: #ff8872;
+  --cadence-dark: var(--cadence-ink);
   --bg: var(--cadence-canvas);
   --card-bg: var(--cadence-surface);
   --text: var(--cadence-ink);
   --muted: var(--cadence-muted);
   --border: var(--cadence-line);
   --primary: var(--cadence-accent);
-  --cadence-display: "Newsreader", Georgia, serif;
-  --cadence-sans: "Archivo", -apple-system, BlinkMacSystemFont, sans-serif;
-  --cadence-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --cadence-dark: var(--cadence-ink);
-  --cadence-canvas: #10111c;
-  --cadence-surface: #171826;
-  --cadence-paper: #222336;
-  --cadence-input: #11121f;
-  --cadence-ink: #f4f1fe;
-  --cadence-muted: #bbb8ce;
-  --cadence-line: #36364f;
-  --cadence-accent: #c8b7ff;
-  --cadence-action: #d9f59e;
-  --cadence-on-action: #19250b;
-  --primary-hover: #edffc8;
-  --cadence-offset: #262444;
-  --cx-line-strong: #696883;
-  --cx-accent-soft: #282443;
-  --cx-warn-soft: #3d2f25;
-  --cx-warn-ink: #ffd69d;
-  --cx-danger-soft: #3e2634;
-  --success: #d9f59e;
-  --warn: #ffd28f;
-  --danger: #ffb4ca;
-  --radius: 4px;
-  --shadow: 0 1px 2px #0002;
+  --radius: 2px;
+  --shadow: none;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --cadence-canvas: #f2f0fa;
-  --cadence-surface: #fdfcff;
-  --cadence-paper: #e9e5f5;
-  --cadence-input: #fff;
-  --cadence-ink: #211a36;
-  --cadence-muted: #514a69;
-  --cadence-line: #cbc3df;
-  --cadence-accent: #5032a3;
-  --cadence-action: #5032a3;
-  --cadence-on-action: #fff;
-  --primary-hover: #3e218b;
-  --cadence-offset: #dad1f1;
-  --cx-line-strong: #8d82a6;
-  --cx-accent-soft: #eae2fd;
-  --cx-warn-soft: #fff2db;
-  --cx-warn-ink: #654111;
-  --cx-danger-soft: #fce8ef;
-  --success: #355b18;
-  --warn: #835414;
-  --danger: #99274f;
+  --rule: rgba(13,16,21,.18);
+  --cadence-canvas: var(--bone);
+  --cadence-surface: #f0ede5;
+  --cadence-paper: #ddd8ca;
+  --cadence-input: #f6f3eb;
+  --cadence-ink: var(--ink);
+  --cadence-muted: #4e4d47;
+  --cadence-accent: #a52815;
+  --primary-hover: #ee3e20;
+  --cx-line-strong: #75736a;
+  --cx-accent-soft: #ebd8ce;
+  --cx-warn-soft: #f3e1bb;
+  --cx-warn-ink: #734900;
+  --cx-danger-soft: #f1d9cf;
+  --success: #075c70;
+  --warn: #754d05;
+  --danger: #a52815;
 }
-
 .theme-icon { position: relative; width: 1rem; height: 1rem; display: inline-grid; place-items: center; }
 .theme-icon::before { content: ""; display: block; border-radius: 50%; }
 .theme-icon[data-icon="light"]::before {
@@ -112,6 +111,8 @@ body {
 	font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 	-webkit-font-smoothing: antialiased;
 }
+
+#root { display: flow-root; }
 
 .sr-only {
 	position: absolute;

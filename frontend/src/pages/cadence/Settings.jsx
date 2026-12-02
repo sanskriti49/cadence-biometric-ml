@@ -1,80 +1,93 @@
-import { useEffect, useState } from "react";
-import { cadence } from "../../api.js";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import Button from "../../components/Button.jsx";
-import { CHECKS, PASSKEY_EVENTS } from "../../lib/messages.js";
+import { setTickEnabled, tickEnabled } from "../../components/metronomeAudio.js";
+import "./setup.css";
 
-function when(value) {
-  return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-export default function Settings({ token, status, busy, onReplacePasskey, onTeachAgain, onDelete }) {
-  const [activity, setActivity] = useState(null);
+export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [audible, setAudible] = useState(tickEnabled);
+  const confirmation = useRef(null);
+  const deleteTrigger = useRef(null);
   useEffect(() => {
-    const controller = new AbortController();
-    cadence(token, "/activity", { signal: controller.signal }).then(setActivity).catch(() => {});
-    return () => controller.abort();
-  }, [token]);
+    if (confirmDelete) confirmation.current?.focus();
+  }, [confirmDelete]);
+
   return (
-    <>
-      <section className="cx-panel" aria-labelledby="settings-passkey">
-        <h2 id="settings-passkey">Your passkey</h2>
-        <p>
-          {status.recovery_codes_left
-            ? `You have ${status.recovery_codes_left} unused recovery code${status.recovery_codes_left === 1 ? "" : "s"}.`
-            : "You have no recovery codes left. Replace your passkey to get new ones."}
-        </p>
-        <Button disabled={busy} onClick={onReplacePasskey}>Replace passkey</Button>
-      </section>
-      <section className="cx-panel" aria-labelledby="settings-rhythm">
-        <h2 id="settings-rhythm">Your saved rhythm</h2>
-        <p>
-          Teach Cadence again if you changed keyboard or mouse, or if it asks for your passkey too often.
-        </p>
-        <div className="cx-actions">
+    <div className="settings-layout">
+      <div className="settings-controls">
+        <section className="cx-panel setup-card" aria-labelledby="settings-passkey">
+          <header className="setup-card-heading">
+            <h2 id="settings-passkey">Your passkey</h2>
+            <p>Use this passkey to confirm sensitive changes and unlock a paused session.</p>
+          </header>
+          <div className="settings-recovery">
+            <strong>Recovery codes</strong>
+            <span className="settings-recovery-count">{status.recovery_codes_left ?? 0} unused</span>
+            <p>Replacing your passkey issues a fresh set of recovery codes.</p>
+          </div>
+          <Button disabled={busy} onClick={onReplacePasskey}>Replace passkey</Button>
+        </section>
+
+        <section className="cx-panel setup-card" aria-labelledby="settings-rhythm">
+          <header className="setup-card-heading">
+            <h2 id="settings-rhythm">Your saved rhythm</h2>
+            <p>Practice again after changing keyboards or pointing devices, or if Cadence asks for your passkey too often.</p>
+          </header>
           <Button disabled={busy} onClick={onTeachAgain}>Teach again</Button>
-          {!confirmDelete ? (
-            <Button variant="danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Delete my rhythm</Button>
-          ) : (
-            <>
+          <label className="cx-check">
+            <input type="checkbox" checked={audible} onChange={(event) => {
+              setTickEnabled(event.target.checked);
+              setAudible(tickEnabled());
+            }} />
+            Metronome tick sound
+          </label>
+          <p className="cx-muted">Plays during active typing at your captured tempo. Uses your device’s audio volume.</p>
+        </section>
+      </div>
+
+      <section className="cx-panel setup-card settings-data" aria-labelledby="settings-privacy">
+        <header className="setup-card-heading">
+          <h2 id="settings-privacy">Your data</h2>
+        </header>
+        <dl className="settings-data-list">
+          <div><dt>Rhythm profile</dt><dd>An encrypted reference built from the timing of your keys and the movement of your pointer.</dd></div>
+          <div><dt>Note</dt><dd>The text you choose to save in your session workspace.</dd></div>
+          <div>
+            <dt>Check history</dt>
+            <dd>
+              Recent rhythm results and passkey events for this sign-in.{" "}
+              <Link to="/app#checks-title">View session activity</Link>
+            </dd>
+          </div>
+        </dl>
+        <Link to="/privacy" className="setup-privacy-link" target="_blank" rel="noopener"
+          aria-label="Read about data and privacy (opens in a new tab)">
+          Read about data and privacy <span aria-hidden="true">↗</span>
+        </Link>
+      </section>
+
+      <section className="cx-panel setup-card settings-delete" aria-labelledby="settings-delete">
+        <header className="setup-card-heading">
+          <h2 id="settings-delete">Delete your rhythm</h2>
+          <p>This also deletes your saved note and rhythm check history. You’ll need to complete practice again to restart protection.</p>
+        </header>
+        {!confirmDelete ? (
+          <Button ref={deleteTrigger} variant="danger" disabled={busy} aria-expanded={false}
+            onClick={() => setConfirmDelete(true)}>Delete my rhythm</Button>
+        ) : (
+          <div className="settings-delete-confirm">
+            <p ref={confirmation} tabIndex={-1}>Confirm with your passkey to delete this data.</p>
+            <div className="cx-actions">
               <Button variant="danger" disabled={busy} onClick={onDelete}>Delete with passkey</Button>
-              <Button onClick={() => setConfirmDelete(false)}>Keep it</Button>
-            </>
-          )}
-        </div>
-        {confirmDelete && (
-          <p className="cx-muted">This deletes your rhythm, your note and your check history. Protection stops until you set it up again.</p>
+              <Button disabled={busy} onClick={() => {
+                setConfirmDelete(false);
+                requestAnimationFrame(() => deleteTrigger.current?.focus());
+              }}>Keep it</Button>
+            </div>
+          </div>
         )}
       </section>
-      <section className="cx-panel" aria-labelledby="settings-activity">
-        <h2 id="settings-activity">This session</h2>
-        {!activity ? <p className="cx-muted">Loading</p> : (
-          <ul className="cx-recent-list">
-            {activity.checks.map((row) => (
-              <li key={row.recorded_at}>
-                <span>{(CHECKS[row.observation] ?? CHECKS.insufficient).text}</span>
-                <time dateTime={row.recorded_at}>{when(row.recorded_at)}</time>
-              </li>
-            ))}
-            {activity.passkey_checks.map((row) => (
-              <li key={"p" + row.recorded_at}>
-                <span>{PASSKEY_EVENTS[row.outcome] ?? row.outcome}</span>
-                <time dateTime={row.recorded_at}>{when(row.recorded_at)}</time>
-              </li>
-            ))}
-            {!activity.checks.length && !activity.passkey_checks.length && <li>No checks yet in this session.</li>}
-          </ul>
-        )}
-      </section>
-      <section className="cx-panel" aria-labelledby="settings-privacy">
-        <h2 id="settings-privacy">What Cadence collects</h2>
-        <ul>
-          <li>When each key goes down and up, and where the mouse pointer is. Never which key, and never what you write.</li>
-          <li>Nothing from password fields.</li>
-          <li>Your saved rhythm is a short list of numbers, encrypted on the server.</li>
-          <li>Recent check results for this session, so you can see what Cadence decided.</li>
-        </ul>
-      </section>
-    </>
+    </div>
   );
 }

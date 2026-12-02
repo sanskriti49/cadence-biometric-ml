@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth.js";
 import { Link } from "react-router";
-import { gsap, useGSAP } from "../lib/motion.js";
 import PublicHeader from "../components/PublicHeader.jsx";
 import CadenceFooter from "../components/CadenceFooter.jsx";
 import RhythmPlot, { TRACE_LENGTH } from "../components/RhythmPlot.jsx";
+import "./landing-studio.css";
 
 const example = {
   keyboard: [0, 0, 1, 1.4, 0, 2, 1, 0, 2.9, 1.3, .7, 0, 0, 1.8, 1.2, 0, 1, 2, 1.6, 0, 0, 0, .7, 2.5, 1.5, 0, 2.15, .75, 1.3, 0, 0, 1.1, 2.1, 2.5, 0, 0, .8, 1.7, 2.9, 0, 1.45, 1, 0, 1, 1.4, 0, 0, .9],
@@ -18,20 +18,27 @@ function TimingDemo() {
   const keyStarts = useRef(new Map());
   const previous = useRef(null);
 
-  useGSAP(() => {
+  useEffect(() => {
     if (!replaying) return;
-    const media = gsap.matchMedia(scope);
-    media.add({ motion: "(prefers-reduced-motion: no-preference)", reduced: "(prefers-reduced-motion: reduce)" }, ({ conditions }) => {
-      if (conditions.reduced) {
-        setReplaying(false);
-        return;
-      }
-      gsap.fromTo(".rhythm-plot", { "--played": 0 }, {
-        "--played": 1, duration: 3.2, ease: "none", onComplete: () => setReplaying(false),
-      });
-    });
-    return () => media.revert();
-  }, { scope, dependencies: [replaying], revertOnUpdate: true });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setReplaying(false);
+      return;
+    }
+    const plot = scope.current?.querySelector(".rhythm-plot");
+    const start = performance.now();
+    let frame;
+    function draw(now) {
+      const progress = Math.min(1, (now - start) / 3200);
+      plot?.style.setProperty("--played", progress);
+      if (progress < 1) frame = requestAnimationFrame(draw);
+      else setReplaying(false);
+    }
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      plot?.style.removeProperty("--played");
+    };
+  }, [replaying]);
 
   function add(kind, magnitude) {
     setReplaying(false);
@@ -62,7 +69,7 @@ function TimingDemo() {
   return (
     <aside className="landing-capture" ref={scope} data-route-reveal aria-labelledby="capture-heading">
       <header className="capture-header">
-        <h2 id="capture-heading">Try your rhythm</h2>
+        <h2 id="capture-heading">Try a rhythm trace</h2>
         <span className="capture-status" aria-live="polite">
           {trace ? "Live in this browser" : replaying ? "Playing example" : "Example trace"}
         </span>
@@ -82,7 +89,7 @@ function TimingDemo() {
         <span>This demo stays in your browser.</span>
       </div>
       <div className="capture-body">
-        <label htmlFor="hero-cadence-test">Type below or move your pointer over the graph.</label>
+        <label htmlFor="hero-cadence-test">Type here or move your pointer across the trace.</label>
         <input id="hero-cadence-test" type="text" placeholder="Try typing here…" autoComplete="off" spellCheck={false}
           onKeyDown={(event) => {
             if (!event.repeat && !event.nativeEvent.isComposing) keyStarts.current.set(event.code, event.timeStamp);
@@ -109,14 +116,14 @@ export default function LandingPage() {
             <div className="landing-copy">
               <h1 id="landing-title" data-route-reveal>Who’s typing <em>after sign-in?</em></h1>
               <p className="landing-lede" data-route-reveal>
-                Cadence learns your typing and mouse rhythm. If it changes or the session sits idle,
-                Cadence asks for your passkey before you can get back to work.
+                Your typing and pointer have a rhythm. Cadence learns yours and asks for your passkey
+                when a session needs a closer look.
               </p>
               <div className="public-actions" data-route-reveal>
                 <Link className="public-button public-button-primary" to={session ? "/app" : "/register"}>
                   {session ? "Open Cadence" : "Get started"}
                 </Link>
-                <Link className="public-button public-button-secondary" to="/#how-it-works">How it works</Link>
+                <Link className="public-button public-button-secondary" to="/guide">Explore the rhythm guide</Link>
               </div>
             </div>
             <TimingDemo />
@@ -130,14 +137,20 @@ export default function LandingPage() {
             <li><h3>Teach your rhythm</h3><p>Write freely for a few minutes and move the pointer as you normally would.</p></li>
             <li><h3>Work as usual</h3><p>Cadence checks in 15-second windows and asks for your passkey when needed.</p></li>
           </ol>
+          <Link className="public-text-link landing-section-link" to="/guide">
+            See what a check looks like <span aria-hidden="true">↗</span>
+          </Link>
         </section>
 
         <section id="security" className="public-wrap landing-details" aria-labelledby="privacy-heading">
-          <h2 id="privacy-heading">What Cadence collects</h2>
+          <h2 id="privacy-heading">What your rhythm contains</h2>
           <div>
             <p>Cadence uses when keys go down and up and how the pointer moves. Key names,
               typed text, and keystrokes in password fields stay out of the rhythm check.</p>
             <p>You can replace or delete your saved rhythm in Settings. Browser accuracy is still being evaluated.</p>
+            <Link className="public-text-link landing-section-link" to="/privacy">
+              Read about data and passkeys <span aria-hidden="true">↗</span>
+            </Link>
           </div>
         </section>
       </main>

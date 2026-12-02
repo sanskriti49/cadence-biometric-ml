@@ -1,24 +1,52 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
 import useMonitor from "../../hooks/useMonitor.js";
 import { errorMessage } from "../../lib/messages.js";
+import "./setup.css";
 
-const NEEDED = 5;
+const prompts = [
+  "Describe a quiet place you know well.",
+  "Tell someone how to make your favourite snack.",
+  "Write a few lines about the best part of your week.",
+  "Describe an object on your desk and where it came from.",
+];
+
+function SampleTrack({ name, kind, count, needed, description }) {
+  const collected = Math.min(count, needed);
+
+  return (
+    <div className="setup-sample-track" data-kind={kind}>
+      <div className="setup-sample-label">
+        <strong>{name}</strong>
+        <span>{collected} / {needed}</span>
+      </div>
+      <progress className="sr-only" max={needed} value={collected} aria-label={name + " samples"} />
+      <div className="setup-sample-cells" style={{ "--samples": needed }} aria-hidden="true">
+        {Array.from({ length: needed }, (_, index) => (
+          <i key={index} data-filled={index < collected} />
+        ))}
+      </div>
+      <small>{description}</small>
+    </div>
+  );
+}
 
 /* Learn the user's rhythm from the same kind of free writing Cadence later watches. */
 export default function Teach({ token, status, busy, onSave, onCancel }) {
-  const [started, setStarted] = useState(false);
+  const [stage, setStage] = useState("intro");
   const [samples, setSamples] = useState([]);
   const [counts, setCounts] = useState({ keyboard: 0, pointer: 0 });
   const [hint, setHint] = useState("");
-  const [text, setText] = useState("");
-  const maximum = status.enrollment_windows.maximum;
-  const enoughTyping = counts.keyboard >= NEEDED;
-  const done = (enoughTyping && counts.pointer >= NEEDED) || samples.length >= maximum;
+  const [prompt, setPrompt] = useState(0);
+  const input = useRef(null);
+  const { minimum_per_input: needed = 5, maximum } = status.enrollment_windows;
+  const enoughTyping = counts.keyboard >= needed;
+  const enoughPointer = counts.pointer >= needed;
+  const done = (enoughTyping && enoughPointer) || samples.length >= maximum;
   const monitor = useMonitor({
-    enabled: started && !done && !busy,
+    enabled: stage === "practicing" && !done && !busy,
     durationMs: status.window_seconds * 1000,
     requestTicket: async () => "local",
     submit: async (_, recording, signal) => ({
@@ -26,70 +54,86 @@ export default function Teach({ token, status, busy, onSave, onCancel }) {
       quality: await cadence(token, "/enrollment/sample", { body: { recording, consent: true }, signal }),
     }),
     onResult: ({ recording, quality }) => {
-      const adds = (quality.keyboard && counts.keyboard < NEEDED) || (quality.pointer && counts.pointer < NEEDED);
+      const adds = (quality.keyboard && !enoughTyping) || (quality.pointer && !enoughPointer);
       if (!adds) {
-        setHint(!quality.keyboard ? "Keep typing. That stretch had too few keystrokes to learn from."
-          : "Got it. Move your mouse as you normally would, too.");
+        setHint(!enoughTyping
+          ? "Keep typing at your usual pace. Cadence is waiting for a window with enough key timing."
+          : "Try moving the pointer over the page the way you normally would.");
         return;
       }
       setHint("");
       setSamples((rows) => [...rows, recording]);
-      setCounts((current) => ({ keyboard: current.keyboard + Number(quality.keyboard),
-        pointer: current.pointer + Number(quality.pointer) }));
+      setCounts((current) => ({
+        keyboard: current.keyboard + Number(quality.keyboard),
+        pointer: current.pointer + Number(quality.pointer),
+      }));
     },
     onError: (error) => setHint(errorMessage(error)),
   });
 
+  useEffect(() => {
+    if (stage === "practicing") input.current?.focus();
+  }, [stage]);
+
   return (
-    <section className="cx-panel cx-teach" aria-labelledby="teach-title">
-      <h2 id="teach-title">{status.revision ? "Teach Cadence your rhythm again" : "Teach Cadence your rhythm"}</h2>
-      {!started ? (
+    <section className="cx-panel cx-teach setup-card" aria-labelledby="teach-title">
+      <header className="setup-card-heading">
+        <h2 id="teach-title">{status.revision ? "Teach Cadence your rhythm again" : "Teach Cadence your rhythm"}</h2>
+        <p>Write freely at your usual pace. Cadence looks for patterns across short windows as you type and move.</p>
+      </header>
+
+      <div className="setup-sample-tracks" role="group" aria-label="Practice sample counts">
+        <SampleTrack name="Typing" kind="keyboard" count={counts.keyboard} needed={needed}
+          description={enoughTyping ? "Ready to save" : "Required to save your rhythm"} />
+        <SampleTrack name="Pointer" kind="pointer" count={counts.pointer} needed={needed}
+          description={enoughPointer ? "Ready to save" : "Optional second signal"} />
+      </div>
+
+      {stage === "intro" ? (
         <>
-          <p>
-            Write about anything for two or three minutes: plans for the week, a recipe, a favourite place. Type the
-            way you normally do, and use your mouse as usual: click into the text, select a word, move around.
-          </p>
-          <p className="cx-muted">
-            Cadence records only when each key goes down and up and where the pointer moves. It never records which
-            keys you press or what you write, and password fields are always ignored.
+          <div className="setup-prompt">
+            <div>
+              <p className="setup-label">Practice prompt</p>
+              <p className="setup-prompt-text" aria-live="polite">{prompts[prompt]}</p>
+            </div>
+            <Button onClick={() => setPrompt((current) => (current + 1) % prompts.length)}>Another prompt</Button>
+          </div>
+          <p className="setup-footnote">
+            Practice sends key timings and pointer movement for analysis. Your draft stays on this page.
           </p>
           <div className="cx-actions">
-            <Button variant="primary" onClick={() => setStarted(true)}>Agree and start</Button>
+            <Button variant="primary" disabled={busy} onClick={() => setStage("practicing")}>Agree and start</Button>
             {onCancel && <Button onClick={onCancel}>Cancel</Button>}
           </div>
         </>
       ) : (
-        <>
+        <div className="setup-practice">
           <label className="cx-field">
             <span>Write here (this text is not saved)</span>
-            <textarea rows={7} value={text} onChange={(event) => setText(event.target.value)} autoFocus
-              autoComplete="off" spellCheck={false} disabled={busy} placeholder="Start typing" />
+            <textarea ref={input} rows={6} autoComplete="off" spellCheck={false} disabled={busy || stage === "paused"}
+              placeholder={prompts[prompt]} />
           </label>
-          <div className="cx-teach-progress">
-            <div>
-              <strong>Typing</strong>
-              <progress max={NEEDED} value={Math.min(counts.keyboard, NEEDED)} aria-label="Typing samples" />
-              <span>{Math.min(counts.keyboard, NEEDED)} of {NEEDED}</span>
-            </div>
-            <div>
-              <strong>Mouse</strong>
-              <progress max={NEEDED} value={Math.min(counts.pointer, NEEDED)} aria-label="Mouse samples" />
-              <span>{Math.min(counts.pointer, NEEDED)} of {NEEDED}</span>
-            </div>
-          </div>
-          {!done && <SignalBoard phase={monitor.phase} signal={monitor.signal} />}
-          {hint && <p className="cx-muted" role="status">{hint}</p>}
-          {enoughTyping && !done && (
-            <p className="cx-muted">Typing is done. A little more mouse movement makes Cadence more reliable.</p>
+          {!done && stage === "practicing" && <SignalBoard phase={monitor.phase} signal={monitor.signal} />}
+          {stage === "paused" && <p className="setup-footnote" role="status">Practice paused. You can resume with the samples you’ve collected.</p>}
+          {hint && stage === "practicing" && !done && <p className="setup-footnote" role="status">{hint}</p>}
+          {enoughTyping && !done && stage === "practicing" && (
+            <p className="setup-footnote">Typing is ready. Save now, or keep moving your pointer to add a second signal.</p>
           )}
-          {done && <p className="cx-nice" role="status">That’s enough to learn your rhythm.</p>}
+          {done && enoughTyping && (
+            <p className="setup-footnote" role="status">That’s enough to learn your rhythm. Confirm with your passkey to finish.</p>
+          )}
           <div className="cx-actions">
             <Button variant="primary" disabled={!enoughTyping || busy} onClick={() => onSave(samples)}>
               {busy ? "Waiting for your passkey" : "Save with passkey"}
             </Button>
+            {!done && (
+              <Button disabled={busy} onClick={() => setStage(stage === "paused" ? "practicing" : "paused")}>
+                {stage === "paused" ? "Resume practice" : "Pause practice"}
+              </Button>
+            )}
             {onCancel && <Button disabled={busy} onClick={onCancel}>Cancel</Button>}
           </div>
-        </>
+        </div>
       )}
     </section>
   );

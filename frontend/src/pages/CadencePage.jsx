@@ -8,7 +8,6 @@ import Button from "../components/Button.jsx";
 import RecoveryCodes from "../components/RecoveryCodes.jsx";
 import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
-import { useEntrance } from "../lib/motion.js";
 import { grantFor, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
 import CreatePasskey from "./cadence/CreatePasskey.jsx";
 import Locked from "./cadence/Locked.jsx";
@@ -43,9 +42,8 @@ export default function CadencePage({ view }) {
   const [notice, setNotice] = useState(null);
   const [codes, setCodes] = useState(null);
   const navigate = useNavigate();
-  const scope = useRef(null);
   const pendingNote = useRef(null);
-  useEntrance(scope, view, ".cx-status, .cx-note, .cx-panel");
+  const statusRequest = useRef(null);
 
   useEffect(() => {
     if (status?.restricted || !status?.revision) pendingNote.current = null;
@@ -53,26 +51,34 @@ export default function CadencePage({ view }) {
   const [lastCheck, setLastCheck] = useState(null);
   const action = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (quiet = false) => {
+    if (quiet === true && statusRequest.current) return null;
+    statusRequest.current?.abort();
+    const request = new AbortController();
+    statusRequest.current = request;
     try {
-      const next = await cadence(token, "/status");
+      const next = await cadence(token, "/status", { signal: request.signal });
+      if (request.signal.aborted) return null;
       setStatus(next);
       setLoadError("");
       return next;
     } catch (error) {
-      if (error.status !== 401) setLoadError(errorMessage(error));
+      if (!request.signal.aborted && error.status !== 401) setLoadError(errorMessage(error));
       return null;
+    } finally {
+      if (statusRequest.current === request) statusRequest.current = null;
     }
   }, [token]);
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(() => !document.hidden && !action.current && refresh(), STATUS_POLL_MS);
-    const onFocus = () => !action.current && refresh();
+    const timer = setInterval(() => !document.hidden && !action.current && refresh(true), STATUS_POLL_MS);
+    const onFocus = () => !action.current && refresh(true);
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      statusRequest.current?.abort();
     };
   }, [refresh]);
 
@@ -84,6 +90,11 @@ export default function CadencePage({ view }) {
     submit: (ticket, recording, signal) => cadence(token, "/window", { body: { ticket, recording, consent: true }, signal }),
     onResult: (result) => {
       setLastCheck(result);
+      if (result.restricted) {
+        setStatus((current) => current && {
+          ...current, restricted: true, restriction_reason: result.restriction_reason, risk: result.risk,
+        });
+      }
       if (result.restricted || result.risk !== status?.risk) refresh();
     },
     onError: (error) => {
@@ -122,6 +133,7 @@ export default function CadencePage({ view }) {
     const grant = await grantFor(token, "profile_write");
     await cadence(token, "/profile", { body: { grant, recordings, consent: true,
       expected_revision: status.revision ?? undefined } });
+    setLastCheck(null);
     pendingNote.current = null;
     if (view !== "session") navigate("/app", { replace: true });
     await refresh();
@@ -166,10 +178,11 @@ export default function CadencePage({ view }) {
   const deleteRhythm = () => perform(async () => {
     const grant = await grantFor(token, "profile_delete");
     await cadence(token, "/profile/delete", { body: { grant } });
+    setLastCheck(null);
     pendingNote.current = null;
     if (view !== "session") navigate("/app", { replace: true });
     await refresh();
-  }, "Your rhythm, note and check history were deleted.");
+  }, "Your rhythm, note and rhythm check history were deleted.");
 
   let body;
   if (!status) {
@@ -178,7 +191,7 @@ export default function CadencePage({ view }) {
         <p>{loadError}</p>
         <Button onClick={refresh}>Try again</Button>
       </div>
-    ) : <p role="status" className="cx-muted">Loading</p>;
+    ) : <p role="status" className="cx-muted">Opening Cadence…</p>;
   } else if (codes) {
     body = <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />;
   } else if (status.restricted) {
@@ -194,7 +207,7 @@ export default function CadencePage({ view }) {
       </>
     );
   } else if (view === "settings") {
-    body = <Settings token={token} status={status} busy={busy} onReplacePasskey={replacePasskey}
+    body = <Settings status={status} busy={busy} onReplacePasskey={replacePasskey}
       onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} />;
   } else {
     body = (
@@ -207,10 +220,14 @@ export default function CadencePage({ view }) {
   }
 
   const tabs = status?.revision && !status.restricted && !codes;
+  const sessionDesk = tabs && view === "session";
+  const wide = sessionDesk || (!status && view === "session");
+  const title = !status ? "Cadence" : status.restricted ? "Session paused" : !status.revision ? "Set up Cadence"
+    : view === "settings" ? "Settings" : view === "teach" ? "Practice room" : "Your session desk";
   return (
     <>
       <AuthenticatedHeader>
-        {tabs && (
+        {tabs ? (
           <nav className="site-nav-switch workspace-nav" aria-label="Sections">
             <Link to="/app" aria-current={view === "session" ? "page" : undefined}>
               <span className="site-nav-symbol" data-symbol="session" aria-hidden="true" />Session
@@ -219,13 +236,17 @@ export default function CadencePage({ view }) {
               <span className="site-nav-symbol" data-symbol="settings" aria-hidden="true" />Settings
             </Link>
           </nav>
-        )}
+        ) : !status && <div className="site-nav-switch workspace-nav-placeholder" aria-hidden="true" />}
       </AuthenticatedHeader>
-      <main ref={scope} id="main-content" tabIndex={-1} className={status?.revision && !status.restricted && view !== "teach" ? "cx-app cx-app--session" : "cx-app"}>
-        <header className="cx-head">
-          <h1>{status?.revision ? "Your session" : "Set up Cadence"}</h1>
-          {!status?.revision && <p>Create a passkey, then teach Cadence how you type and move.</p>}
-        </header>
+      <main id="main-content" tabIndex={-1} className={wide ? "cx-app cx-app--session" : "cx-app"}>
+        {status && (
+          <header className="cx-head">
+            <h1>{title}</h1>
+            {sessionDesk && <p>Write a note as you normally would. The rhythm trace follows your typing and pointer activity in this tab.</p>}
+            {!status.revision && !status.restricted && <p>Create a passkey, then give Cadence a few samples of how you type and move.</p>}
+            {tabs && view === "settings" && <p>Manage your passkey, saved rhythm, and session data.</p>}
+          </header>
+        )}
 
         {notice && (
           <p className={notice.kind === "ok" ? "cx-nice" : "cx-notice cx-notice--warn"}
@@ -233,7 +254,7 @@ export default function CadencePage({ view }) {
         )}
         {body}
       </main>
-      <CadenceFooter workspace />
+      {status && <CadenceFooter workspace />}
     </>
   );
 }

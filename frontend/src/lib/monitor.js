@@ -140,7 +140,7 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
     signal() {
       if (!active) return null;
       const elapsedMs = Math.min(durationMs, (active.closedAt ?? performance.now()) - active.started);
-      return { ...active.capture.signalProgress(), windowStart: active.started, elapsedMs, durationMs,
+      return { ...active.capture.signalProgress(), ...active.capture.visualSample(), windowStart: active.started, elapsedMs, durationMs,
         secondsLeft: Math.ceil((durationMs - elapsedMs) / 1000) };
     },
     phase: () => phase,

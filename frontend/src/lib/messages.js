@@ -36,10 +36,10 @@ export function errorMessage(error) {
 }
 
 export const CHECKS = {
-  genuine_like: { text: "Looked like you", tone: "ok" },
-  uncertain: { text: "Not sure yet", tone: "neutral" },
-  suspicious: { text: "Looked different from usual", tone: "warn" },
-  insufficient: { text: "Not enough activity to check", tone: "idle" },
+  genuine_like: { text: "In time", tone: "ok" },
+  uncertain: { text: "Unclear rhythm", tone: "neutral" },
+  suspicious: { text: "Rhythm drift", tone: "warn" },
+  insufficient: { text: "Too little activity to score", tone: "idle" },
 };
 
 export const PASSKEY_EVENTS = {
@@ -69,9 +69,9 @@ export const RESTRICTIONS = {
 
 export const PHASES = {
   off: "Protection starts after setup",
-  ready: "Protecting this session",
-  collecting: "Checking your rhythm",
-  checking: "Checking your rhythm",
-  hidden: "Paused while this tab is in the background",
+  ready: "Waiting for activity",
+  collecting: "Capturing your rhythm",
+  checking: "Comparing the window",
+  hidden: "Paused in background",
   retrying: "Reconnecting",
 };

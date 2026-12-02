@@ -1,13 +1,13 @@
 import { Component, lazy, Suspense, useLayoutEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { getSessionNotice, useAuth } from "./auth.js";
-import { useEntrance } from "./lib/motion.js";
 import "./pages/cadence-app.css";
 
 const Landing = lazy(() => import("./landing/LandingPage.jsx"));
 const Register = lazy(() => import("./registration/RegistrationPage.jsx"));
 const Login = lazy(() => import("./login/LoginPage.jsx"));
 const Cadence = lazy(() => import("./pages/CadencePage.jsx"));
+const FieldGuide = lazy(() => import("./pages/field-guide/FieldGuidePage.jsx"));
 
 class PageBoundary extends Component {
   state = { failed: false };
@@ -20,8 +20,8 @@ class PageBoundary extends Component {
     if (!this.state.failed) return this.props.children;
     return (
       <main id="main-content" className="route-message" role="alert">
-        <h1>Something went wrong on this page</h1>
-        <p>Reload to try again. Unsaved work may need to be redone.</p>
+        <h1>The page stopped</h1>
+        <p>Reload to retry. Unsaved work may be lost.</p>
         <button type="button" className="cx-button cx-button--primary" onClick={() => window.location.reload()}>
           Reload page
         </button>
@@ -34,7 +34,6 @@ function PageFrame({ children, title, page }) {
   const scope = useRef(null);
   const previousLocation = useRef(null);
   const { pathname, hash } = useLocation();
-  useEntrance(scope, page, "[data-route-reveal]");
 
   useLayoutEffect(() => {
     document.title = "Cadence | " + title;
@@ -55,7 +54,7 @@ function PageFrame({ children, title, page }) {
     }
   }, [pathname, hash]);
 
-  return <div className="route-scope" ref={scope}>{children}</div>;
+  return <div className="route-scope" data-page={page} ref={scope}>{children}</div>;
 }
 
 function AccountRoute({ registering = false }) {
@@ -82,7 +81,7 @@ function WorkspaceRoute() {
   if (section && section !== "settings" && section !== "teach") return <Navigate to="/app" replace />;
   if (!session) return <Navigate to="/login" replace state={{ returnTo: pathname }} />;
   return (
-    <PageFrame title={section === "settings" ? "Settings" : "Your session"} page="workspace">
+    <PageFrame title={section === "settings" ? "Settings" : section === "teach" ? "Practice" : "Session desk"} page="workspace">
       <Cadence view={section ?? "session"} />
     </PageFrame>
   );
@@ -90,7 +89,8 @@ function WorkspaceRoute() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const boundary = /^\/app(?:\/(?:settings|teach))?\/?$/i.test(pathname) ? "/app" : pathname;
+  const boundary = /^\/(?:app(?:\/(?:settings|teach))?|risk-pilot|dashboard)\/?$/i.test(pathname)
+    ? "/app" : pathname;
   return (
     <>
       <a className="skip-to-content" href="#main-content">Skip to content</a>
@@ -98,6 +98,8 @@ export default function App() {
         <Suspense fallback={<main id="main-content" className="route-message" role="status">Loading</main>}>
           <Routes>
             <Route path="/" element={<PageFrame title="Continuous sign-in protection" page="landing"><Landing /></PageFrame>} />
+            <Route path="/guide" element={<PageFrame title="Rhythm guide" page="guide"><FieldGuide /></PageFrame>} />
+            <Route path="/privacy" element={<PageFrame title="Privacy and security" page="privacy"><FieldGuide view="privacy" /></PageFrame>} />
             <Route path="/register" element={<AccountRoute registering />} />
             <Route path="/login" element={<AccountRoute />} />
             <Route path="/app/:section?" element={<WorkspaceRoute />} />

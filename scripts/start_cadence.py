@@ -16,8 +16,8 @@ import socket
 import subprocess
 import sys
 import time
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,44 @@ def wait_until_ready(url, process):
     raise RuntimeError(f"Timed out waiting for {url}")
 
 
+def listening(port):
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def existing_frontend():
+    try:
+        with urlopen("http://127.0.0.1:5193/src/main.jsx", timeout=2) as response:
+            source = response.read(100_000).decode("utf-8")
+        expected = (ROOT / "frontend/src/main.jsx").as_posix()
+        return "BrowserRouter" in source and "/src/App.jsx" in source and expected in source
+    except (OSError, UnicodeError):
+        return False
+
+
+def existing_backend():
+    try:
+        with urlopen("http://127.0.0.1:8019/health/ready", timeout=2) as response:
+            health = json.load(response)
+        with urlopen("http://127.0.0.1:8019/openapi.json", timeout=3) as response:
+            schema = json.load(response)
+        return health.get("status") == "ok" and "/api/v1/cadence/status" in schema.get("paths", {})
+    except (OSError, ValueError):
+        return False
+
+
+def frontend_reaches_backend():
+    request = Request("http://127.0.0.1:5193/api/v1/auth/login", data=b"{}",
+                      headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urlopen(request, timeout=3) as response:
+            return response.status == 200
+    except HTTPError as error:
+        return error.code in (401, 422)
+    except OSError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Start services, verify readiness, then exit")
@@ -106,10 +144,12 @@ def main():
         import fastapi, psycopg, torch, uvicorn, webauthn  # noqa: F401
     except ImportError as error:
         raise RuntimeError("Install the Python packages from requirements.txt first.") from error
-    for port in (5193, 8019):
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", port)) == 0:
-                raise RuntimeError(f"Port {port} is already in use. Stop the existing server first.")
+    frontend_running = listening(5193)
+    backend_running = listening(8019)
+    if frontend_running and not existing_frontend():
+        raise RuntimeError("Port 5193 is in use by another service. Stop it before starting Cadence.")
+    if backend_running and not existing_backend():
+        raise RuntimeError("Port 8019 is in use, but it is not a ready Cadence API. Stop it before starting Cadence.")
     credentials = local_secrets()
     port = 55441
     start_database(credentials, port)
@@ -125,14 +165,21 @@ def main():
     environment.setdefault("OMP_NUM_THREADS", "1")
     processes = []
     try:
-        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
+        if not backend_running:
+            processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
                                             "--host", "127.0.0.1", "--port", "8019"], env=environment))
-        wait_until_ready(f"{api}/health/ready", processes[-1])
-        processes.append(subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",
+            wait_until_ready(f"{api}/health/ready", processes[-1])
+        if not frontend_running:
+            processes.append(subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",
                                             "--port", "5193", "--strictPort"], cwd=ROOT / "frontend",
                                            env=environment))
-        wait_until_ready("http://127.0.0.1:5193", processes[-1])
+            wait_until_ready("http://127.0.0.1:5193", processes[-1])
+        if not frontend_reaches_backend():
+            raise RuntimeError("The existing frontend cannot reach the Cadence API. Stop that frontend and run this command again.")
         print(f"Cadence is ready at {origin}/app", flush=True)
+        if not processes:
+            print("Cadence was already running.", flush=True)
+            return
         if not args.check:
             while all(process.poll() is None for process in processes):
                 time.sleep(.5)

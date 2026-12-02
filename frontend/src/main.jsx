@@ -6,6 +6,7 @@ import "./styles.css";
 import "./components/rhythm-plot.css";
 import "./components/site-chrome.css";
 import "./landing/identity.css";
+import "./score-system.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -18,9 +18,9 @@ export default function CadenceFooter({ workspace = false }) {
           {bars.map((height, index) => <i key={index} style={{ "--bar-height": height + "%" }} />)}
         </div>}
         <nav className="site-footer-nav" aria-label="Footer">
-          <Link to="/#how-it-works" target={workspace ? "_blank" : undefined} rel={workspace ? "noopener" : undefined}
-            aria-label={workspace ? "How it works (opens in a new tab)" : undefined}>How it works</Link>
-          <Link to="/#security" target={workspace ? "_blank" : undefined} rel={workspace ? "noopener" : undefined}
+          <Link to="/guide" target={workspace ? "_blank" : undefined} rel={workspace ? "noopener" : undefined}
+            aria-label={workspace ? "Rhythm guide (opens in a new tab)" : undefined}>Rhythm guide</Link>
+          <Link to="/privacy" target={workspace ? "_blank" : undefined} rel={workspace ? "noopener" : undefined}
             aria-label={workspace ? "Privacy (opens in a new tab)" : undefined}>Privacy</Link>
           {!workspace && <Link to={session ? "/app" : "/register"}>{session ? "Open Cadence" : "Create an account"}</Link>}
         </nav>

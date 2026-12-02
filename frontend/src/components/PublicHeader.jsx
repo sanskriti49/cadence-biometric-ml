@@ -15,8 +15,8 @@ export default function PublicHeader() {
           <Emblem size={34} /><span>Cadence</span>
         </Link>
         <nav className="site-nav-switch public-nav-switch" aria-label="Primary">
-          <Link to="/#how-it-works">How it works</Link>
-          <Link to="/#security">Privacy</Link>
+          <Link to="/guide" aria-current={pathname === "/guide" ? "page" : undefined}>Rhythm guide</Link>
+          <Link to="/privacy" aria-current={pathname === "/privacy" ? "page" : undefined}>Privacy</Link>
         </nav>
         <div className="site-nav-actions">
           <ThemeToggle />

@@ -1,0 +1,299 @@
+.cx-app .cx-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-bottom: 0;
+}
+
+.cx-app .cx-steps li {
+  min-height: 3.15rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--cadence-line);
+  border-radius: .4rem;
+}
+
+.cx-app .cx-steps .cx-step-mark {
+  flex: 0 0 1.6rem;
+  font: .75rem/1 var(--cadence-mono);
+}
+
+.cx-app .cx-steps li[aria-current="step"] {
+  color: var(--cadence-ink);
+  border-color: var(--cadence-action);
+  background: color-mix(in srgb, var(--cadence-action) 10%, var(--cadence-surface));
+}
+
+.cx-app .cx-steps li[aria-current="step"] .cx-step-mark {
+  color: var(--cadence-on-action);
+  background: var(--cadence-action);
+  border-color: var(--cadence-action);
+}
+
+.cx-panel.setup-card, .cx-lock.setup-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: clamp(.95rem, 2.4vw, 1.55rem);
+  padding: clamp(1rem, 3.2vw, 2rem);
+  border-radius: .7rem;
+}
+
+.setup-card > *,
+.setup-practice > * {
+  margin: 0;
+}
+
+.setup-card-heading {
+  display: grid;
+  gap: .42rem;
+  justify-items: start;
+}
+
+.setup-card .setup-card-heading h2 {
+  font-size: clamp(1.85rem, 4vw, 2.6rem);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.setup-card-heading p {
+  margin: 0;
+  color: var(--cadence-muted);
+}
+
+.setup-card .setup-label {
+  margin: 0;
+  color: var(--cadence-accent);
+  font: .72rem/1.4 var(--cadence-mono);
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+
+.setup-card .setup-footnote {
+  margin: 0;
+  color: var(--cadence-muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.setup-sample-tracks, .setup-passkey-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  width: 100%;
+}
+
+.setup-sample-track {
+  --sample-fill: var(--cadence-action);
+  display: grid;
+  align-content: start;
+  gap: .45rem;
+  padding: .9rem;
+  border: 1px solid var(--cadence-line);
+  border-radius: .45rem;
+  background: var(--cadence-input);
+}
+
+.setup-sample-track[data-kind="pointer"] {
+  --sample-fill: var(--success);
+}
+
+:root[data-theme="light"] .setup-sample-track[data-kind="pointer"] {
+  --sample-fill: var(--success);
+}
+
+.setup-sample-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .45rem;
+}
+
+.setup-sample-label span, .settings-recovery-count {
+  color: var(--cadence-muted);
+  font: .78rem/1.25 var(--cadence-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-sample-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--samples), 1fr);
+  gap: .24rem;
+}
+
+.setup-sample-cells i {
+  height: .34rem;
+  border-radius: .08rem;
+  background: var(--cadence-line);
+}
+
+.setup-sample-cells i[data-filled="true"] {
+  background: var(--sample-fill);
+}
+
+.setup-sample-track small {
+  color: var(--cadence-muted);
+  font-size: .79rem;
+  line-height: 1.35;
+}
+
+.setup-prompt, .setup-aside {
+  width: 100%;
+  border: 1px solid var(--cadence-line);
+  border-radius: .45rem;
+  background: var(--cadence-paper);
+  padding: clamp(.85rem, 2vw, 1.25rem);
+}
+
+.setup-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem 1.15rem;
+}
+
+.setup-card .setup-prompt-text {
+  margin: .25rem 0 0;
+  font: 400 clamp(1.45rem, 3vw, 1.9rem)/1.15 var(--cadence-display);
+}
+
+.setup-practice {
+  display: grid;
+  gap: .85rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.setup-practice .cx-field {
+  margin: 0;
+}
+
+.setup-practice textarea::placeholder {
+  color: var(--cadence-muted);
+}
+
+.setup-practice textarea:disabled {
+  opacity: .8;
+}
+
+.setup-practice .cx-signal-board {
+  border-radius: .45rem;
+}
+
+.setup-passkey-grid {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.setup-passkey-grid form {
+  display: grid;
+  gap: .75rem;
+}
+
+.setup-passkey-grid form .cx-field {
+  margin: 0;
+}
+
+.setup-card .setup-aside p {
+  margin: .35rem 0 0;
+  color: var(--cadence-muted);
+  font-size: .875rem;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  align-items: start;
+  gap: .85rem;
+}
+
+.settings-controls {
+  display: grid;
+  gap: .85rem;
+}
+
+.settings-recovery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem .65rem;
+  width: 100%;
+  padding: .8rem .9rem;
+  border: 1px solid var(--cadence-line);
+  border-radius: .45rem;
+  background: var(--cadence-input);
+}
+
+.settings-recovery-count {
+  color: var(--cadence-accent);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.settings-recovery p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--cadence-muted);
+  font-size: .85rem;
+}
+
+.settings-data-list {
+  display: grid;
+  gap: .85rem;
+  width: 100%;
+}
+
+.settings-data-list > div {
+  padding-top: .75rem;
+  border-top: 1px solid var(--cadence-line);
+}
+
+.settings-data-list dt { font-weight: 700; }
+.settings-data-list dd { margin: .25rem 0 0; color: var(--cadence-muted); font-size: .9rem; }
+.settings-data-list a { color: var(--cadence-accent); text-underline-offset: .18em; }
+
+.setup-privacy-link {
+  justify-self: start;
+  color: var(--cadence-accent);
+  font-size: .875rem;
+  font-weight: 650;
+  text-underline-offset: .18em;
+}
+
+.settings-layout .settings-delete {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--cadence-line));
+}
+
+.settings-delete-confirm, .setup-recover {
+  display: grid;
+  gap: .65rem;
+  justify-items: start;
+  width: 100%;
+}
+
+.settings-delete-confirm p, .setup-recover > * {
+  margin: 0;
+}
+
+.settings-delete-confirm p:focus {
+  outline: 0;
+}
+
+.setup-lock .setup-label { color: var(--danger); }
+.setup-lock .cx-linkbutton { min-height: 2.75rem; }
+.setup-recover .cx-field { width: min(100%, 25rem); }
+
+@media (max-width: 44rem) {
+  .settings-layout, .setup-passkey-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 29rem) {
+  .cx-app .cx-steps { grid-template-columns: 1fr; }
+  .cx-app .cx-steps li { min-height: 2.65rem; }
+  .setup-sample-track { padding: .65rem; }
+}

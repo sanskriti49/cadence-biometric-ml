@@ -51,11 +51,11 @@
   min-width: 0;
   margin: 0;
   padding: clamp(.9rem, 2.7vw, 1.55rem);
-  border: 1px solid #4e4e70;
-  border-top: 3px solid #bbabff;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--signal);
   border-radius: 8px;
-  background: #191a31;
-  color: #f5f2ff;
+  background: var(--cadence-surface);
+  color: var(--cadence-ink);
   box-shadow: .65rem .65rem 0 var(--cadence-offset);
 }
 .landing-capture .capture-header {
@@ -69,24 +69,24 @@
   border: 0;
   background: transparent;
 }
-.landing-capture .capture-header h2 { margin: 0; font: 400 1.65rem/1.1 var(--cadence-display); color: #f5f2ff; }
-.landing-capture .capture-status { font: .75rem/1.35 var(--cadence-mono); color: #d7cafd; background: transparent; padding: 0; }
+.landing-capture .capture-header h2 { margin: 0; font: 400 1.65rem/1.1 var(--cadence-display); color: var(--cadence-ink); }
+.landing-capture .capture-status { font: .75rem/1.35 var(--cadence-mono); color: var(--cadence-muted); background: transparent; padding: 0; }
 .landing-capture .rhythm-lane { min-height: clamp(3.5rem, 7vw, 5.4rem); }
 .landing-capture .capture-body { display: grid; gap: .45rem; margin-top: 1rem; padding: 0; }
-.capture-body label { font-size: .875rem; color: #ded9ee; }
+.capture-body label { font-size: .875rem; color: var(--cadence-ink); }
 .capture-body input {
   min-height: 2.75rem;
   width: 100%;
-  border: 1px solid #74728f;
+  border: 1px solid var(--cx-line-strong);
   border-radius: 4px;
-  background: #121325;
-  color: #f5f2ff;
+  background: var(--cadence-input);
+  color: var(--cadence-ink);
   padding: .4rem .7rem;
   font: inherit;
 }
-.capture-body input::placeholder { color: #b9b4cf; }
-.capture-body input:focus-visible { outline: 2px solid #dbf89b; outline-offset: 2px; }
-.capture-body p { margin: 0; font-size: .82rem; color: #c5bfdc; }
+.capture-body input::placeholder { color: var(--cadence-muted); }
+.capture-body input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.capture-body p { margin: 0; font-size: .82rem; color: var(--cadence-muted); }
 
 .public-page .landing-section, .public-page .landing-details {
   border-top: 1px solid var(--cadence-line);
