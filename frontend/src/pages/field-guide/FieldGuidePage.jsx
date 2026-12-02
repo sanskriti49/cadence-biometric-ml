@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useAuth } from "../../auth.js";
 import CadenceFooter from "../../components/CadenceFooter.jsx";
 import PublicHeader from "../../components/PublicHeader.jsx";
+import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
 import RhythmPlot from "../../components/RhythmPlot.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
 import { OUTCOMES } from "../../lib/outcomes.js";
@@ -37,7 +38,6 @@ const examples = [
     keyboard: familiarKeys,
     pointer: familiarPointer,
     signals: "Typing and pointer both contribute in this example.",
-    explanation: "The usable timing in this window was close to the reference from enrollment.",
     consequence: "Keep working. Cadence will compare the next window as activity comes in.",
   },
   {
@@ -45,7 +45,6 @@ const examples = [
     keyboard: familiarKeys.map((value, index) => index > 22 && index < 37 ? value * .48 : value),
     pointer: familiarPointer.map((value, index) => index < 13 ? value * .42 : value),
     signals: "Typing and pointer both contribute in this example.",
-    explanation: "There was enough activity to score, but the rhythm fell between a familiar and a different result.",
     consequence: "Keep typing or moving as you normally would. The next window provides another comparison.",
   },
   {
@@ -56,33 +55,60 @@ const examples = [
     ],
     pointer: familiarPointer.map((value, index) => index % 4 === 0 ? 8 : value * .24),
     signals: "Typing and pointer both contribute in this example.",
-    explanation: "The timing differs from your reference. A new keyboard, fatigue, or another user can all change the pattern.",
-    consequence: "Cadence looks at recent scored windows. A sustained difference can trigger a passkey check.",
+    consequence: "A new keyboard, fatigue, or another user can change the pattern. Cadence looks for sustained differences across recent checks.",
   },
   {
     observation: "insufficient",
     keyboard: familiarKeys.map((value, index) => index < 5 ? value : 0),
     pointer: familiarPointer.map((value, index) => index > 40 && index < 44 ? value : 0),
     signals: "Neither signal has enough usable timing in this example.",
-    explanation: "The window didn’t include enough usable timing from an enrolled signal.",
     consequence: "Cadence skips the score. Continue normally to make a fresh sample available.",
   },
 ];
 
 const stages = [
-  {
-    title: "Capture a window",
-    text: "Cadence groups activity into windows of about 15 seconds. It uses when keys go down and up, along with how your pointer moves in the work session.",
-  },
-  {
-    title: "Compare the signals",
-    text: "A small neural encoder for each input stream turns the timing into a numeric pattern. Cadence compares each usable pattern with your saved reference. One stream can be enough if you enrolled it.",
-  },
-  {
-    title: "Decide across windows",
-    text: "Cadence uses recent scored windows to determine whether the change has persisted. A long idle period can also lead to a passkey prompt. Your passkey verifies you and reopens the session.",
-  },
+  ["Capture a window", "Key timing and pointer movement arrive in windows of about 15 seconds.", "capture"],
+  ["Compare with your reference", "Each usable signal is encoded and compared separately. One enrolled signal can be enough.", "compare"],
+  ["Read across windows", "Repeated low scores can pause the session. A long idle period is a separate reason.", "decide"],
 ];
+
+function ModelPlate({ kind }) {
+  return (
+    <ScorePlate className="guide-model-plate">
+      <ScoreStaff />
+      {kind === "capture" && <>
+        <path className="plate-strong plate-dash" d="M20 15v82m200-82v82" />
+        <HoldMarks marks={[[23, 44, 15], [48, 29, 24], [85, 56, 18], [116, 39, 16], [156, 51, 12], [181, 33, 20]]} />
+        <path className="plate-match plate-stroke" d="M23 81c29-19 55 15 86 6s34-14 54-8 33 8 54-5" />
+      </>}
+      {kind === "compare" && <>
+        <HoldMarks tone="ink" marks={[[24, 31, 24], [63, 41, 15], [90, 29, 18], [124, 44, 24], [159, 32, 12], [184, 37, 29]]} />
+        <HoldMarks tone="match" marks={[[28, 65, 18], [65, 76, 18], [90, 63, 16], [131, 77, 14], [160, 67, 12], [183, 70, 29]]} />
+        <path className="plate-strong plate-dash" d="M37 39v24m38-10v21m23-38v25m39-9v24m26-35v24m37-20v23" />
+      </>}
+      {kind === "decide" && <>
+        <path className="plate-strong plate-dash" d="M29 20v72m44-72v72m44-72v72m44-72v72m50-72v72" />
+        <path className="plate-match plate-stroke" d="m44 53 6 6 10-13" />
+        <path className="plate-drift plate-stroke" d="m95 45 8 14H87Zm43 0 8 14h-16Zm43 0 8 14h-16Z" />
+        <path className="plate-drift plate-stroke" d="M83 69v7h111v-7" />
+      </>}
+    </ScorePlate>
+  );
+}
+
+function ReplayRate({ label, total, count }) {
+  return <div>
+    <dt>{label}</dt>
+    <dd>
+      {count} <small>of {total}</small>
+      <ScorePlate viewBox="0 0 240 24" className="guide-replay-meter">
+        <path className="plate-strong" d="M1 12h238" />
+        {count > 0 && <rect className="plate-marks plate-accent" x="1" y="8" width={238 * count / total} height="8" />}
+        <path className="plate-ink plate-stroke" d="M1 5v14m238-14v14" />
+      </ScorePlate>
+    </dd>
+  </div>;
+}
 
 const controls = [
   {
@@ -176,7 +202,6 @@ function ExampleReader() {
           <div className="guide-reading-result" aria-hidden={closed ? undefined : true}>
             <h3><OutcomeBadge observation={observation} /></h3>
             <p><strong>{observation === "insufficient" ? "Comparison skipped" : "Signals compared"}</strong> {active.signals}</p>
-            <p>{active.explanation}</p>
             <p><strong>What follows</strong> {active.consequence}</p>
           </div>
           {!closed && <p className="guide-reading-pending">Move to the end of the example to read its result.</p>}
@@ -207,12 +232,18 @@ function GuideContent() {
         </div>
         <ExampleReader />
       </section>
-      <section id="the-model" className="field-guide-section field-guide-split" aria-labelledby="model-title">
+      <section id="the-model" className="field-guide-section" aria-labelledby="model-title">
         <div className="field-guide-heading">
           <h2 id="model-title">From movement to a decision</h2>
           <p>Your reference is built from samples of your own typing and pointer rhythm during setup.</p>
         </div>
-        <EntryList entries={stages} />
+        <ol className="guide-model-steps" role="list">
+          {stages.map(([title, text, kind]) => <li key={kind}>
+            <ModelPlate kind={kind} />
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>)}
+        </ol>
       </section>
       <section id="the-evidence" className="field-guide-section field-guide-evidence" aria-labelledby="evidence-title">
         <div className="field-guide-heading">
@@ -220,8 +251,8 @@ function GuideContent() {
           <p>A replay of the scoring and session logic on public KMT typing and mouse data. The study used held-out people and constructed handovers.</p>
         </div>
         <dl className="field-guide-metrics">
-          <div><dt>Takeover replays restricted</dt><dd>134 <small>of 182</small></dd></div>
-          <div><dt>Genuine sessions restricted</dt><dd>0 <small>of 14</small></dd></div>
+          <ReplayRate label="Takeover replays restricted" count={134} total={182} />
+          <ReplayRate label="Genuine sessions restricted" count={0} total={14} />
           <div><dt>Median time among detected replays</dt><dd>45 <small>sec</small></dd></div>
         </dl>
         <p className="field-guide-method">

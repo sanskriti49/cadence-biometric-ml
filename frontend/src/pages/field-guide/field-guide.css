@@ -75,6 +75,7 @@
   outline: 0;
 }
 .field-guide-section:focus-visible .field-guide-heading h2 {
+  word-spacing: .08em;
   text-decoration: underline .08em var(--field-accent);
   text-underline-offset: .16em;
 }
@@ -330,4 +331,21 @@
 @media (max-width: 46rem) {
   .privacy-routes { grid-template-columns: 1fr; gap: 1.4rem; }
   .privacy-route-plate { max-width: 22rem; }
+}
+
+.guide-model-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.9rem, 2vw, 1.5rem);
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-model-steps h3 { margin: .6rem 0 .25rem; font: 400 1.85rem/1.1 var(--cadence-display); }
+.guide-model-steps p { margin: 0; color: var(--cadence-muted); }
+.guide-model-plate { aspect-ratio: 15 / 7; border-block: 1px solid var(--cadence-line); background: var(--cadence-input); }
+.guide-replay-meter { max-width: 16rem; margin-top: .65rem; }
+@media (max-width: 42rem) {
+  .guide-model-steps { grid-template-columns: 1fr; }
+  .guide-model-plate { max-width: 22rem; }
 }
