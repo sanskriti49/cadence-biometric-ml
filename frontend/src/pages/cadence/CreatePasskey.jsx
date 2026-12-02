@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Button from "../../components/Button.jsx";
 import { passkeysSupported } from "../../lib/passkey.js";
+import PasskeyHandoff from "./PasskeyHandoff.jsx";
 import "./setup.css";
 
 /* Confirm the account password, then create a passkey on this device. */
@@ -43,6 +44,7 @@ export default function CreatePasskey({ busy, onCreate, title = "Create your pas
           <p>Cadence will show them after you create the passkey. Store them somewhere safe so you can recover your account if you lose access to the passkey.</p>
         </div>
       </div>
+      {supported && <PasskeyHandoff setup screenTitle={title} />}
     </section>
   );
 }

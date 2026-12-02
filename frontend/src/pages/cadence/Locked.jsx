@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Button from "../../components/Button.jsx";
 import { RESTRICTIONS } from "../../lib/messages.js";
 import CreatePasskey from "./CreatePasskey.jsx";
+import PasskeyHandoff from "./PasskeyHandoff.jsx";
 
 export default function Locked({ status, busy, onVerify, onRecover, onCreatePasskey }) {
   const [recovering, setRecovering] = useState(false);
@@ -69,6 +70,7 @@ export default function Locked({ status, busy, onVerify, onRecover, onCreatePass
           </div>
         </form>
       )}
+      {!recovering && <PasskeyHandoff screenTitle={copy.title} />}
     </section>
   );
 }
