@@ -7,6 +7,7 @@ import RhythmPlot from "../../components/RhythmPlot.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
 import { OUTCOMES } from "../../lib/outcomes.js";
 import "./field-guide.css";
+import PrivacyFlow from "./PrivacyFlow.jsx";
 
 const source = "https://github.com/sanskriti49/cadence-biometric-ml/blob/main/docs/";
 
@@ -70,7 +71,7 @@ const stages = [
 const dataLedger = [
   {
     title: "Used during a check",
-    text: "Key press and release times, plus pointer positions and timestamps. Cadence processes the raw event sequence for the check and keeps the result.",
+    text: "The server compares key press and release times and pointer events. It keeps the check result and a recording digest used to detect repeats.",
     tone: "timing",
   },
   {
@@ -247,6 +248,7 @@ function PrivacyContent() {
             <div key={title} data-tone={tone}><dt>{title}</dt><dd>{text}</dd></div>
           ))}
         </dl>
+        <PrivacyFlow />
       </section>
       <section id="your-controls" className="field-guide-section field-guide-split" aria-labelledby="controls-title">
         <div className="field-guide-heading">
