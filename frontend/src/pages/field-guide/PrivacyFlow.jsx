@@ -1,5 +1,6 @@
+import { ScorePlate } from "../../components/ScorePlate.jsx";
 import { useId } from "react";
-import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import EditorialArt from "../../components/EditorialArt.jsx";
 import TrustDiagram from "../../components/TrustDiagram.jsx";
 
 const lanes = [
@@ -9,24 +10,7 @@ const lanes = [
 ];
 
 function DataRoute({ kind }) {
-  const tone = kind === "note" ? "ink" : kind === "practice" ? "match" : "accent";
-  const stroke = "plate-" + tone + " plate-stroke";
-  return (
-    <ScorePlate className="privacy-route-plate">
-      {kind === "note" ? <path className="plate-ink plate-stroke" d="M17 26h45v60H17zM27 43h25M27 55h25M27 67h16" /> : <>
-        <ScoreStaff from={12} to={76} top={32} gap={10} />
-        <HoldMarks tone={tone} marks={[[15, 49, 11], [32, 39, 9], [45, 55, 16], [64, 45, 8]]} />
-        <path className={stroke} d="M14 80q13-10 26-2t32-3" />
-      </>}
-      <path data-diagram-line pathLength="1" className={stroke + " plate-draw"} d="M83 55h59m-6-6 6 6-6 6" />
-      <g data-diagram-cue>
-        <path className="plate-strong" d="M157 29h59v60h-59zM162 24h59v60" />
-        {kind === "check" && <path className={stroke} d="m168 56 6 6 10-13m8 5h13m-13 11h13" />}
-        {kind === "practice" && <HoldMarks tone={tone} marks={[[166, 44, 23], [173, 55, 34], [168, 67, 28]]} />}
-        {kind === "note" && <path className={stroke} d="M168 46h37m-37 12h37m-37 12h25" />}
-      </g>
-    </ScorePlate>
-  );
+  return <EditorialArt className="privacy-route-plate" scene={kind} animated />;
 }
 
 export default function PrivacyFlow() {
