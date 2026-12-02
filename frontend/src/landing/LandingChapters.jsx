@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 import OutcomeBadge from "../components/OutcomeBadge.jsx";
+import { DeviceCue, HoldMarks, ScorePlate, ScoreStaff } from "../components/ScorePlate.jsx";
 import { StaffRules } from "../components/RhythmPlot.jsx";
-import TrustDiagram, { DiagramArrow } from "../components/TrustDiagram.jsx";
+import TrustDiagram from "../components/TrustDiagram.jsx";
 import "./landing-chapters.css";
 
 const reasons = [
@@ -182,6 +183,32 @@ function ThreatMap() {
   );
 }
 
+const handover = [
+  ["Someone takes over the tab", "The rhythm can change as someone else types or moves the pointer.", "handover"],
+  ["Low scores repeat", "One unusual check alone won’t pause the session.", "repeat"],
+  ["Session pauses", <>Choose <b>Use my passkey</b> to open the device prompt.</>, "verify"],
+];
+
+function HandoverPlate({ stage }) {
+  return (
+    <ScorePlate className="security-handover-plate">
+      <ScoreStaff top={29} />
+      {stage === "handover" && <g data-diagram-cue>
+        <HoldMarks tone="match" marks={[[25, 39, 20], [57, 56, 18], [86, 28, 26], [132, 42, 15], [160, 48, 21], [192, 30, 24]]} />
+        <path className="plate-match plate-stroke" d="M25 87c35 0 44-15 79-15s39 21 65 21 35-10 47-18" />
+      </g>}
+      {stage === "repeat" && <g data-diagram-cue>
+        <HoldMarks tone="drift" marks={[[20, 37, 31], [68, 60, 11], [89, 23, 21], [127, 50, 28], [171, 32, 17], [202, 54, 19]]} />
+        <path className="plate-drift plate-stroke" d="M20 84c30-31 47 28 76 10s36-34 51-18 45 24 74 4" />
+      </g>}
+      {stage === "verify" && <>
+        <path className="plate-accent plate-stroke plate-draw" pathLength="1" data-diagram-line d="M22 56h46m-7-6 7 6-7 6" />
+        <g data-diagram-cue><DeviceCue /></g>
+      </>}
+    </ScorePlate>
+  );
+}
+
 function SecurityChapter({ playing, onPlay }) {
   return (
     <section id="security" className="landing-chapter security-chapter" aria-labelledby="security-title">
@@ -192,42 +219,26 @@ function SecurityChapter({ playing, onPlay }) {
             The session is still valid. <em>The person at the keyboard may have changed.</em>
           </h2>
           <p className="chapter-intro">
-            Cadence adds a behavior signal inside an enrolled browser session. In this app, it can ask
-            for passkey verification before someone saves the workspace note.
+            In the Session Desk, Cadence can ask for passkey verification before a note is saved.
           </p>
         </header>
         <TrustDiagram title="From a handover to verification"
-          description="In the monitored Session Desk, repeated low-scoring checks can pause the session. The device prompt opens after you choose to verify."
+          description="A possible handover in an enrolled tab."
           active={playing} onPlay={onPlay}>
-          <div className="diagram-row">
-            <div className="diagram-node">
-              <span data-diagram-cue aria-hidden="true" />
-              <strong>Someone takes over the signed-in tab</strong>
-              <p>Cadence compares available typing and pointer signals in that tab.</p>
-            </div>
-            <DiagramArrow />
-            <div className="diagram-node">
-              <span data-diagram-cue aria-hidden="true" />
-              <strong>Low scores repeat across recent checks</strong>
-              <p>One unusual check alone does not trigger a behavior pause. An idle timeout is a separate rule.</p>
-            </div>
-            <DiagramArrow />
-            <div className="diagram-node">
-              <span data-diagram-cue aria-hidden="true" />
-              <strong>Cadence pauses the session</strong>
-              <p>Choose <b>Use my passkey</b> to open your device’s prompt.</p>
-            </div>
-          </div>
-          <div className="diagram-row diagram-row--outside">
-            <div className="diagram-node">
-              <strong>Outside the monitored tab</strong>
-              <p>A stolen token is used elsewhere.</p>
-            </div>
-            <DiagramArrow animate={false} />
-            <div className="diagram-node">
-              <strong>Outside the rhythm check</strong>
-              <p>Cadence’s in-tab monitor has no timing from that use or from activity in other tabs and apps.</p>
-            </div>
+          <ol className="security-score-labels" role="list">
+            {handover.map(([title, explanation, stage]) => (
+              <li key={stage}>
+                <HandoverPlate stage={stage} />
+                <div><strong>{title}</strong><span>{explanation}</span></div>
+              </li>
+            ))}
+          </ol>
+          <div className="security-outside">
+            <ScorePlate viewBox="0 0 102 35">
+              <path className="plate-strong plate-dash" d="M3 18h32m35 0h29" />
+              <path className="plate-ink plate-stroke" d="M43 5v26M62 5v26" />
+            </ScorePlate>
+            <p><strong>Outside the monitored tab.</strong> Rhythm checks can’t see a stolen token used elsewhere or activity in other tabs and apps.</p>
           </div>
         </TrustDiagram>
         <ThreatMap />
