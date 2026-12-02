@@ -84,24 +84,6 @@ const stages = [
   },
 ];
 
-const dataLedger = [
-  {
-    title: "Used during a check",
-    text: "The server compares key press and release times and pointer events. It keeps the check result and a recording digest used to detect repeats.",
-    tone: "timing",
-  },
-  {
-    title: "Stored for your account",
-    text: "Your encrypted rhythm profile, check results, and passkey public key. Your note goes to the server when you choose Save note.",
-    tone: "stored",
-  },
-  {
-    title: "Left out of rhythm checks",
-    text: "The letters or words you type and keystrokes in password fields. Your device or passkey provider manages the passkey’s private key.",
-    tone: "excluded",
-  },
-];
-
 const controls = [
   {
     title: "Refresh your reference",
@@ -109,7 +91,7 @@ const controls = [
   },
   {
     title: "Delete your rhythm",
-    text: "Deleting your rhythm from Settings requires your passkey and removes your profile, saved note and behavioral check history. Your account and passkey stay available for a new setup.",
+    text: "Use Settings and confirm with your passkey. You can set up a new rhythm afterward.",
   },
   {
     title: "Keep a recovery code",
@@ -257,13 +239,7 @@ function PrivacyContent() {
       <section id="data-and-storage" className="field-guide-section" aria-labelledby="data-title">
         <div className="field-guide-heading">
           <h2 id="data-title">What gets used and stored</h2>
-          <p>Rhythm checks and saving a note are separate operations.</p>
         </div>
-        <dl className="field-guide-ledger">
-          {dataLedger.map(({ title, text, tone }) => (
-            <div key={title} data-tone={tone}><dt>{title}</dt><dd>{text}</dd></div>
-          ))}
-        </dl>
         <PrivacyFlow />
       </section>
       <section id="your-controls" className="field-guide-section field-guide-split" aria-labelledby="controls-title">
