@@ -5,6 +5,7 @@ import PublicHeader from "../components/PublicHeader.jsx";
 import CadenceFooter from "../components/CadenceFooter.jsx";
 import RhythmPlot, { TRACE_LENGTH } from "../components/RhythmPlot.jsx";
 import LandingChapters from "./LandingChapters.jsx";
+import { DeviceCue, HoldMarks, ScorePlate, ScoreStaff } from "../components/ScorePlate.jsx";
 import LandingFaq from "./LandingFaq.jsx";
 import "./landing-studio.css";
 
@@ -156,6 +157,33 @@ function TimingDemo({ canReplay, onReplay }) {
 	);
 }
 
+const workflow = [
+  ["Create a passkey", "Use your device’s fingerprint, face, PIN or security key.", "verify"],
+  ["Teach your rhythm", "Type and move your pointer at your usual pace.", "learn"],
+  ["Work as usual", "Cadence checks active windows, usually 15 seconds each.", "check"],
+];
+
+function WorkflowPlate({ kind }) {
+  return (
+    <ScorePlate className="landing-workflow-plate">
+      <ScoreStaff />
+      {kind === "verify" && <>
+        <path className="plate-rule" d="M120 10v92M18 56h204" />
+        <DeviceCue />
+      </>}
+      {kind === "learn" && <>
+        <HoldMarks marks={[[24, 46, 18], [51, 29, 12], [82, 57, 25], [125, 41, 12], [149, 47, 30], [200, 29, 15]]} />
+        <path className="plate-match plate-stroke" d="M24 86c22 0 26-14 47-14s28 22 49 22 25-13 47-13 24 10 48-8" />
+      </>}
+      {kind === "check" && <>
+        <path className="plate-strong plate-dash" d="M24 18v77m64-77v77m64-77v77m64-77v77" />
+        <HoldMarks tone="match" marks={[[34, 44, 21], [66, 35, 10], [99, 31, 12], [122, 52, 21], [161, 43, 17], [187, 32, 21]]} />
+        <path className="plate-match plate-stroke" d="M46 74l5 5 8-9m51 4 5 5 8-9m51 4 5 5 8-9" />
+      </>}
+    </ScorePlate>
+  );
+}
+
 export default function LandingPage() {
 	const session = useAuth();
 	const [motion, setMotion] = useState(null);
@@ -172,9 +200,8 @@ export default function LandingPage() {
 								<em>always</em> do.
 							</h1>
 							<p className="landing-lede" data-route-reveal>
-								Cadence notices if the rhythm changes. If a session needs a
-								closer look, it asks for your passkey. Rhythm checks use timing
-								and leave out the words you write.
+								Cadence checks your typing and pointer rhythm after sign-in.
+								Your passkey confirms it’s you when the session needs a closer look.
 							</p>
 							<div className="public-actions" data-route-reveal>
 								<Link
@@ -202,29 +229,14 @@ export default function LandingPage() {
 				>
 					<h2 id="workflow-heading">How it works</h2>
 					<ol className="landing-steps" role="list">
-						<li>
-							<h3>Create a passkey</h3>
-							<p>
-								Use your device’s fingerprint, face, PIN or security key to
-								verify.
-							</p>
-						</li>
-						<li>
-							<h3>Teach your rhythm</h3>
-							<p>
-								Write freely for a few minutes and move the pointer as you
-								normally would. The demo shows how long a key is held and
-								the time from its release to the next press.
-							</p>
-							<Link className="public-text-link" to="/#rhythm-demo">Try the timing labels</Link>
-						</li>
-						<li>
-							<h3>Work as usual</h3>
-							<p>
-								Cadence usually checks in 15-second windows and asks for your passkey
-								when needed.
-							</p>
-						</li>
+						{workflow.map(([heading, description, kind]) => (
+							<li key={kind}>
+								<WorkflowPlate kind={kind} />
+								<h3>{heading}</h3>
+								<p>{description}</p>
+								{kind === "learn" && <Link className="public-text-link" to="/#rhythm-demo">Try the timing labels</Link>}
+							</li>
+						))}
 					</ol>
 					<Link className="public-text-link landing-section-link" to="/guide">
 						See what a check looks like <span aria-hidden="true">↗</span>

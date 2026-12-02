@@ -198,3 +198,11 @@
   }
 }
 .landing-stage :is(.score-note, .score-baton) { animation: none; }
+
+.landing-workflow-plate {
+  aspect-ratio: 15 / 7;
+  margin: .25rem 0 .8rem;
+  background: var(--cadence-input);
+  border-block: 1px solid var(--cadence-line);
+}
+.landing-steps li > .landing-workflow-plate { max-width: 26rem; }

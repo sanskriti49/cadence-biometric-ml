@@ -74,7 +74,7 @@ function SessionScore() {
       <svg viewBox="0 0 420 87" aria-hidden="true" fill="none">
         <g transform="translate(99 3) scale(.6666667 1)"><StaffRules /></g>
         <path className="chapter-score-rule" d="M98 10v60" />
-        <path className="chapter-score-cue" d="M39 38v-6a9 9 0 0 1 18 0v6m-22 0h26v21H35Zm13 8v5" />
+        <path className="chapter-score-cue" d="M38 35V27h8m15 0h8v8m0 16v8h-8m-15 0h-8v-8m9-8 5 5 9-10" />
         <path className="chapter-score-rule" d="M100 79h319m-5-4 5 4-5 4" />
         <g className="chapter-score-notes">
           {sessionNotes.map(([x, y, width]) => (
@@ -99,8 +99,7 @@ function WhyCadence({ sessionDeskPath }) {
               A password gets you in. <em>The rhythm keeps going.</em>
             </h2>
             <p className="chapter-intro">
-              A shared laptop or a borrowed device can stay signed in when the person using it changes.
-              Cadence gives that session a reason to check again.
+              A shared laptop can stay signed in when the person using it changes. Cadence gives that session a reason to check again.
             </p>
           </header>
         </div>

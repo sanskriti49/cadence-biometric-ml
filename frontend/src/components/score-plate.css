@@ -1,0 +1,19 @@
+.score-plate {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  color: var(--cadence-ink);
+}
+.score-plate :is(path, rect, circle, line, polyline) { vector-effect: non-scaling-stroke; }
+.score-plate .plate-rule { stroke: var(--cadence-line); }
+.score-plate .plate-strong { stroke: var(--cx-line-strong); }
+.score-plate .plate-ink { color: var(--cadence-ink); }
+.score-plate .plate-accent { color: var(--cadence-accent); }
+.score-plate .plate-match { color: var(--success); }
+.score-plate .plate-drift { color: var(--warn); }
+.score-plate .plate-stroke { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.score-plate .plate-marks { fill: currentColor; }
+.score-plate .plate-dash { stroke-dasharray: 3 5; }
+.score-plate .plate-draw { stroke-dasharray: 1; }
+.score-plate [data-diagram-cue] { transform-box: fill-box; transform-origin: left center; }
