@@ -23,7 +23,18 @@
   transform: translateX(calc(var(--cursor) * 100%));
 }
 .score-legend { display: flex; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
-.score-reveal { width: calc(var(--played, 0) * 480px); }
+.score-reveal { transform: scaleX(var(--played, 0)); transform-origin: left center; transform-box: fill-box; }
+.score-timing, .score-timing-empty { margin: .65rem 0 0; border-top: 1px solid var(--rule); padding-top: .6rem; min-height: 7.75rem; }
+.score-timing svg { display: block; width: min(100%, 15rem); }
+.score-timing svg path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.score-timing svg .score-timing-guide { stroke: var(--cx-line-strong); stroke-width: 1; stroke-dasharray: 2 3; }
+.score-timing-hold { stroke: var(--cadence-accent); }
+.score-timing-gap { stroke: var(--success); }
+.score-timing dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: .25rem 0 0; font-size: .875rem; }
+.score-timing dt { color: var(--cadence-ink); font-weight: 680; }
+.score-timing dt::before { content: ""; display: inline-block; width: .65rem; border-top: 2px solid var(--cadence-accent); vertical-align: middle; margin-right: .3rem; }
+.score-timing dl > div + div dt::before { border-color: var(--success); }
+.score-timing dd { margin: 0; }
 @keyframes settle-note { from { color: var(--signal); } }
 @media (prefers-reduced-motion: no-preference) {
   .score-baton { stroke-dasharray: 1; animation: ink-baton 330ms ease-out; }

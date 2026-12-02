@@ -50,19 +50,13 @@ function TimingDemo({ canReplay, onReplay }) {
 		};
 	}, [canReplay, replaying]);
 
-	function add(kind, magnitude) {
+	function addPointer(magnitude) {
 		setReplaying(false);
 		setTrace((current) => {
-			const next = current ?? {
-				keyboard: Array(TRACE_LENGTH).fill(0),
-				pointer: Array(TRACE_LENGTH).fill(0),
-			};
+			const next = current ?? { notes: [], pointer: Array(TRACE_LENGTH).fill(0) };
 			return {
-				keyboard: [
-					...next.keyboard.slice(1),
-					kind === "keyboard" ? magnitude : 0,
-				],
-				pointer: [...next.pointer.slice(1), kind === "pointer" ? magnitude : 0],
+				notes: next.notes,
+				pointer: [...next.pointer.slice(1), magnitude],
 			};
 		});
 	}
@@ -80,12 +74,15 @@ function TimingDemo({ canReplay, onReplay }) {
 			const speed =
 				Math.hypot(event.clientX - last.x, event.clientY - last.y) /
 				(event.timeStamp - last.at);
-			if (speed > 0) add("pointer", Math.min(9, 0.4 + speed * 5));
+			if (speed > 0) addPointer(Math.min(9, 0.4 + speed * 5));
 		}
 	}
 
+	const start = trace?.notes[0]?.start_ms ?? 0;
+	const duration = trace?.notes.length ? Math.max(400, ...trace.notes.map((key) => key.end_ms - start + 25)) : undefined;
+	const notes = trace?.notes.map((key) => ({ start_ms: key.start_ms - start, end_ms: key.end_ms - start }));
 	return (
-		<aside
+		<aside id="rhythm-demo" tabIndex={-1}
 			className="landing-capture"
 			ref={scope}
 			data-route-reveal
@@ -108,7 +105,8 @@ function TimingDemo({ canReplay, onReplay }) {
 					previous.current = null;
 				}}
 			>
-				<RhythmPlot {...(trace ?? example)} replaying={replaying} />
+				<RhythmPlot {...(trace ? { notes, pointer: trace.pointer, duration } : example)}
+					replaying={replaying} showTiming />
 			</div>
 			<div className="capture-controls">
 				<button
@@ -142,11 +140,14 @@ function TimingDemo({ canReplay, onReplay }) {
 					onKeyUp={(event) => {
 						const start = keyStarts.current.get(event.code);
 						keyStarts.current.delete(event.code);
-						if (start !== undefined)
-							add(
-								"keyboard",
-								Math.min(3, 0.4 + (event.timeStamp - start) / 85),
-							);
+						const end = event.timeStamp;
+						if (start === undefined || end < start) return;
+						setReplaying(false);
+						setTrace((current) => ({
+							notes: [...(current?.notes ?? []), { start_ms: start, end_ms: end }]
+								.sort((a, b) => a.start_ms - b.start_ms).slice(-14),
+							pointer: current?.pointer ?? Array(TRACE_LENGTH).fill(0),
+						}));
 					}}
 					onBlur={() => keyStarts.current.clear()}
 				/>
@@ -172,8 +173,8 @@ export default function LandingPage() {
 							</h1>
 							<p className="landing-lede" data-route-reveal>
 								Cadence notices if the rhythm changes. If a session needs a
-								closer look, it asks for your passkey. Timing only, never what
-								you write.
+								closer look, it asks for your passkey. Rhythm checks use timing
+								and leave out the words you write.
 							</p>
 							<div className="public-actions" data-route-reveal>
 								<Link
@@ -212,13 +213,15 @@ export default function LandingPage() {
 							<h3>Teach your rhythm</h3>
 							<p>
 								Write freely for a few minutes and move the pointer as you
-								normally would.
+								normally would. The demo shows how long a key is held and
+								the time from its release to the next press.
 							</p>
+							<Link className="public-text-link" to="/#rhythm-demo">Try the timing labels</Link>
 						</li>
 						<li>
 							<h3>Work as usual</h3>
 							<p>
-								Cadence checks in 15-second windows and asks for your passkey
+								Cadence usually checks in 15-second windows and asks for your passkey
 								when needed.
 							</p>
 						</li>

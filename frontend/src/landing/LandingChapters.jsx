@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import OutcomeBadge from "../components/OutcomeBadge.jsx";
-import { ScoreNoteGlyph, StaffRules } from "../components/RhythmPlot.jsx";
+import { StaffRules } from "../components/RhythmPlot.jsx";
 import TrustDiagram, { DiagramArrow } from "../components/TrustDiagram.jsx";
 import "./landing-chapters.css";
 
@@ -25,8 +25,8 @@ const applications = [
 ];
 
 const sessionNotes = [
-  [125, 53, 3.9], [148, 42, 4.8], [176, 48, 3.3], [197, 31, 4.5], [231, 42, 4.3],
-  [249, 53, 3.4], [284, 37, 4.6], [336, 48, 3.7], [367, 42, 4.2], [397, 53, 3.7],
+  [117, 40, 13], [142, 29, 8], [163, 46, 18], [198, 35, 12], [220, 49, 9],
+  [244, 29, 17], [284, 40, 10], [308, 51, 15], [342, 33, 11], [381, 43, 17],
 ];
 
 const threatRows = [
@@ -77,14 +77,12 @@ function SessionScore() {
         <path className="chapter-score-cue" d="M39 38v-6a9 9 0 0 1 18 0v6m-22 0h26v21H35Zm13 8v5" />
         <path className="chapter-score-rule" d="M100 79h319m-5-4 5 4-5 4" />
         <g className="chapter-score-notes">
-          {sessionNotes.map(([x, y, radius]) => (
-            <g key={x} className="score-note" transform={`translate(${x} ${y})`}>
-              <ScoreNoteGlyph radius={radius} />
-            </g>
+          {sessionNotes.map(([x, y, width]) => (
+            <rect key={x} x={x} y={y} width={width} height="8" rx="3" />
           ))}
         </g>
       </svg>
-      <figcaption><span>Password check</span><span>Cadence, ongoing</span></figcaption>
+      <figcaption><span>Password sign-in</span><span>Example timing in the Session Desk</span></figcaption>
     </figure>
   );
 }

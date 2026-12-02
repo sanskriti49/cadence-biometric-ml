@@ -60,7 +60,7 @@
 .chapter-score svg path { vector-effect: non-scaling-stroke; }
 .chapter-score-rule { stroke: var(--cx-line-strong); }
 .chapter-score-cue { stroke: var(--cadence-ink); stroke-width: 1.5; stroke-linejoin: round; }
-.chapter-score .score-note { color: var(--cadence-accent); animation: none; }
+.chapter-score-notes { fill: var(--cadence-accent); }
 .chapter-score figcaption { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; }
 .chapter-score figcaption span + span { text-align: end; }
 @media (prefers-reduced-motion: no-preference) {
