@@ -103,7 +103,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
               <p className="cx-monitor-detail">{phaseNotes[phase]}</p>
             </div>
           </header>
-          <SignalBoard phase={phase} signal={monitor.signal} />
+          <SignalBoard phase={phase} signal={monitor.signal} receipt={monitor.receipt} />
           <LatestCheck token={token} lastCheck={lastCheck} />
         </section>
 

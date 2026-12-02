@@ -69,8 +69,6 @@
   transform-origin: top;
 }
 .score-pendulum::after { content: ""; display: block; width: 5px; height: 5px; transform: translate(-2px, 14px); background: var(--signal); }
-.score-pendulum[data-ticking] { animation: pendulum var(--beat) ease-in-out infinite; }
-@keyframes pendulum { 0%, 100% { transform: rotate(-21deg); } 50% { transform: rotate(21deg); } }
 .verdict-measure { margin: .9rem 0 0; padding-top: .65rem; border-top: 1px solid var(--rule); }
 .verdict-measure figcaption { color: var(--cadence-ink); }
 .verdict-legend { display: flex; gap: .4rem 1rem; flex-wrap: wrap; color: var(--cadence-muted); margin-top: .4rem; }

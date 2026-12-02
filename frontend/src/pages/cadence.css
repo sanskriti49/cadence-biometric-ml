@@ -144,3 +144,26 @@
   .cx-workbench { animation: session-enter 230ms ease-out; }
   @keyframes session-enter { from { transform: translateY(.35rem); } to { transform: translateY(0); } }
 }
+.cx-signal-board :is(.score-note, .score-baton) { animation: none; }
+.signal-stages ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.signal-stages li {
+  display: grid;
+  align-content: start;
+  gap: .28rem;
+  padding: .5rem .35rem .25rem 0;
+  border-top: 1px solid var(--rule);
+  color: var(--cadence-muted);
+  line-height: 1.25;
+}
+.signal-stages li span { width: .6rem; height: .6rem; border: 1px dashed var(--cx-line-strong); border-radius: 2px; }
+.signal-stages li[data-done] span { border-style: solid; border-color: var(--success); }
+.signal-stages li[aria-current] { color: var(--cadence-ink); border-top-color: var(--cadence-accent); font-weight: 680; }
+.signal-stages li[aria-current] span { border-style: solid; border-color: var(--cadence-accent); background: var(--cadence-accent); }
+.signal-stages p { margin: .35rem 0 0; min-height: 2.85em; color: var(--cadence-muted); }
+.signal-meter-caption { margin: 0; font-size: .8rem; color: var(--cadence-muted); }

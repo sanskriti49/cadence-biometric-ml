@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import RhythmPlot from "./RhythmPlot.jsx";
 import { playTick, tickEnabled, unlockTick } from "./metronomeAudio.js";
+import { comparedSignals, SIGNALS } from "../lib/signalEvidence.js";
 
 const labels = { ready: "Waiting for input", collecting: "Recording", checking: "Comparing",
   hidden: "Paused in background", retrying: "Reconnecting", off: "Capture off" };
@@ -16,11 +17,40 @@ function tempo(notes) {
 function Meter({ label, value, count, unit, kind }) {
   return <div className="cx-signal-meter" data-kind={kind}>
     <div><strong>{label}</strong><span>{count} {unit}{count === 1 ? "" : "s"}</span></div>
-    <progress aria-label={`Usable ${label.toLowerCase()} activity`} max={100} value={value} />
+    <progress aria-label={`Local ${label.toLowerCase()} activity estimate`} max={100} value={value} />
   </div>;
 }
 
-export default function SignalBoard({ phase, signal }) {
+function SignalStages({ phase, receipt, practice }) {
+  const progress = receipt ? 2 : phase === "checking" ? 1 : 0;
+  const comparable = comparedSignals(receipt).map(({ label }) => label.toLowerCase());
+  const usable = SIGNALS.filter(([key]) => receipt?.quality?.[key] === true).map(([, label]) => label.toLowerCase());
+  const result = practice
+    ? usable.length ? `Usable for practice: ${usable.join(" and ")}.` : "Neither input met the practice sample checks."
+    : receipt?.observation === "insufficient" ? "Comparison skipped. No usable enrolled signal."
+      : comparable.length ? `Compared ${comparable.join(" and ")} against your saved rhythm.` : "Check returned. Signal details are unavailable.";
+  const text = progress === 2 ? result : progress === 1
+    ? "Window closed. Waiting for the server’s result."
+    : phase === "collecting" ? "Input is being recorded for this window." : labels[phase];
+  const steps = [phase === "collecting" ? "Recording input" : "Waiting for input", "Captured",
+    practice ? "Sample checked" : receipt?.observation === "insufficient" ? "Comparison skipped"
+      : receipt && !comparable.length ? "Check returned" : "Compared"];
+  return (
+    <div className="signal-stages">
+      <ol aria-label={practice ? "Practice sample stages" : "Rhythm check stages"}>
+        {steps.map((step, index) => (
+          <li key={index} data-done={index < progress || undefined}
+            aria-current={index === progress && ["ready", "collecting", "checking"].includes(phase) ? "step" : undefined}>
+            <span aria-hidden="true" />{step}
+          </li>
+        ))}
+      </ol>
+      <p role="status">{text}</p>
+    </div>
+  );
+}
+
+export default function SignalBoard({ phase, signal, receipt, practice = false }) {
   const [snapshot, setSnapshot] = useState(null);
   useEffect(() => {
     if (phase === "off" || phase === "hidden") {
@@ -62,7 +92,7 @@ export default function SignalBoard({ phase, signal }) {
     next();
     return () => clearTimeout(timer);
   }, [ticking]);
-  const title = collecting ? "Live staff" : phase === "checking" ? "Recorded staff"
+  const title = collecting ? "Live staff" : phase === "checking" ? "Captured staff"
     : snapshot ? "Previous staff" : "Live staff";
   const countdown = collecting && snapshot?.durationMs ? `${snapshot.secondsLeft}s left` : null;
   return (
@@ -73,15 +103,16 @@ export default function SignalBoard({ phase, signal }) {
       </div>
       <RhythmPlot notes={snapshot?.notes} baton={snapshot?.baton} duration={snapshot?.durationMs}
         progress={collecting ? snapshot?.elapsedMs / snapshot?.durationMs : undefined} />
+      <SignalStages phase={phase} receipt={receipt} practice={practice} />
       <div className="score-tempo">
-        <i className="score-pendulum" data-ticking={ticking || undefined}
-          style={bpm ? { "--beat": `${120000 / bpm}ms` } : undefined} aria-hidden="true" />
+        <i className="score-pendulum" aria-hidden="true" />
         <span>{ticking ? `Approx. ${bpm} keys/min` : "Tempo · waiting for a steady interval"}</span>
       </div>
       <div className="cx-signal-meters" aria-live="off">
         <Meter label="Typing" kind="keyboard" value={snapshot?.typing ?? 0} count={snapshot?.keyPairs ?? 0} unit="key pair" />
         <Meter label="Pointer" kind="pointer" value={snapshot?.movement ?? 0} count={snapshot?.pointerMoves ?? 0} unit="movement" />
       </div>
+      <p className="signal-meter-caption">Activity estimates from this browser</p>
     </div>
   );
 }
