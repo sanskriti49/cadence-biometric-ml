@@ -110,14 +110,16 @@
 .activity-marks {
   display: flex;
   flex-wrap: wrap;
-  background: repeating-linear-gradient(to bottom, transparent 0 6px, var(--cadence-line) 6px 7px)
-    left center / 100% 29px no-repeat;
+  background: repeating-linear-gradient(to bottom, transparent 0 6px, var(--cadence-line) 6px 7px);
+  border-inline-start: double 3px var(--cx-line-strong);
 }
 .activity-marks button {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  min-width: 2.75rem;
+  height: 3.1rem;
+  align-content: center;
+  gap: .15rem;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -150,7 +152,6 @@
 }
 .activity-row:hover { background: var(--cadence-surface); }
 .activity-row-meaning { color: var(--cadence-muted); font-size: .87rem; }
-.activity-row-signals { display: block; margin-top: .28rem; color: var(--cadence-ink); font-weight: 650; }
 .activity-detail .verdict-context { margin-top: .4rem; color: var(--cadence-muted); font-size: .9rem; }
 .activity-row time, .activity-session-label { color: var(--cadence-muted); }
 .activity-row-arrow { position: absolute; right: .38rem; color: var(--cadence-muted); }
@@ -227,4 +228,45 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--cx-line-strong);
   }
+}
+
+.activity-signal-key {
+  display: flex;
+  gap: .25rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: .6rem;
+  color: var(--cadence-muted);
+  font-size: .8rem;
+}
+.activity-signal-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.activity-signal-key i { width: .65rem; height: .35rem; border-radius: 2px; background: var(--cadence-ink); }
+.activity-signal-key span:nth-child(2) i { width: .46rem; height: .46rem; border-radius: 50%; }
+.activity-signal-marks {
+  background: var(--cadence-canvas);
+  fill: none;
+  stroke: var(--cx-line-strong);
+  border-radius: 2px;
+}
+.activity-signal-marks [data-scored="true"] { fill: var(--cadence-ink); stroke: var(--cadence-ink); }
+.activity-first-path {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.activity-first-plate { margin-bottom: .45rem; background: var(--cadence-input); border-block: 1px solid var(--cadence-line); }
+.activity-first-path p { color: var(--cadence-muted); }
+.activity .trust-diagram .public-text-link {
+  justify-self: start;
+  color: var(--cadence-ink);
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
+.activity .trust-diagram .public-text-link:hover { color: var(--cadence-accent); }
+.activity-quiet-plate { max-width: 16rem; margin: 0 0 .45rem; }
+@media (max-width: 40rem) {
+  .activity-first-path { grid-template-columns: 1fr; }
+  .activity-first-plate { max-width: 18rem; }
 }

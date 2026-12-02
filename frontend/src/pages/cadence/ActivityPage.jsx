@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
-import TrustDiagram, { DiagramArrow } from "../../components/TrustDiagram.jsx";
+import { HoldMarks, ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import TrustDiagram from "../../components/TrustDiagram.jsx";
 import { activityPath } from "../../lib/activity.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
 import { comparedSignals } from "../../lib/signalEvidence.js";
@@ -76,6 +77,16 @@ function Summary({ summary, onReview }) {
   );
 }
 
+function SignalMarks({ check }) {
+  const signals = comparedSignals(check).map(({ key }) => key);
+  return (
+    <svg className="activity-signal-marks" viewBox="0 0 32 12" width="32" height="12" aria-hidden="true">
+      <rect x="1" y="3" width="12" height="6" rx="2" data-scored={signals.includes("keyboard")} />
+      <circle cx="25" cy="6" r="4" data-scored={signals.includes("pointer")} />
+    </svg>
+  );
+}
+
 function Timeline({ checks, onOpen }) {
   const days = new Map();
   for (const check of checks) {
@@ -89,6 +100,11 @@ function Timeline({ checks, onOpen }) {
         <h2 id="activity-timeline-heading">Timeline</h2>
         <p aria-live="polite">{number.format(checks.length)} shown · Newest first</p>
       </header>
+      <div className="activity-signal-key">
+        <span><i aria-hidden="true" /> Typing</span>
+        <span><i aria-hidden="true" /> Pointer</span>
+        <span>Filled marks show the signals compared.</span>
+      </div>
       <ol className="activity-days" role="list">
         {Array.from(days, ([day, entries]) => (
           <li key={day}>
@@ -100,7 +116,8 @@ function Timeline({ checks, onOpen }) {
                   <button key={check.id} type="button" title={OUTCOMES[check.observation].label + " · " + dateTime}
                     onClick={() => onOpen(check)}>
                     <OutcomeBadge observation={check.observation} iconOnly />
-                    <span className="sr-only"> at {dateTime}</span>
+                    <SignalMarks check={check} />
+                    <span className="sr-only"> at {dateTime}. {signalSummary(check)}</span>
                   </button>
                 );
               })}
@@ -123,6 +140,11 @@ export function ActivityStatus({ phase, total, retainedTotal, unfiltered, onRetr
   if (phase === "loading") return <p className="activity-state" role="status">Loading your check history…</p>;
   return (
     <div className="activity-state" role="status">
+      {retainedTotal !== 0 && <ScorePlate viewBox="0 0 240 58" className="activity-quiet-plate">
+        <ScoreStaff top={12} gap={8} />
+        <path className="plate-strong plate-dash" d="M34 6v46m172-46v46" />
+        <path className="plate-ink plate-stroke" d="M109 28h22" />
+      </ScorePlate>}
       <h3>{total ? "No checks fit these filters" : retainedTotal === 0 ? "No retained rhythm checks"
         : unfiltered ? "No checks in this time range" : "No rhythm checks yet"}</h3>
       <p>{total
@@ -134,20 +156,48 @@ export function ActivityStatus({ phase, total, retainedTotal, unfiltered, onRetr
   );
 }
 
+const firstUse = [
+  ["Use the Session Desk", "Type or move your pointer.", "input"],
+  ["Window closes", "Cadence submits the timing.", "window"],
+  ["Result in Activity", "See which signals were compared.", "result"],
+];
+
+function FirstCheckPlate({ stage }) {
+  return (
+    <ScorePlate className="activity-first-plate">
+      <ScoreStaff />
+      {stage === "input" && <>
+        <path className="plate-match plate-stroke plate-draw" pathLength="1" data-diagram-line d="M22 84c18 20 42-21 65-8s40 24 63 5 45-13 67 0" />
+        <g data-diagram-cue><HoldMarks marks={[[25, 43, 18], [56, 31, 12], [82, 57, 23], [123, 44, 14], [146, 50, 22], [183, 34, 29]]} /></g>
+      </>}
+      {stage === "window" && <>
+        <path className="plate-strong plate-dash" d="M53 19v76m105-76v76" />
+        <g data-diagram-cue><HoldMarks tone="ink" marks={[[62, 49, 23], [98, 34, 13], [121, 58, 29]]} /></g>
+        <path className="plate-accent plate-stroke plate-draw" pathLength="1" data-diagram-line d="M172 55h46m-7-6 7 6-7 6" />
+      </>}
+      {stage === "result" && <g data-diagram-cue>
+        <path className="plate-strong" d="M85 22h70v68H85zM96 67h48" />
+        <path className="plate-accent plate-stroke" d="m120 34 11 11-11 11-11-11Z" />
+        <rect className="plate-marks plate-ink" x="101" y="74" width="15" height="5" rx="2" />
+        <circle className="plate-marks plate-match" cx="134" cy="76" r="3" />
+      </g>}
+    </ScorePlate>
+  );
+}
+
 function FirstCheckPath() {
   return (
     <TrustDiagram title="How a check reaches Activity"
-      description="After setup, activity in your Session Desk starts a window. The server records a result even when there is too little usable input for a comparison.">
-      <div className="diagram-row">
-        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Use the Session Desk</strong>
-          <p>Type or move your pointer while the monitor is active.</p></div>
-        <DiagramArrow />
-        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Window closes</strong>
-          <p>Cadence submits the timing for a check.</p></div>
-        <DiagramArrow />
-        <div className="diagram-node"><span data-diagram-cue aria-hidden="true" /><strong>Result in Activity</strong>
-          <p>Open the check to see which signals contributed.</p></div>
-      </div>
+      description="After setup, even a window with too little input to compare can leave a result.">
+      <ol className="activity-first-path" role="list">
+        {firstUse.map(([title, text, stage]) => (
+          <li key={stage}>
+            <FirstCheckPlate stage={stage} />
+            <strong>{title}</strong>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ol>
       <Link className="public-text-link" to="/app">Open Session Desk</Link>
     </TrustDiagram>
   );
@@ -286,9 +336,7 @@ export default function ActivityPage({ token }) {
                     {fullDate.format(new Date(check.recorded_at))}
                   </time>
                   <OutcomeBadge observation={check.observation} />
-                  <span className="activity-row-meaning">{OUTCOMES[check.observation].meaning}
-                    <span className="activity-row-signals">{signalSummary(check)}</span>
-                  </span>
+                  <span className="activity-row-meaning">{signalSummary(check)}</span>
                   <span className="activity-session-label">{sessionLabel(check)}</span>
                   <span className="activity-row-arrow" aria-hidden="true">→</span>
                 </button>
