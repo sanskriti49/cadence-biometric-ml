@@ -21,7 +21,7 @@ const example = {
 	],
 };
 
-function TimingDemo() {
+function TimingDemo({ canReplay, onReplay }) {
 	const [trace, setTrace] = useState(null);
 	const [replaying, setReplaying] = useState(false);
 	const scope = useRef(null);
@@ -30,7 +30,7 @@ function TimingDemo() {
 
 	useEffect(() => {
 		if (!replaying) return;
-		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		if (!canReplay || matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			setReplaying(false);
 			return;
 		}
@@ -48,7 +48,7 @@ function TimingDemo() {
 			cancelAnimationFrame(frame);
 			plot?.style.removeProperty("--played");
 		};
-	}, [replaying]);
+	}, [canReplay, replaying]);
 
 	function add(kind, magnitude) {
 		setReplaying(false);
@@ -116,7 +116,8 @@ function TimingDemo() {
 					className="capture-play"
 					onClick={() => {
 						setTrace(null);
-						setReplaying((playing) => !playing);
+					if (!replaying) onReplay();
+					setReplaying(!replaying);
 					}}
 				>
 					<span data-playing={replaying} aria-hidden="true" />
@@ -156,6 +157,7 @@ function TimingDemo() {
 
 export default function LandingPage() {
 	const session = useAuth();
+	const [motion, setMotion] = useState(null);
 	return (
 		<div className="public-page">
 			<PublicHeader />
@@ -188,7 +190,7 @@ export default function LandingPage() {
 								</Link>
 							</div>
 						</div>
-						<TimingDemo />
+						<TimingDemo canReplay={motion === "hero"} onReplay={() => setMotion("hero")} />
 					</div>
 				</section>
 
@@ -226,7 +228,8 @@ export default function LandingPage() {
 					</Link>
 				</section>
 
-				<LandingChapters sessionDeskPath={session ? "/app" : "/register"} />
+				<LandingChapters sessionDeskPath={session ? "/app" : "/register"}
+					playingSecurity={motion === "security"} onPlaySecurity={() => setMotion("security")} />
 				<LandingFaq />
 			</main>
 			<CadenceFooter />

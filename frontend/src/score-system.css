@@ -120,12 +120,6 @@
 :root .settings-layout { column-gap: clamp(1.15rem, 4vw, 2rem); }
 :root .settings-recovery { border-radius: 2px; }
 :root .settings-recovery-count { border-radius: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .landing-stage .score-rules { stroke-dasharray: 480; animation: staff-ink 330ms ease-out both; }
-  :root .landing-stage h1[data-route-reveal] { animation: score-headline 310ms ease-out 190ms both; }
-  @keyframes staff-ink { from { stroke-dashoffset: 480; } to { stroke-dashoffset: 0; } }
-  @keyframes score-headline { from { opacity: 0; transform: translateY(.25rem); } to { opacity: 1; transform: none; } }
-}
 @media (max-width: 26rem) {
   .recording-controls { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .recording-controls > span { grid-column: 2; }

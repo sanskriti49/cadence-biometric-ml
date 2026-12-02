@@ -102,20 +102,15 @@
 .faq-rhythm .rhythm-dot { fill: var(--cadence-line); }
 .faq-rhythm .rhythm-label {
   fill: color-mix(in srgb, var(--cadence-ink) 70%, transparent);
-  font: 500 12px/1 var(--cadence-sans);
+  font: 550 15px/1 var(--cadence-sans);
 }
 .faq-rhythm .rhythm-label-mine { fill: var(--cadence-accent); }
 .faq-rhythm .rhythm-key-mine { fill: var(--cadence-accent); }
 .faq-rhythm .rhythm-key-other { fill: color-mix(in srgb, var(--cadence-ink) 38%, transparent); }
-.faq-rhythm .rhythm-path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.faq-rhythm .rhythm-path-mine { stroke: var(--cadence-accent); stroke-width: 2.5; }
-.faq-rhythm .rhythm-path-other { stroke: color-mix(in srgb, var(--cadence-ink) 45%, transparent); stroke-width: 1.75; }
 .faq-rhythm .rhythm-guide { stroke: var(--cx-line-strong); stroke-width: 1; stroke-dasharray: 3 4; }
-.faq-rhythm .rhythm-ring { fill: none; stroke: var(--cadence-accent); stroke-width: 1.5; opacity: .45; }
-.faq-rhythm .rhythm-node { fill: var(--cadence-accent); }
+.faq-rhythm .rhythm-window-span { fill: none; stroke: var(--cx-line-strong); stroke-width: 1.5; }
 .faq-rhythm .rhythm-pill { fill: var(--cadence-paper); stroke: var(--cx-line-strong); }
-.faq-rhythm .rhythm-pill-icon { stroke: var(--cadence-accent); }
-.faq-rhythm .rhythm-pill-text { fill: var(--cadence-ink); font: 600 13px/1 var(--cadence-sans); }
+.faq-rhythm .rhythm-pill-text { fill: var(--cadence-ink); font: 650 15px/1 var(--cadence-sans); }
 
 /* ---------- Accordion ---------- */
 .landing-faq-items { border-block-start: 1px solid var(--cx-line-strong); }
@@ -202,20 +197,4 @@
     mask-image: linear-gradient(150deg, transparent 30%, #000, transparent);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  [data-page="landing"] [data-route-reveal] { animation: landing-enter 285ms ease-out; }
-  @keyframes landing-enter { from { transform: translateY(.4rem); } to { transform: translateY(0); } }
-
-  /* One moment: the other person's keystrokes settle in, out of step with yours. */
-  .faq-rhythm .rhythm-key-other {
-    transform-box: fill-box;
-    transform-origin: left center;
-    animation: rhythm-settle 650ms cubic-bezier(.2, .7, .2, 1) both;
-    animation-delay: calc(var(--i) * 45ms + 250ms);
-  }
-  @keyframes rhythm-settle { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-
-  /* Answers respond to the click that opened them. */
-  .landing-faq details[open] .landing-faq-answer { animation: faq-open 220ms ease-out; }
-  @keyframes faq-open { from { opacity: 0; transform: translateY(-.25rem); } to { opacity: 1; transform: none; } }
-}
+.landing-stage :is(.score-note, .score-baton) { animation: none; }

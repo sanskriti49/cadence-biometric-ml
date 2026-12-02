@@ -75,54 +75,43 @@ function Icon({ name }) {
   );
 }
 
-/* [start, length] of each keypress, in timeline units. Yours repeats a steady
-   beat; the other person's timing is uneven. */
-const mine = [[0, 12], [26, 8], [44, 14], [74, 9], [92, 12], [122, 8], [140, 14], [170, 9], [188, 12], [218, 8], [236, 14], [266, 10]];
-const other = [[0, 9], [18, 12], [48, 7], [62, 13], [96, 8], [104, 10], [142, 12], [162, 7], [200, 13], [214, 9], [258, 8], [282, 12]];
-const X0 = 24;
-const SCALE = 1.25;
+// Illustrative key holds across four windows. The reference itself varies.
+const usual = [[0, 13], [23, 8], [44, 15], [77, 11], [101, 13], [123, 9], [158, 14], [180, 8],
+  [209, 16], [239, 10], [260, 13], [289, 8], [313, 16], [350, 10]];
+const shift = [...usual.slice(0, 4), [95, 23], [134, 18], [161, 10], [190, 22], [229, 18],
+  [254, 11], [283, 22], [321, 18], [349, 10]];
 
 function RhythmArt() {
   return (
     <svg
       className="faq-rhythm"
-      viewBox="0 0 420 300"
+      viewBox="0 0 420 188"
+      width="420"
+      height="188"
       role="img"
-      aria-label="Two typing traces and two pointer paths. Yours keeps a steady beat. A second person’s timing drifts, and the paths split apart at the point where Cadence asks for a passkey."
+      aria-label="Illustrative typing traces. Your usual rhythm varies. In the example, timing shifts across several recent scored windows before Cadence pauses the session. Choosing Use my passkey opens the device prompt."
     >
       <defs>
         <pattern id="faq-rhythm-dots" width="20" height="20" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="1" className="rhythm-dot" />
         </pattern>
       </defs>
-      <rect width="420" height="300" fill="url(#faq-rhythm-dots)" />
+      <rect width="420" height="188" fill="url(#faq-rhythm-dots)" />
 
-      <text x="24" y="32" className="rhythm-label rhythm-label-mine">You</text>
-      {mine.map(([s, l], i) => (
-        <rect key={i} className="rhythm-key rhythm-key-mine" x={X0 + s * SCALE} y="40" width={l * SCALE} height="16" rx="3" />
+      <text x="24" y="28" className="rhythm-label rhythm-label-mine">Your usual rhythm</text>
+      <text x="396" y="28" textAnchor="end" className="rhythm-label">Example</text>
+      {usual.map(([start, length]) => (
+        <rect key={start} className="rhythm-key-mine" x={24 + start} y="37" width={length} height="14" rx="3" />
       ))}
-
-      <text x="24" y="82" className="rhythm-label">Someone else</text>
-      {other.map(([s, l], i) => (
-        <rect key={i} className="rhythm-key rhythm-key-other" style={{ "--i": i }} x={X0 + s * SCALE} y="90" width={l * SCALE} height="16" rx="3" />
+      <text x="24" y="79" className="rhythm-label">A sustained shift</text>
+      {shift.map(([start, length]) => (
+        <rect key={start} className="rhythm-key-other" x={24 + start} y="89" width={length} height="14" rx="3" />
       ))}
-
-      <text x="24" y="136" className="rhythm-label">Pointer</text>
-      <path className="rhythm-guide" d="M200 146V258" />
-      <path className="rhythm-path rhythm-path-other" d="M24 230C80 160 130 250 200 196L222 172L240 224L266 166L288 232L316 176L342 236L366 184L396 226" />
-      <path className="rhythm-path rhythm-path-mine" d="M24 230C80 160 130 250 200 196S320 150 396 186" />
-
-      <circle cx="200" cy="196" r="11" className="rhythm-ring" />
-      <circle cx="200" cy="196" r="4.5" className="rhythm-node" />
-
-      <g transform="translate(112 258)">
-        <rect width="196" height="30" rx="15" className="rhythm-pill" />
-        <g transform="translate(14 5) scale(.8)" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="rhythm-pill-icon">
-          <circle cx="8" cy="12" r="3.5" />
-          <path d="M11.5 12H21M17.5 12v3M20.5 12v2.5" />
-        </g>
-        <text x="42" y="20" className="rhythm-pill-text">Passkey asked</text>
-      </g>
+      <path className="rhythm-guide" d="M115 84v24m91-24v24m91-24v24" />
+      <path className="rhythm-window-span" d="M115 113v6h273v-6" />
+      <text x="251" y="138" textAnchor="middle" className="rhythm-label">Repeated differences across checks</text>
+      <rect x="24" y="150" width="372" height="26" rx="3" className="rhythm-pill" />
+      <text x="210" y="168" textAnchor="middle" className="rhythm-pill-text">Session paused · Choose “Use my passkey”</text>
     </svg>
   );
 }

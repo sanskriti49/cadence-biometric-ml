@@ -64,10 +64,7 @@
 .chapter-score figcaption { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; }
 .chapter-score figcaption span + span { text-align: end; }
 @media (prefers-reduced-motion: no-preference) {
-  .chapter-score[data-trace="pending"] .chapter-score-notes { clip-path: inset(0 100% 0 0); }
-  .chapter-score[data-trace="played"] .chapter-score-notes { animation: chapter-trace-in 300ms ease-out both; }
   .chapter-number { transition: color 150ms ease; }
-  @keyframes chapter-trace-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 }
 .chapter-reasons {
   list-style: none;

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import OutcomeBadge from "../components/OutcomeBadge.jsx";
 import { ScoreNoteGlyph, StaffRules } from "../components/RhythmPlot.jsx";
+import TrustDiagram, { DiagramArrow } from "../components/TrustDiagram.jsx";
 import "./landing-chapters.css";
 
 const reasons = [
@@ -69,23 +69,8 @@ const threatScopes = {
 };
 
 function SessionScore() {
-  const figure = useRef(null);
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined" ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const node = figure.current;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      node.dataset.trace = "played";
-      observer.disconnect();
-    }, { threshold: .35 });
-    node.dataset.trace = "pending";
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <figure className="chapter-score" ref={figure}>
+    <figure className="chapter-score">
       <svg viewBox="0 0 420 87" aria-hidden="true" fill="none">
         <g transform="translate(99 3) scale(.6666667 1)"><StaffRules /></g>
         <path className="chapter-score-rule" d="M98 10v60" />
@@ -200,7 +185,7 @@ function ThreatMap() {
   );
 }
 
-function SecurityChapter() {
+function SecurityChapter({ playing, onPlay }) {
   return (
     <section id="security" className="landing-chapter security-chapter" aria-labelledby="security-title">
       <div className="public-wrap security-inner">
@@ -214,6 +199,40 @@ function SecurityChapter() {
             for passkey verification before someone saves the workspace note.
           </p>
         </header>
+        <TrustDiagram title="From a handover to verification"
+          description="In the monitored Session Desk, repeated low-scoring checks can pause the session. The device prompt opens after you choose to verify."
+          active={playing} onPlay={onPlay}>
+          <div className="diagram-row">
+            <div className="diagram-node">
+              <span data-diagram-cue aria-hidden="true" />
+              <strong>Someone takes over the signed-in tab</strong>
+              <p>Cadence compares available typing and pointer signals in that tab.</p>
+            </div>
+            <DiagramArrow />
+            <div className="diagram-node">
+              <span data-diagram-cue aria-hidden="true" />
+              <strong>Low scores repeat across recent checks</strong>
+              <p>One unusual check alone does not trigger a behavior pause. An idle timeout is a separate rule.</p>
+            </div>
+            <DiagramArrow />
+            <div className="diagram-node">
+              <span data-diagram-cue aria-hidden="true" />
+              <strong>Cadence pauses the session</strong>
+              <p>Choose <b>Use my passkey</b> to open your device’s prompt.</p>
+            </div>
+          </div>
+          <div className="diagram-row diagram-row--outside">
+            <div className="diagram-node">
+              <strong>Outside the monitored tab</strong>
+              <p>A stolen token is used elsewhere.</p>
+            </div>
+            <DiagramArrow animate={false} />
+            <div className="diagram-node">
+              <strong>Outside the rhythm check</strong>
+              <p>Cadence’s in-tab monitor has no timing from that use or from activity in other tabs and apps.</p>
+            </div>
+          </div>
+        </TrustDiagram>
         <ThreatMap />
         <div className="security-notes">
           <section aria-labelledby="security-fit">
@@ -250,6 +269,6 @@ function SecurityChapter() {
   );
 }
 
-export default function LandingChapters({ sessionDeskPath }) {
-  return <><WhyCadence sessionDeskPath={sessionDeskPath} /><SecurityChapter /></>;
+export default function LandingChapters({ sessionDeskPath, playingSecurity, onPlaySecurity }) {
+  return <><WhyCadence sessionDeskPath={sessionDeskPath} /><SecurityChapter playing={playingSecurity} onPlay={onPlaySecurity} /></>;
 }
