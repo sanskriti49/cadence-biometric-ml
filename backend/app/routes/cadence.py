@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import anyio
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from psycopg import Error as DatabaseError
 from psycopg_pool import PoolTimeout
 from pydantic import Field, SecretStr
@@ -234,6 +234,18 @@ def build_router(settings, cadence):
     @api.get("/activity")
     def activity(user: Authenticated):
         return store.activity(user)
+
+    @api.get("/activity/history")
+    def activity_history(
+        user: Authenticated,
+        period: Annotated[Literal["7d", "30d", "all"], Query(alias="range")] = "7d",
+        session: Literal["all", "current"] = "all",
+        outcome: Literal["genuine_like", "uncertain", "suspicious", "insufficient"] | None = None,
+        before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+        limit: Annotated[int, Query(ge=1, le=60)] = 20,
+    ):
+        return store.activity_history(user, {"7d": 7, "30d": 30, "all": None}[period],
+                                      session == "current", outcome, before, limit)
 
     # -- passkeys --------------------------------------------------------------
 

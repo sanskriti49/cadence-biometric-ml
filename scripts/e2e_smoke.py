@@ -110,7 +110,7 @@ def main():
         print("4. work in the note and save")
         note = page.locator("#cadence-note")
         work(page, note, OWNER, rng, 17)
-        expect(page.get_by_text("Last check:")).to_be_visible(timeout=20_000)
+        expect(page.locator(".cx-status-last .outcome-badge")).to_be_visible(timeout=20_000)
         print("   owner check:", page.locator(".cx-status-last").inner_text())
         page.get_by_role("button", name="Save note").click()
         expect(page.get_by_text("Saved.", exact=True)).to_be_visible(timeout=20_000)

@@ -16,8 +16,8 @@ import socket
 import subprocess
 import sys
 import time
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.error import URLError
+from urllib.request import urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,15 +124,15 @@ def existing_backend():
 
 
 def frontend_reaches_backend():
-    request = Request("http://127.0.0.1:5193/api/v1/auth/login", data=b"{}",
-                      headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urlopen(request, timeout=3) as response:
-            return response.status == 200
-    except HTTPError as error:
-        return error.code in (401, 422)
-    except OSError:
-        return False
+    for attempt in range(3):
+        try:
+            with urlopen("http://127.0.0.1:5193/api/v1/health/ready", timeout=10) as response:
+                return response.status == 200 and json.load(response).get("status") == "ok"
+        except (OSError, ValueError):
+            if attempt == 2:
+                return False
+            time.sleep(0.5)
+    return False
 
 
 def main():
@@ -175,7 +175,9 @@ def main():
                                            env=environment))
             wait_until_ready("http://127.0.0.1:5193", processes[-1])
         if not frontend_reaches_backend():
-            raise RuntimeError("The existing frontend cannot reach the Cadence API. Stop that frontend and run this command again.")
+            message = ("The existing frontend cannot reach the Cadence API. Stop that frontend and run this command again."
+                       if frontend_running else "The frontend could not reach the Cadence API.")
+            raise RuntimeError(message)
         print(f"Cadence is ready at {origin}/app", flush=True)
         if not processes:
             print("Cadence was already running.", flush=True)

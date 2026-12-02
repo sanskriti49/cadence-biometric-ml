@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
+from backend.app.auth.dependencies import _session_id_from_token
 from backend.app.main import create_app
 import backend.app.repositories.cadence as cadence_repository
 import backend.app.routes.cadence as cadence_routes
@@ -89,6 +90,61 @@ def sign_in(client, name, password=PASSWORD):
 def account(client, name):
     assert client.post("/api/v1/auth/register", json={"username": name, "password": PASSWORD}).status_code == 201
     return sign_in(client, name)
+
+
+def test_activity_history_is_account_scoped_filterable_and_paginated(client):
+    first = account(client, "activity-owner")
+    current = sign_in(client, "activity-owner")
+    stranger = account(client, "activity-other")
+    path = "/api/v1/cadence/activity/history"
+    assert client.get(path).status_code == 401
+    now = datetime.now(timezone.utc)
+
+    def add_check(connection, headers, at, outcome, quality='{}'):
+        token = headers["Authorization"].split()[1]
+        user_id = jwt.decode(token, TEST_JWT_SECRET, algorithms=["HS256"])["sub"]
+        return str(connection.execute(
+            """INSERT INTO browser_risk_windows
+               (user_id, session_id, bundle_id, revision, observation, quality, received_at)
+               VALUES (%s, %s, 'activity-test', 1, %s, %s::jsonb, %s) RETURNING id""",
+            (user_id, _session_id_from_token(token), outcome, quality, at),
+        ).fetchone()[0])
+
+    with psycopg.connect(URL) as connection:
+        # Equal timestamps exercise the cursor tie-break between sessions.
+        old_login_id = add_check(connection, first, now, "uncertain")
+        current_id = add_check(connection, current, now, "genuine_like",
+                               '{"modalities":{"keyboard":{"score":0.78}},"key_pairs":11}')
+        old_check_id = add_check(connection, first, now - timedelta(days=8), "suspicious")
+        add_check(connection, first, now - timedelta(days=31), "insufficient")
+        stranger_id = add_check(connection, stranger, now, "suspicious")
+
+    def history(**params):
+        response = client.get(path, headers=current, params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    page = history(limit=1)
+    assert page["summary"] == {"total": 2, "outcomes": {"genuine_like": 1, "uncertain": 1}}
+    assert page["next_cursor"] == current_id
+    check, = page["checks"]
+    assert check["current_session"] and check["modalities"] == {"keyboard": {"score": 0.78}}
+    assert set(check) == {"id", "recorded_at", "observation", "current_session", "session_ref", "modalities"}
+    assert check["session_ref"] not in _session_id_from_token(current["Authorization"].split()[1])
+
+    page_two = history(limit=1, before=page["next_cursor"])
+    other, = page_two["checks"]
+    assert other["id"] == old_login_id and not other["current_session"]
+    assert page_two["next_cursor"] is None
+    assert [row["id"] for row in history(session="current")["checks"]] == [current_id]
+    assert history(outcome="uncertain")["summary"] == page["summary"]
+    assert [row["id"] for row in history(outcome="uncertain")["checks"]] == [old_login_id]
+    assert [row["id"] for row in history(range="30d", outcome="suspicious")["checks"]] == [old_check_id]
+    assert history(range="all")["summary"]["total"] == 4
+    assert client.get(path, headers=current, params={"before": stranger_id}).status_code == 400
+    assert client.get(path, headers=current, params={"limit": 61}).status_code == 422
+    assert client.post("/api/v1/auth/logout", headers=current).status_code == 204
+    assert client.get(path, headers=current).status_code == 401
 
 
 def post(client, headers, path, body=None, status=200):

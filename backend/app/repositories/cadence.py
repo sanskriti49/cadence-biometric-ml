@@ -325,6 +325,44 @@ class CadenceRepository:
                            for name, score, quality, at in windows],
                 "passkey_checks": [{"outcome": outcome, "recorded_at": iso(at)} for outcome, at in events]}
 
+    def activity_history(self, user, days, current_session, outcome, before, limit):
+        with self._active(user) as connection:
+            counts = connection.execute(
+                """SELECT observation, count(*) FROM browser_risk_windows
+                   WHERE user_id = %s AND received_at >= COALESCE(now() - make_interval(days => %s), '-infinity')
+                   GROUP BY observation""", (user.id, days)).fetchall()
+            cursor_at = None
+            if before is not None:
+                cursor = connection.execute(
+                    "SELECT received_at FROM browser_risk_windows WHERE user_id = %s AND id = %s",
+                    (user.id, before)).fetchone()
+                if cursor is None:
+                    raise AppError("activity_cursor_unavailable", "Newer history is available. Reload the list.", 400)
+                cursor_at = cursor[0]
+            records = connection.execute(
+                """SELECT id, session_id, observation, quality->'modalities', received_at
+                   FROM browser_risk_windows WHERE user_id = %s
+                    AND received_at >= COALESCE(now() - make_interval(days => %s), '-infinity')
+                    AND (%s::text IS NULL OR session_id = %s)
+                    AND (%s::text IS NULL OR observation = %s)
+                    AND (%s::timestamptz IS NULL OR (received_at, id) < (%s, %s::bigint))
+                   ORDER BY received_at DESC, id DESC LIMIT %s""",
+                (user.id, days, user.session_id if current_session else None, user.session_id,
+                 outcome, outcome, cursor_at, cursor_at, before, limit + 1)).fetchall()
+        return {
+            "summary": {"total": sum(count for _, count in counts), "outcomes": dict(counts)},
+            "checks": [{
+                "id": str(row_id),
+                "recorded_at": iso(at),
+                "observation": observation,
+                "current_session": session_id == user.session_id,
+                "session_ref": digest(f"cadence-activity:{user.id}:{session_id}").hex()[:8],
+                "modalities": {name: modalities[name] for name in ("keyboard", "pointer")
+                               if modalities and name in modalities},
+            } for row_id, session_id, observation, modalities, at in records[:limit]],
+            "next_cursor": str(records[limit - 1][0]) if len(records) > limit else None,
+        }
+
     # -- profiles --------------------------------------------------------------
 
     def profile(self, user):
