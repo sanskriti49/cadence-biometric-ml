@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import { ScorePlate, ScoreStaff } from "../../components/ScorePlate.jsx";
+import EditorialArt from "../../components/EditorialArt.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
 import useMonitor from "../../hooks/useMonitor.js";
 import { errorMessage } from "../../lib/messages.js";
@@ -101,6 +102,7 @@ export default function Teach({ token, status, busy, onSave, onCancel }) {
       {stage === "intro" ? (
         <>
           <div className="setup-prompt">
+            <EditorialArt className="setup-prompt-art" scene="home-learn" />
             <div>
               <p className="setup-label">Practice prompt</p>
               <p className="setup-prompt-text" aria-live="polite">{prompts[prompt]}</p>

@@ -292,3 +292,5 @@
   aspect-ratio: 15 / 7;
   border-bottom: 1px solid var(--cadence-line);
 }
+
+.setup-prompt-art { width: min(100%, 12rem); }
