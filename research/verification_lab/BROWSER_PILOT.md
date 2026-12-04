@@ -1,0 +1,32 @@
+# Manual Cadence browser pilot
+
+**Purpose.** Check the current policy's behavior with consented browser users. Treat this as a feasibility pilot. Keep the shipped model, thresholds, and voting policy fixed. Available-history scoring stays experimental.
+
+## Setup
+
+1. Use a local or isolated test deployment, test-only accounts and fictional writing prompts. Recruit 8–12 consenting participants if feasible. Give each person a pseudonymous code, such as `p-a104`. Record the build, model ID, browser, device/input method and study day. Keep the same device for the primary drift comparison; mark any device changes separately.
+2. Use the existing research mode (`BBA_RESEARCH_MODE=true` on the isolated deployment) to mark and export runs. Start each run after a fresh sign-in, before contributing monitoring windows. Use separate people and accounts for any setup/calibration pilot and the final assessment, including people acting as takeover partners. Freeze the assessment schedule after the dry run.
+3. Have the owner enroll and keep the same profile across days. Record enrollment duration, accepted window counts per modality if shown, retries and failures. Note whether the inputs covered multiple genuine tasks. The export contains scores and timestamps, not per-window enrollment cosines. Leave-one-out consistency can only be evaluated if an authorized, privacy-preserving aggregate is already available; otherwise report enrollment completion and subsequent reliability as separate observations. Use fictional text and avoid recording keystrokes, entered text, secrets, screenshots of credentials or raw event streams.
+
+## Run schedule
+
+Run the scenarios in separate sessions. Balance short versus sustained takeover order across owners when feasible. Use the same broad writing or pointing task for both actors in a handover, without requiring them to copy the owner's movements.
+
+| Scenario | Manual script | Record |
+| --- | --- | --- |
+| Genuine use | Let the owner work normally for 10 minutes, switching between typing, pointer use and brief pauses. Repeat on at least two later days, for example days 2 and 7. Keep the profile and device fixed for these repeats. | False restrictions, evidence gaps, observed enrollment/profile changes, active and elapsed time. |
+| Short handover | After two minutes of genuine work, mark handover. A different consenting person uses the same signed-in test session for 15–30 seconds or until restriction, whichever occurs first. End observations at the planned time or first restriction. | Actual handover/end times, completed and scorable impostor windows, restriction or miss. Keep runs with fewer than three scorable windows in the denominator. |
+| Sustained handover | Use the same two-minute owner prefix and a fresh session. Mark handover and continue with the second actor for up to three minutes, or until restriction. | Detection time, missed takeovers, pre-handover restrictions and scorable opportunities. |
+| Sparse activity | In separate genuine and sustained-handover runs, schedule typing-only, pointer-only and brief idle blocks, followed by normal activity. Record the actual start and end of each block. | Scored, insufficient and unsent opportunities where observable, unexpected restrictions and the time until scoring resumes. Keep idle timeouts separate from suspicious-window restrictions. |
+| Passkey recovery | After a restriction, have the owner regain control and complete the normal passkey prompt. In a separate isolated run, cancel one prompt and check that access remains restricted, then complete verification as the owner. If no natural restriction occurs, use an ordinary supported passkey check to test the ceremony and label restriction recovery unobserved. | Time from prompt to restored access, success/cancel/failure, and whether normal protected actions and subsequent monitoring resume. Keep recovery timing separate from detection timing. |
+
+In a takeover, only the owner may use the passkey. Log a restriction before the handover separately even if it prevents the planned handover. If recovery is needed to finish or export a run, record the observation end before recovery. Finish and export each run through the study controls and store the export privately under its pseudonymous run code. Short and sustained runs retain their planned category even if they end early.
+
+## Score the pilot
+
+- **Genuine use and drift.** Report false restrictions per hour of genuine at-risk use and the session count. Define that exposure before the pilot and record elapsed and active time separately. Show days, participants and enrollment failures. Record adaptation and re-enrollment events where visible so that they can inform the drift interpretation.
+- **Takeovers.** Report detections and misses out of all runs with a handover, separately for short and sustained scenarios. Report attempted runs interrupted before handover. Use wall time from the marked handover to the first restriction and label medians among detections. Include the share detected by fixed time limits, with misses retained. Report sessions with fewer than three scorable impostor windows and those without enough within the 90-second horizon. Use this as an explanation of policy opportunity, alongside the all-run rate. Tag windows that straddle handover as mixed for window analysis; retain the observed session outcome.
+- **Coverage and recovery.** Report submitted-window scoring coverage and insufficient-window counts by scenario. Use observer timing for silent periods that produce no submission. Tabulate passkey attempts, successful recovery time and post-recovery restrictions separately.
+- **Evidence boundary.** Repeated sessions from one person are correlated. Show participant-level counts and avoid treating hundreds of windows as hundreds of independent trials. Preserve failures, document missing exports and note that intervals on a small pilot will be wide.
+
+The current study export records the deployed score, window timing and step-up events. It does not contain raw keyboard cosines or model inputs for recreating the candidate offline. This manual pilot therefore validates only the deployed path. A later candidate comparison would require separately instrumented shadow scoring on the same windows, with history scoped to one session/profile/model and baseline alone controlling enforcement. [Study export](../../backend/app/repositories/study.py) · [Existing evaluation guide](../../docs/ML_EVALUATION.md)
