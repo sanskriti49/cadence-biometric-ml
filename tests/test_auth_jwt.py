@@ -24,6 +24,7 @@ from backend.app.config import Settings
 from tests.auth_testing import TEST_JWT_SECRET, settings
 
 _SUBJECT_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+_JKT = "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"  # RFC 7638 example thumbprint
 
 _BANNED_CLAIMS = {
     "password",
@@ -41,16 +42,26 @@ def _settings(**overrides) -> Settings:
     return settings(**overrides)
 
 
+@pytest.mark.parametrize("token", ["e31.e30.e30", "e30.e31.e30", "e30.e30.e31", "e30.e30.e30="])
+def test_noncanonical_compact_segments_are_rejected_before_jwt_decoding(monkeypatch, token):
+    def unexpected_decode(*args, **kwargs):
+        pytest.fail("noncanonical input reached the JWT library")
+
+    monkeypatch.setattr(jwt, "decode", unexpected_decode)
+    with pytest.raises(InvalidCredentialsError):
+        decode_access_token(_settings(), token)
+
+
 class TestValidTokens:
     def test_create_and_decode_round_trip(self):
         s = _settings()
-        token = create_access_token(s, _SUBJECT_ID)
+        token = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         payload = decode_access_token(s, token)
         assert payload["sub"] == _SUBJECT_ID
 
-    def test_payload_contains_only_sub_iat_exp(self):
+    def test_payload_contains_only_sub_iat_exp_and_key_binding(self):
         s = _settings()
-        token = create_access_token(s, _SUBJECT_ID)
+        token = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         # Inspect without verifying to assert on the encoded claims directly.
         raw = jwt.decode(
             token,
@@ -58,13 +69,14 @@ class TestValidTokens:
             algorithms=[s.jwt_algorithm],
             options={"verify_signature": False},
         )
-        assert set(raw) == {"sub", "iat", "exp"}
+        assert set(raw) == {"sub", "iat", "exp", "cnf"}
+        assert raw["cnf"] == {"jkt": _JKT}
         assert raw["sub"] == _SUBJECT_ID
         assert isinstance(raw["exp"], (int, float))
 
     def test_token_never_carries_sensitive_claims(self):
         s = _settings()
-        token = create_access_token(s, _SUBJECT_ID)
+        token = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         raw = jwt.decode(
             token,
             s.jwt_secret_key,
@@ -75,8 +87,8 @@ class TestValidTokens:
 
     def test_multiple_tokens_for_same_user_are_identical_claims(self):
         s = _settings()
-        a = create_access_token(s, _SUBJECT_ID)
-        b = create_access_token(s, _SUBJECT_ID)
+        a = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
+        b = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         assert decode_access_token(s, a)["sub"] == decode_access_token(s, b)["sub"]
 
     def test_fresh_issuance_produces_distinct_tokens_with_identical_claims(self):
@@ -84,13 +96,13 @@ class TestValidTokens:
         # nonce) while the claims stay exactly {sub, iat, exp} — this is what
         # lets two same-second logins carry two independent session ids.
         s = _settings()
-        a = create_access_token(s, _SUBJECT_ID)
-        b = create_access_token(s, _SUBJECT_ID)
+        a = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
+        b = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         assert a != b
         assert "nonce" in jwt.get_unverified_header(a)
         assert "nonce" in jwt.get_unverified_header(b)
-        assert set(decode_access_token(s, a)) == {"sub", "iat", "exp"}
-        assert set(decode_access_token(s, b)) == {"sub", "iat", "exp"}
+        assert set(decode_access_token(s, a)) == {"sub", "iat", "exp", "cnf"}
+        assert set(decode_access_token(s, b)) == {"sub", "iat", "exp", "cnf"}
 
     def test_identical_claims_encode_to_distinct_tokens(self):
         # The strongest unit-level version: two tokens signed from ONE payload
@@ -116,6 +128,16 @@ class TestValidTokens:
         claims_b = jwt.decode(b, s.jwt_secret_key, algorithms=[s.jwt_algorithm])
         assert claims_a == claims_b
         assert set(claims_a) == {"sub", "iat", "exp"}
+
+
+class TestKeyBinding:
+    def test_token_cannot_be_issued_without_a_key_thumbprint(self):
+        s = _settings()
+        for bad in ("", "short", "x" * 44, "not a thumbprint!!" + "x" * 25, None):
+            with pytest.raises((ValueError, TypeError)):
+                create_access_token(s, _SUBJECT_ID, jkt=bad)
+        with pytest.raises(TypeError):
+            create_access_token(s, _SUBJECT_ID)  # pylint: disable=missing-kwoa
 
 
 class TestExpiration:
@@ -200,11 +222,11 @@ class TestUnconfiguredSecret:
     def test_create_fails_closed_when_secret_empty(self):
         s = Settings(environment="test", jwt_secret_key="")
         with pytest.raises(AuthUnavailableError):
-            create_access_token(s, _SUBJECT_ID)
+            create_access_token(s, _SUBJECT_ID, jkt=_JKT)
 
     def test_decode_fails_closed_when_secret_empty(self):
         s = Settings(environment="test", jwt_secret_key="")
-        token = create_access_token(settings(), _SUBJECT_ID)
+        token = create_access_token(settings(), _SUBJECT_ID, jkt=_JKT)
         with pytest.raises(InvalidCredentialsError):
             decode_access_token(s, token)
 

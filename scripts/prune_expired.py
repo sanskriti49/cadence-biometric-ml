@@ -1,8 +1,13 @@
-"""Delete expired Cadence records: tickets, rate limits, sessions, replay digests and old check scores."""
+"""Delete expired Cadence records: tickets, rate limits, sessions, replay digests, used DPoP proofs and old scores."""
 import argparse
 import os
+from pathlib import Path
+import sys
 
 import psycopg
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.app.repositories.postgres_user_repository import PURGE_BATCH, PURGE_DPOP_PROOFS_SQL  # noqa: E402
 
 DELETIONS = {
     "revoked_sessions": "DELETE FROM revoked_auth_sessions WHERE expires_at <= now()",
@@ -21,6 +26,16 @@ DELETIONS = {
 }
 
 
+def prune_dpop_proofs(connection):
+    total = 0
+    while True:
+        with connection.transaction():
+            deleted = connection.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,)).rowcount
+        total += deleted
+        if deleted < PURGE_BATCH:
+            return total
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database-env", default="BBA_DATABASE_URL")
@@ -29,6 +44,7 @@ def main():
     if not database_url:
         parser.error("configure the database URL in the specified environment variable")
     with psycopg.connect(database_url, connect_timeout=5) as connection:
+        print("dpop_proofs", prune_dpop_proofs(connection))
         for name, statement in DELETIONS.items():
             print(name, connection.execute(statement).rowcount)
 

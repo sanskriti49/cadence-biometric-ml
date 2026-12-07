@@ -39,6 +39,7 @@ class InMemoryUserRepository(UserRepository):
         self._lock = threading.RLock()
         self._revoked: Dict[tuple[str, str], int] = {}
         self._failures: Dict[bytes, tuple[int, float, float]] = {}
+        self._proofs: Dict[bytes, float] = {}
 
     def create(self, user: UserRecord) -> UserRecord:
         if not isinstance(user, UserRecord):
@@ -71,6 +72,16 @@ class InMemoryUserRepository(UserRepository):
             now = time()
             self._revoked = {key: expiry for key, expiry in self._revoked.items() if expiry > now}
             self._revoked[user_id, session_id] = expires_at
+
+    def claim_dpop_proof(self, digest: bytes, expires_at: int) -> bool:
+        now = time()
+        with self._lock:
+            if len(self._proofs) >= 1024:
+                self._proofs = {key: expiry for key, expiry in self._proofs.items() if expiry > now}
+            if self._proofs.get(digest, 0) > now:
+                return False
+            self._proofs[digest] = expires_at
+            return True
 
     def contains_username(self, username: str) -> bool:
         with self._lock:
@@ -107,6 +118,7 @@ class InMemoryUserRepository(UserRepository):
             self._by_id.clear()
             self._revoked.clear()
             self._failures.clear()
+            self._proofs.clear()
             return n
 
 

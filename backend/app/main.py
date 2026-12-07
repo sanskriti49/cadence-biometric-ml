@@ -13,7 +13,9 @@ from typing import AsyncIterator, Optional
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.datastructures import MutableHeaders
 
+from backend.app.auth.dpop import NonceIssuer
 from backend.app.config import Settings
 from backend.app.errors import install_exception_handlers
 from backend.app.observability import RequestIdMiddleware, configure_logging
@@ -40,14 +42,46 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("%s v%s stopped", app.title, app.version)
 
 
+class DPoPNonceMiddleware:
+    """Attach a fresh server nonce (``DPoP-Nonce``) to every API response.
+
+    Clients put the latest nonce into their next proof (RFC 9449 section 8), so
+    proofs are fresh by the server's clock rather than the browser's. Nonces are
+    stateless HMAC values, so issuing one costs a single hash.
+    """
+
+    def __init__(self, app, issuer: NonceIssuer, prefix: str) -> None:
+        self.app = app
+        self.issuer = issuer
+        self.prefix = prefix.rstrip("/") + "/"
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith(self.prefix):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_nonce(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if "dpop-nonce" not in headers:
+                    headers.append("DPoP-Nonce", self.issuer.issue())
+            await send(message)
+
+        await self.app(scope, receive, send_with_nonce)
+
+
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings if isinstance(settings, Settings) else Settings.from_env()
     configure_logging(settings.log_level, json_format=settings.environment != "development")
     app = FastAPI(title=settings.app_name, version=settings.app_version, description=_DESCRIPTION,
                   docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json", lifespan=lifespan)
     app.state.settings = settings
+    app.state.dpop_nonces = NonceIssuer(settings.jwt_secret_key) if settings.jwt_secret_key else None
+    if app.state.dpop_nonces is not None:
+        app.add_middleware(DPoPNonceMiddleware, issuer=app.state.dpop_nonces, prefix=settings.api_prefix)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
-                       allow_methods=["*"], allow_headers=["*"], expose_headers=["Retry-After"])
+                       allow_methods=["*"], allow_headers=["*"],
+                       expose_headers=["Retry-After", "DPoP-Nonce", "WWW-Authenticate"])
     app.add_middleware(RequestIdMiddleware)
     install_exception_handlers(app)
     app.include_router(root.router)
@@ -64,4 +98,4 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
 app = create_app()
 
-__all__ = ["create_app", "lifespan"]
+__all__ = ["DPoPNonceMiddleware", "create_app", "lifespan"]

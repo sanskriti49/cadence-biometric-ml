@@ -1,5 +1,5 @@
 """Transaction-scoped coordination between logout and sensitive pilot commits."""
-from backend.app.auth.errors import InvalidCredentialsError
+from backend.app.auth.errors import InvalidTokenError
 
 
 def lock_session(connection, user_id, session_id):
@@ -21,4 +21,4 @@ def assert_active(connection, user):
         """, (expiry, expiry, user.id, user.session_id),
     ).fetchone()
     if not alive:
-        raise InvalidCredentialsError()
+        raise InvalidTokenError()

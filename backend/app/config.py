@@ -17,6 +17,9 @@ Accounts
 
 Cadence
     ``BBA_ORIGIN``                 exact browser origin used for passkeys (WebAuthn)
+    ``BBA_API_ORIGIN``             exact origin browsers use to reach the API, for DPoP ``htu``
+                                   checks (default: ``BBA_ORIGIN``, i.e. same-origin behind the proxy).
+                                   Forwarded headers are never used to derive it.
     ``BBA_PROFILE_KEY``            Fernet key that encrypts behavioral profiles
     ``BBA_MODEL_PATH``             encoder directory (default ``models/browser-human-kmt``)
     ``BBA_POLICY_PATH``            optional JSON risk policy overriding the built-in defaults
@@ -87,6 +90,7 @@ class Settings:
     login_lockout_seconds: int = 900
 
     origin: str = ""
+    api_origin: str = ""
     profile_key: str = ""
     model_path: str = DEFAULT_MODEL_PATH
     policy_path: str = ""
@@ -99,6 +103,11 @@ class Settings:
     @property
     def cadence_enabled(self) -> bool:
         return bool(self.origin or self.profile_key)
+
+    @property
+    def public_api_origin(self) -> str:
+        """Scheme and authority of the API as browsers address it (DPoP ``htu``)."""
+        return self.api_origin or self.origin
 
     def __post_init__(self) -> None:
         if not isinstance(self.app_name, str) or not self.app_name.strip():
@@ -152,6 +161,13 @@ class Settings:
                         and not (origin.scheme == "http" and origin.hostname in ("localhost",)
                                  and self.environment != "production"))):
                 raise ValueError("origin must be an allowed exact HTTPS origin, or http://localhost in development")
+        if self.api_origin:
+            api = urlsplit(self.api_origin)
+            if (not api.hostname or api.username is not None or api.password is not None
+                    or any((api.path, api.query, api.fragment))
+                    or api.scheme not in ("http", "https")
+                    or (api.scheme != "https" and self.environment == "production")):
+                raise ValueError("api_origin must be an exact origin (scheme://host[:port]); HTTPS in production")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -178,6 +194,7 @@ class Settings:
             login_max_failures=number("BBA_LOGIN_MAX_FAILURES", "login_max_failures"),
             login_lockout_seconds=number("BBA_LOGIN_LOCKOUT_SECONDS", "login_lockout_seconds"),
             origin=env("BBA_ORIGIN", ""),
+            api_origin=env("BBA_API_ORIGIN", "").strip().rstrip("/"),
             profile_key=env("BBA_PROFILE_KEY", ""),
             model_path=env("BBA_MODEL_PATH", DEFAULT_MODEL_PATH),
             policy_path=env("BBA_POLICY_PATH", ""),

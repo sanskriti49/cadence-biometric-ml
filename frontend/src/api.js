@@ -1,4 +1,7 @@
 import { expireSession } from "./auth.js";
+import { boundKeyId, createProof, createSessionKey, loadSessionKey, rememberNonce, saveSessionKey } from "./lib/dpop.js";
+
+const MISSING_KEY_NOTICE = "This session's security key is no longer available in this browser. Sign in again to continue.";
 
 const DEFAULT_API_BASE = "http://localhost:8000/api/v1";
 const DEFAULT_TIMEOUT_MS = 30000;
@@ -27,35 +30,59 @@ export function normalizeApiBaseUrl(raw) {
 
 export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
-async function request(path, { method = "GET", token = null, body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) {
+/*
+ * Every API call goes through here. A call with a token is signed with the
+ * session's DPoP key (lib/dpop.js): "Authorization: DPoP <token>" plus a fresh
+ * proof for this method and URL. A token is never sent without a proof: if the
+ * key is missing, the session ends locally and nothing is sent. When the server
+ * asks for a newer nonce (use_dpop_nonce), the call is re-signed and retried once.
+ */
+async function request(path, { method = "GET", token = null, dpopKey = null, body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal?.aborted) cancel();
   signal?.addEventListener("abort", cancel, { once: true });
   const timerId = setTimeout(cancel, timeoutMs);
+  const url = API_BASE_URL + path;
   try {
-    const headers = {};
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(API_BASE_URL + path, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    const data = await response.json().catch((error) => {
-      if (controller.signal.aborted) throw error;
-      return null;
-    });
-    if (response.ok) return { ok: true, status: response.status, data };
-    const code = typeof data?.error?.code === "string" ? data.error.code : null;
-    const message = typeof data?.error?.message === "string" ? data.error.message : null;
-    const passwordConfirmation = response.status === 401 && code === "invalid_credentials" && path.startsWith("/cadence/");
-    if (token && response.status === 401 && !passwordConfirmation) expireSession(token);
-    return { ok: false, status: response.status, code, message };
+    let key = dpopKey;
+    if (token && !key) {
+      key = await loadSessionKey(boundKeyId(token));
+      if (!key) {
+        expireSession(token, MISSING_KEY_NOTICE);
+        return { ok: false, status: 401, code: "dpop_key_missing", message: null };
+      }
+    }
+    for (let attempt = 0; ; attempt += 1) {
+      const headers = {};
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      if (key) headers.DPoP = await createProof(key, { method, url, accessToken: token });
+      if (token) headers.Authorization = "DPoP " + token;
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+      const nonce = response.headers?.get?.("DPoP-Nonce");
+      rememberNonce(nonce);
+      const data = await response.json().catch((error) => {
+        if (controller.signal.aborted) throw error;
+        return null;
+      });
+      if (response.ok) return { ok: true, status: response.status, data };
+      const code = typeof data?.error?.code === "string" ? data.error.code : null;
+      const message = typeof data?.error?.message === "string" ? data.error.message : null;
+      if (code === "use_dpop_nonce" && key && nonce && attempt === 0) continue;
+      if (token && response.status === 401 && code !== "invalid_confirmation_password" && code !== "use_dpop_nonce") {
+        expireSession(token);
+      }
+      return { ok: false, status: response.status, code, message };
+    }
   } catch (error) {
     return { ok: false, status: 0, code: signal?.aborted ? "cancelled" :
-      controller.signal.aborted || error?.name === "AbortError" ? "timeout" : null,
+      controller.signal.aborted || error?.name === "AbortError" ? "timeout" :
+      error?.name === "DPoPUnavailableError" ? "dpop_unavailable" : null,
       message: null };
   } finally {
     clearTimeout(timerId);
@@ -83,10 +110,23 @@ export async function registerAccount({ username, password }, { signal } = {}) {
   return { ok: true, user: result.data };
 }
 
+/*
+ * Sign in with a new, non-extractable key pair. The server binds the token to
+ * that key (cnf.jkt). The key is stored only once the token is known to be bound
+ * to it; if the browser cannot keep the key, the new session is signed out
+ * again instead of being used as a bearer token.
+ */
 export async function loginAccount({ username, password }, { signal } = {}) {
+  let key;
+  try {
+    key = await createSessionKey();
+  } catch {
+    return { ok: false, status: 0, code: "dpop_unavailable", message: null };
+  }
   const result = await request("/auth/login", {
     method: "POST",
     body: { username, password },
+    dpopKey: key,
     signal,
   });
   if (!result.ok) {
@@ -99,11 +139,18 @@ export async function loginAccount({ username, password }, { signal } = {}) {
   }
   const body = result.data || {};
   const token = typeof body.access_token === "string" ? body.access_token : null;
-  const tokenType = typeof body.token_type === "string" ? body.token_type : "bearer";
-  if (!token) {
+  if (!token || body.token_type !== "DPoP" || boundKeyId(token) !== key.jkt) {
     return { ok: false, status: 502, code: null, message: null };
   }
-  return { ok: true, token, tokenType };
+  try {
+    const expires = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp;
+    await saveSessionKey(key, Number.isFinite(expires) ? expires * 1000 : Date.now() + 8 * 3600 * 1000);
+  } catch {
+    // Revoke the session that cannot be used, signing with the key still held in memory.
+    await request("/auth/logout", { method: "POST", token, dpopKey: key, timeoutMs: 5000 }).catch(() => {});
+    return { ok: false, status: 0, code: "dpop_unavailable", message: null };
+  }
+  return { ok: true, token, tokenType: "DPoP" };
 }
 
 export function logoutAccount({ token }) {

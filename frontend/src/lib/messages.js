@@ -6,7 +6,7 @@ const ERRORS = {
   passkey_changed: "Your passkey changed. Please try again.",
   passkey_exists: "You already have a passkey for this account.",
   passkey_required: "Create a passkey first.",
-  invalid_credentials: "That password is not correct.",
+  invalid_confirmation_password: "That password is not correct.",
   invalid_recovery_code: "That recovery code is not valid or was already used.",
   insufficient_evidence: "Cadence needs a little more typing to learn your rhythm. Keep writing.",
   profile_changed: "Your saved rhythm changed in another tab. The page has been refreshed.",

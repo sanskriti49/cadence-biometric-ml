@@ -84,6 +84,16 @@ class UserRepository(ABC):
         """Revoke this session until its signed expiration."""
 
     @abstractmethod
+    def claim_dpop_proof(self, digest: bytes, expires_at: int) -> bool:
+        """Record a DPoP proof as used until ``expires_at`` (epoch seconds).
+
+        Return ``True`` exactly once per ``digest`` while it is retained, also under
+        concurrent calls; ``False`` means the proof was already used (a replay).
+        Entries past ``expires_at`` may be reclaimed: the proof's nonce has expired
+        by then, so it can no longer pass validation anyway.
+        """
+
+    @abstractmethod
     def contains_username(self, username: str) -> bool:
         """Return whether a user exists for ``username``."""
 

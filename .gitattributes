@@ -1,1 +1,2 @@
 scripts/start-cadence.sh text eol=lf
+proxy/*.sh text eol=lf

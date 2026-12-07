@@ -14,15 +14,16 @@ from types import SimpleNamespace
 import jwt
 import psycopg
 import pytest
+from backend.app.auth.dependencies import _session_id_from_token
 from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
-from backend.app.auth.dependencies import _session_id_from_token
 from backend.app.main import create_app
 import backend.app.repositories.cadence as cadence_repository
 import backend.app.routes.cadence as cadence_routes
 from ml.cadence.scoring import WindowScore
 from tests.auth_testing import CADENCE, TEST_JWT_SECRET
+from tests.dpop_testing import DPoPAuth, DPoPKey, sign_in as dpop_sign_in
 from tests.behavior import window, windows
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -82,9 +83,8 @@ def scores(monkeypatch):
 
 
 def sign_in(client, name, password=PASSWORD):
-    response = client.post("/api/v1/auth/login", json={"username": name, "password": password})
-    assert response.status_code == 200, response.text
-    return {"Authorization": "Bearer " + response.json()["access_token"]}
+    """A fresh key pair and a token bound to it: the credentials of one browser session."""
+    return dpop_sign_in(client, name, password)
 
 
 def account(client, name):
@@ -101,7 +101,7 @@ def test_activity_history_is_account_scoped_filterable_and_paginated(client):
     now = datetime.now(timezone.utc)
 
     def add_check(connection, headers, at, outcome, quality='{}'):
-        token = headers["Authorization"].split()[1]
+        token = headers.token
         user_id = jwt.decode(token, TEST_JWT_SECRET, algorithms=["HS256"])["sub"]
         return str(connection.execute(
             """INSERT INTO browser_risk_windows
@@ -120,7 +120,7 @@ def test_activity_history_is_account_scoped_filterable_and_paginated(client):
         stranger_id = add_check(connection, stranger, now, "suspicious")
 
     def history(**params):
-        response = client.get(path, headers=current, params=params)
+        response = client.get(path, auth=current, params=params)
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -130,7 +130,7 @@ def test_activity_history_is_account_scoped_filterable_and_paginated(client):
     check, = page["checks"]
     assert check["current_session"] and check["modalities"] == {"keyboard": {"score": 0.78}}
     assert set(check) == {"id", "recorded_at", "observation", "current_session", "session_ref", "modalities"}
-    assert check["session_ref"] not in _session_id_from_token(current["Authorization"].split()[1])
+    assert check["session_ref"] not in _session_id_from_token(current.token)
 
     page_two = history(limit=1, before=page["next_cursor"])
     other, = page_two["checks"]
@@ -141,14 +141,14 @@ def test_activity_history_is_account_scoped_filterable_and_paginated(client):
     assert [row["id"] for row in history(outcome="uncertain")["checks"]] == [old_login_id]
     assert [row["id"] for row in history(range="30d", outcome="suspicious")["checks"]] == [old_check_id]
     assert history(range="all")["summary"]["total"] == 4
-    assert client.get(path, headers=current, params={"before": stranger_id}).status_code == 400
-    assert client.get(path, headers=current, params={"limit": 61}).status_code == 422
-    assert client.post("/api/v1/auth/logout", headers=current).status_code == 204
-    assert client.get(path, headers=current).status_code == 401
+    assert client.get(path, auth=current, params={"before": stranger_id}).status_code == 400
+    assert client.get(path, auth=current, params={"limit": 61}).status_code == 422
+    assert client.post("/api/v1/auth/logout", auth=current).status_code == 204
+    assert client.get(path, auth=current).status_code == 401
 
 
 def post(client, headers, path, body=None, status=200):
-    response = client.post("/api/v1/cadence" + path, headers=headers, json=body)
+    response = client.post("/api/v1/cadence" + path, auth=headers, json=body)
     assert response.status_code == status, response.text
     return response.json()
 
@@ -185,7 +185,7 @@ def check(client, headers, seed, style="owner", status=200):
 
 
 def status(client, headers):
-    response = client.get("/api/v1/cadence/status", headers=headers)
+    response = client.get("/api/v1/cadence/status", auth=headers)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -210,7 +210,7 @@ def test_enrollment_without_enough_typing_is_rejected(client):
     headers = account(client, "ben")
     create_passkey(client, headers, "ben")
     recordings = [row.model_dump() for row in windows("owner", 6, keys=0, seconds=1.8)]
-    response = client.post("/api/v1/cadence/profile", headers=headers, json={
+    response = client.post("/api/v1/cadence/profile", auth=headers, json={
         "grant": grant(client, headers, "ben", "profile_write"), "recordings": recordings, "consent": True})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "insufficient_evidence"
@@ -222,14 +222,14 @@ def test_real_scoring_window_round_trip(client):
     assert 0 < result["score"] < 1
     assert result["observation"] in {"genuine_like", "uncertain", "suspicious"}
     assert set(result["quality"]) >= {"keyboard", "pointer", "key_pairs", "pointer_moves"}
-    activity = client.get("/api/v1/cadence/activity", headers=headers).json()
+    activity = client.get("/api/v1/cadence/activity", auth=headers).json()
     assert len(activity["checks"]) == 1
 
 
 def test_saving_requires_fresh_evidence_or_a_passkey(client, scores):
     headers = enrolled(client, "dee")
     other_session = sign_in(client, "dee")
-    response = client.post("/api/v1/cadence/note", headers=other_session, json={"note": "no evidence yet"})
+    response = client.post("/api/v1/cadence/note", auth=other_session, json={"note": "no evidence yet"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "fresh_evidence_required"
     assert status(client, other_session)["evidence_fresh"] is False
@@ -248,13 +248,13 @@ def test_sustained_mismatch_restricts_and_survives_a_new_sign_in(client, scores)
     assert states[-1] == "suspicious"
     body = status(client, headers)
     assert body["restricted"] and body["restriction_reason"] == "behavior"
-    assert client.get("/api/v1/cadence/note", headers=headers).status_code == 403
+    assert client.get("/api/v1/cadence/note", auth=headers).status_code == 403
     fresh = sign_in(client, "eli")
     again = status(client, fresh)
     assert again["restricted"] and again["restriction_reason"] == "account"
     assert session_check(client, fresh, "eli")["restored"] is True
     assert status(client, fresh)["restricted"] is False
-    assert client.get("/api/v1/cadence/note", headers=fresh).status_code == 200
+    assert client.get("/api/v1/cadence/note", auth=fresh).status_code == 200
     assert status(client, sign_in(client, "eli"))["restricted"] is False
 
 
@@ -268,11 +268,13 @@ def test_a_single_low_window_does_not_restrict(client, scores):
 
 def test_idle_session_is_restricted(client):
     enrolled(client, "gus")
-    user_id = client.get("/api/v1/auth/me", headers=sign_in(client, "gus")).json()["id"]
+    user_id = client.get("/api/v1/auth/me", auth=sign_in(client, "gus")).json()["id"]
     issued = datetime.now(timezone.utc) - timedelta(hours=2)
-    token = jwt.encode({"sub": user_id, "iat": issued, "exp": issued + timedelta(hours=8)}, TEST_JWT_SECRET,
+    key = DPoPKey()
+    token = jwt.encode({"sub": user_id, "iat": issued, "exp": issued + timedelta(hours=8),
+                        "cnf": {"jkt": key.jkt}}, TEST_JWT_SECRET,
                        algorithm="HS256", headers={"nonce": secrets.token_urlsafe(18)})
-    body = status(client, {"Authorization": "Bearer " + token})
+    body = status(client, DPoPAuth(key, token))
     assert body["restricted"] and body["restriction_reason"] == "idle"
 
 
@@ -308,32 +310,34 @@ def test_recovery_flow_end_to_end(client):
 def test_sign_in_is_throttled_per_username(client):
     account(client, "joe")
     for _ in range(5):
-        assert client.post("/api/v1/auth/login", json={"username": "joe", "password": "not it at all"}).status_code == 401
-    blocked = client.post("/api/v1/auth/login", json={"username": "joe", "password": PASSWORD})
+        assert client.post("/api/v1/auth/login", json={"username": "joe", "password": "not it at all"},
+                           auth=DPoPAuth()).status_code == 401
+    blocked = client.post("/api/v1/auth/login", json={"username": "joe", "password": PASSWORD}, auth=DPoPAuth())
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) > 0
-    assert client.post("/api/v1/auth/login", json={"username": "someone-else", "password": "x" * 9}).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"username": "someone-else", "password": "x" * 9},
+                       auth=DPoPAuth()).status_code == 401
 
 
 def test_logout_revokes_cadence_access(client):
     headers = enrolled(client, "kit")
-    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
-    assert client.get("/api/v1/cadence/status", headers=headers).status_code == 401
+    assert client.post("/api/v1/auth/logout", auth=headers).status_code == 204
+    assert client.get("/api/v1/cadence/status", auth=headers).status_code == 401
 
 
 def test_research_routes_only_exist_in_research_mode(client, monkeypatch, scores):
     headers = enrolled(client, "lee")
-    assert client.get("/api/v1/cadence/study", headers=headers).status_code == 404
+    assert client.get("/api/v1/cadence/study", auth=headers).status_code == 404
     research = create_app(Settings(**{**CADENCE, "database_url": URL, "research_mode": True}))
     with TestClient(research) as study_client:
         headers = sign_in(study_client, "lee")
-        assert study_client.post("/api/v1/cadence/study/start", headers=headers, json={
+        assert study_client.post("/api/v1/cadence/study/start", auth=headers, json={
             "consent": True, "owner": "p-lee1", "takeover_actor": "p-max2", "split": "test"}).status_code == 200
         scores.value = .9
         for seed in range(600, 602):
             check(study_client, headers, seed)
-        assert study_client.post("/api/v1/cadence/study/handover", headers=headers).status_code == 200
-        assert study_client.post("/api/v1/cadence/study/finish", headers=headers).status_code == 200
-        export = study_client.post("/api/v1/cadence/study/export", headers=headers).json()
+        assert study_client.post("/api/v1/cadence/study/handover", auth=headers).status_code == 200
+        assert study_client.post("/api/v1/cadence/study/finish", auth=headers).status_code == 200
+        export = study_client.post("/api/v1/cadence/study/export", auth=headers).json()
         assert export["schema"] == "cadence-takeover-v1" and len(export["windows"]) == 2
         assert "recording" not in str(export)

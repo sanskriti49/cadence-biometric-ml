@@ -87,6 +87,9 @@ services:
       BBA_LOG_LEVEL: ${BBA_LOG_LEVEL:-INFO}
       BBA_JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${BBA_JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-480}
       BBA_ORIGIN: ${BBA_ORIGIN:?BBA_ORIGIN must be set in .env (the exact HTTPS origin users open)}
+      # DPoP proofs are checked against this origin, never against X-Forwarded-* headers.
+      # Empty means BBA_ORIGIN, which is right here: the proxy serves the app and /api on one origin.
+      BBA_API_ORIGIN: ${BBA_API_ORIGIN:-}
       BBA_PROFILE_KEY: ${BBA_PROFILE_KEY:?BBA_PROFILE_KEY must be set in .env (a Fernet key)}
       BBA_MODEL_PATH: /app/models/browser-human-kmt
       BBA_POLICY_PATH: ${BBA_POLICY_PATH:-}
@@ -140,6 +143,9 @@ services:
   proxy:
     build:
       context: ./proxy
+    environment:
+      BBA_ORIGIN: ${BBA_ORIGIN:?BBA_ORIGIN must be set in .env (the exact HTTPS origin users open)}
+      NGINX_ENVSUBST_FILTER: ^BBA_ORIGIN$$
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

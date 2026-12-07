@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-Cadence API image (CPU PyTorch inference).
+# Cadence API image (CPU PyTorch inference).
 #
 # Build context: repository ROOT, so `backend.*` and the runtime `ml.cadence`
 # package import exactly as in local development. Research code is not copied.

@@ -7,13 +7,21 @@ prefix (e.g. ``/api/v1/auth/...``):
 * ``POST <prefix>/auth/register`` — create an account; returns 201 with safe
   user information only (id, username, created_at). Duplicate usernames are
   rejected by the repository (database unique constraint) with 409.
-* ``POST <prefix>/auth/login`` — verify credentials and return a signed bearer
-  access token. A wrong password and an unknown username both produce the
-  identical 401 ``invalid_credentials`` response, so account existence is
-  never disclosed.
+* ``POST <prefix>/auth/login`` — verify credentials and return a signed access
+  token bound to the client's DPoP key. The request must carry a ``DPoP`` proof
+  (RFC 9449) from the browser's freshly generated key pair; the token's
+  ``cnf.jkt`` is that key's thumbprint and ``token_type`` is ``DPoP``. A login
+  without a valid proof is refused before the password is checked, so an
+  unbound (bearer) token is never issued. A wrong password and an unknown
+  username both produce the identical 401 ``invalid_credentials`` response, so
+  account existence is never disclosed.
+
+Key binding happens only here, together with the password. No endpoint lets an
+existing token register or replace its key: a lost key means signing in again,
+which starts a new session that inherits every account-level restriction.
 
 Neither endpoint ever returns or logs the password or its Argon2id hash, and
-neither places sensitive data in the token (only ``sub``/``iat``/``exp``).
+neither places sensitive data in the token (only ``sub``/``iat``/``exp``/``cnf``).
 
 These endpoints are public by necessity (a client cannot authenticate before
 it has credentials). The protected resources are enrollment and verification.
@@ -24,9 +32,9 @@ from __future__ import annotations
 from threading import BoundedSemaphore
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
-from backend.app.auth.dependencies import CurrentUser, get_current_user
+from backend.app.auth.dependencies import CurrentUser, claim_sign_in_proof, get_current_user, require_dpop_proof
 
 from backend.app.auth.errors import InvalidCredentialsError
 from backend.app.auth.schemas import (
@@ -93,10 +101,11 @@ def build_versioned_router(prefix: str) -> APIRouter:
     @api.post(
         "/auth/login",
         response_model=TokenResponse,
-        summary="Log in and obtain a bearer access token",
+        summary="Log in and obtain an access token bound to the request's DPoP key",
         operation_id="login_user",
     )
     def _login(
+        request: Request,
         payload: LoginRequest,
         repository: UserRepository = Depends(get_user_repository),  # noqa: B008
         settings=Depends(get_settings),  # noqa: B008
@@ -105,6 +114,8 @@ def build_versioned_router(prefix: str) -> APIRouter:
         if retry_after:
             raise AppError("too_many_attempts", "Too many sign-in attempts. Wait a few minutes and try again.",
                            429, headers={"Retry-After": str(retry_after)})
+        proof = require_dpop_proof(request)
+        claim_sign_in_proof(request, proof)
         user = repository.get_by_username(payload.username)
         acquire_password_slot()
         try:
@@ -116,15 +127,15 @@ def build_versioned_router(prefix: str) -> APIRouter:
                                             settings.login_lockout_seconds)
             raise InvalidCredentialsError()
         repository.clear_login_failures(payload.username)
-        token = create_access_token(settings, subject=user.id)
-        return TokenResponse(access_token=token, token_type="bearer")
+        token = create_access_token(settings, subject=user.id, jkt=proof.jkt)
+        return TokenResponse(access_token=token, token_type="DPoP")
 
     @api.get("/auth/me", summary="Return the signed-in account")
     def _me(user: CurrentUser = Depends(get_current_user)) -> dict:
         return {"id": user.id, "username": user.username}
 
     @api.post("/auth/logout", status_code=204, response_class=Response,
-              summary="Revoke the current bearer session")
+              summary="Revoke the current session")
     def _logout(
         user: CurrentUser = Depends(get_current_user),
         repository: UserRepository = Depends(get_user_repository),

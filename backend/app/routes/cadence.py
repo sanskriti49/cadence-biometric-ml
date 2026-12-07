@@ -197,7 +197,7 @@ def build_router(settings, cadence):
         finally:
             password_slots.release()
         if not ok:
-            raise AppError("invalid_credentials", "That password is not correct.", 401)
+            raise AppError("invalid_confirmation_password", "That password is not correct.", 401)
 
     def verify_assertion(user, credential, challenge, key):
         handle = credential.get("response", {}).get("userHandle")

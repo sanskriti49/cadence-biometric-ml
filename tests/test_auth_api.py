@@ -117,7 +117,7 @@ class TestLogin:
         assert response.status_code == 200
         body = response.json()
         assert set(body) == {"access_token", "token_type"}
-        assert body["token_type"] == "bearer"
+        assert body["token_type"] == "DPoP"
         assert isinstance(body["access_token"], str) and body["access_token"]
 
     def test_token_is_a_jwt(self, client):
@@ -131,7 +131,8 @@ class TestLogin:
             algorithms=["HS256"],
             options={"require": ["exp", "sub"]},
         )
-        assert set(claims) == {"sub", "iat", "exp"}
+        assert set(claims) == {"sub", "iat", "exp", "cnf"}
+        assert set(claims["cnf"]) == {"jkt"}
 
     def test_wrong_password_401(self, client):
         self._setup(client)

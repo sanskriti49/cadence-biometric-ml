@@ -17,6 +17,17 @@ const {
   loginAccount,
   cadence,
 } = require("../frontend/src/api.js");
+const { createSessionKey, saveSessionKey, setKeyStore } = require("../frontend/src/lib/dpop.js");
+const { decodePart, fakeToken, memoryKeyStore, thumbprint } = require("./dpopTestUtils.js");
+
+setKeyStore(memoryKeyStore());
+
+/* A signed-in session whose key is stored, as after a real sign-in. */
+async function boundSession() {
+  const key = await createSessionKey();
+  await saveSessionKey(key, Date.now() + 3600_000);
+  return fakeToken({ sub: "u1", exp: Math.floor(Date.now() / 1000) + 3600, cnf: { jkt: key.jkt } });
+}
 
 function memoryStorage() {
   const map = new Map();
@@ -159,20 +170,23 @@ test("27. API client maps structured error envelopes", async () => {
   });
 });
 
-test("28. loginAccount returns the access token", async () => {
-  await withFetch(async () => {
-    return jsonResponse(200, { access_token: "jwt-abc", token_type: "bearer" });
+test("28. loginAccount returns an access token bound to its new key", async () => {
+  let issued;
+  await withFetch(async (url, init) => {
+    const jkt = thumbprint(decodePart(init.headers.DPoP.split(".")[0]).jwk);
+    issued = fakeToken({ sub: "u1", exp: Math.floor(Date.now() / 1000) + 60, cnf: { jkt } });
+    return jsonResponse(200, { access_token: issued, token_type: "DPoP" });
   }, async () => {
     const result = await loginAccount({ username: "alice", password: "secret123" });
     assert.equal(result.ok, true);
-    assert.equal(result.token, "jwt-abc");
-    assert.equal(result.tokenType, "bearer");
+    assert.equal(result.token, issued);
+    assert.equal(result.tokenType, "DPoP");
   });
 });
 
 test("29. loginAccount fails when the token is absent", async () => {
   await withFetch(async () => {
-    return jsonResponse(200, { token_type: "bearer" });
+    return jsonResponse(200, { token_type: "DPoP" });
   }, async () => {
     const result = await loginAccount({ username: "alice", password: "secret123" });
     assert.equal(result.ok, false);
@@ -196,20 +210,22 @@ test("31. aborted request surfaces code timeout", async () => {
     error.name = "AbortError";
     throw error;
   }, async () => {
-    const result = await cadence("tok", "/status").catch((error) => error);
+    const result = await cadence(await boundSession(), "/status").catch((error) => error);
     assert.equal(result.status, 0);
     assert.equal(result.code, "timeout");
   });
 });
 
 test("32. cadence() returns data and throws structured errors", async () => {
+  const token = await boundSession();
   await withFetch(async (url, init) => {
     assert.match(url, /\/cadence\/status$/);
-    assert.equal(init.headers.Authorization, "Bearer t");
+    assert.equal(init.headers.Authorization, "DPoP " + token);
+    assert.ok(init.headers.DPoP);
     return jsonResponse(200, { revision: 3 });
-  }, async () => assert.deepEqual(await cadence("t", "/status"), { revision: 3 }));
+  }, async () => assert.deepEqual(await cadence(token, "/status"), { revision: 3 }));
   await withFetch(async () => jsonResponse(403, { error: { code: "fresh_evidence_required", message: "m" } }), async () => {
-    await assert.rejects(cadence("t", "/note", { body: { note: "x" } }),
+    await assert.rejects(cadence(token, "/note", { body: { note: "x" } }),
       (error) => error.code === "fresh_evidence_required" && error.status === 403);
   });
 });

@@ -17,12 +17,56 @@ from __future__ import annotations
 
 from backend.app.errors import AppError
 
+# RFC 9449 section 7.1: resource responses advertise the DPoP scheme and the accepted algorithm.
+DPOP_CHALLENGE = 'DPoP algs="ES256"'
+
+
+def dpop_challenge(error: str = "") -> dict:
+    return {"WWW-Authenticate": DPOP_CHALLENGE + (f', error="{error}"' if error else "")}
+
 
 class AuthenticationRequiredError(AppError):
-    """No (or malformed) ``Authorization: Bearer`` credentials were supplied."""
+    """No ``Authorization: DPoP`` credentials were supplied."""
 
     def __init__(self, message: str = "Authentication is required.") -> None:
-        super().__init__(code="authentication_required", message=message, status_code=401)
+        super().__init__(code="authentication_required", message=message, status_code=401,
+                         headers=dpop_challenge())
+
+
+class InvalidTokenError(AppError):
+    """The access token is not a DPoP-bound token presented with the DPoP scheme.
+
+    Covers ``Authorization: Bearer``, unbound legacy tokens issued before DPoP,
+    malformed headers, and a missing or repeated ``DPoP`` proof header.
+    """
+
+    def __init__(self, message: str = "Sign in again to continue.") -> None:
+        super().__init__(code="invalid_token", message=message, status_code=401,
+                         headers=dpop_challenge("invalid_token"))
+
+
+class InvalidDPoPProofError(AppError):
+    """The DPoP proof is invalid, replayed, or signed by a key the token is not bound to.
+
+    401 at a protected resource; 400 at the sign-in (token) endpoint, as in RFC 9449.
+    The message is deliberately generic: which check failed is logged, never returned.
+    """
+
+    def __init__(self, status_code: int = 401) -> None:
+        super().__init__(code="invalid_dpop_proof", message="The request's proof of possession is not valid.",
+                         status_code=status_code,
+                         headers=dpop_challenge("invalid_dpop_proof") if status_code == 401 else {})
+
+
+class UseDPoPNonceError(AppError):
+    """The proof needs a current server nonce; the response carries one in ``DPoP-Nonce``."""
+
+    def __init__(self, nonce: str, status_code: int = 401) -> None:
+        headers = {"DPoP-Nonce": nonce}
+        if status_code == 401:
+            headers.update(dpop_challenge("use_dpop_nonce"))
+        super().__init__(code="use_dpop_nonce", message="Retry the request with the server nonce.",
+                         status_code=status_code, headers=headers)
 
 
 class InvalidCredentialsError(AppError):
@@ -68,7 +112,12 @@ class AuthUnavailableError(AppError):
 
 
 __all__ = [
+    "DPOP_CHALLENGE",
     "AuthenticationRequiredError",
+    "InvalidDPoPProofError",
+    "InvalidTokenError",
+    "UseDPoPNonceError",
+    "dpop_challenge",
     "AuthUnavailableError",
     "ForbiddenError",
     "InvalidCredentialsError",

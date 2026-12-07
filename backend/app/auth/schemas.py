@@ -11,7 +11,7 @@ but validate it differently:
   account exists.
 
 Response schemas never carry ``password`` or ``password_hash``; the login
-response only carries the signed token.
+response only carries the signed, key-bound token.
 """
 
 from __future__ import annotations
@@ -63,10 +63,10 @@ class UserResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """Successful login result: the bearer access token and its type."""
+    """Successful login result: an access token bound to the client's DPoP key."""
 
     access_token: str
-    token_type: Literal["bearer"] = "bearer"
+    token_type: Literal["DPoP"] = "DPoP"
 
 
 __all__ = [

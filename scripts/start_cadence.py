@@ -118,7 +118,9 @@ def existing_backend():
             health = json.load(response)
         with urlopen("http://127.0.0.1:8019/openapi.json", timeout=3) as response:
             schema = json.load(response)
-        return health.get("status") == "ok" and "/api/v1/cadence/status" in schema.get("paths", {})
+        with urlopen("http://127.0.0.1:8019/api/v1/health", timeout=2) as response:
+            has_dpop_nonce = bool(response.headers.get("DPoP-Nonce"))
+        return health.get("status") == "ok" and "/api/v1/cadence/status" in schema.get("paths", {}) and has_dpop_nonce
     except (OSError, ValueError):
         return False
 
@@ -161,7 +163,7 @@ def main():
                    f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres",
                    "BBA_ORIGIN": origin, "BBA_CORS_ORIGINS": origin,
                    "BBA_JWT_SECRET_KEY": credentials["jwt"], "BBA_PROFILE_KEY": credentials["profile"],
-                   "VITE_API_BASE_URL": f"{api}/api/v1"}
+                   "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1"}
     environment.setdefault("OMP_NUM_THREADS", "1")
     processes = []
     try:

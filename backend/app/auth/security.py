@@ -23,7 +23,12 @@ JWT
 Access tokens are signed with PyJWT using HMAC-SHA256 (``HS256``). The payload
 is intentionally minimal::
 
-    {"sub": "<user id>", "iat": <now>, "exp": <now + configured minutes>}
+    {"sub": "<user id>", "iat": <now>, "exp": <now + configured minutes>,
+     "cnf": {"jkt": "<RFC 7638 thumbprint of the client's DPoP public key>"}}
+
+``cnf.jkt`` binds the token to the browser's non-extractable signing key
+(RFC 9449 section 6.1); ``get_current_user`` refuses the token without a proof
+from that key, and refuses tokens without ``cnf``.
 
 No password, password hash, behavioural embeddings, raw keyboard/mouse events,
 database credentials or secrets are ever placed in the token. Decoding
@@ -31,12 +36,9 @@ validates the signature, the expiration and the required ``sub``/``exp``
 claims; every failure collapses to the same structured 401 so token internals
 are never disclosed.
 
-Each issuance signs a per-token ``nonce`` into the JOSE *header* (Phase 14B
-session identity). The header is not a claim — the payload stays exactly
-``{sub, iat, exp}`` — but it makes every freshly issued token a distinct byte
-string even when two logins for the same user land in the same ``iat`` second
-with the same ``exp``. The Phase 14B ``session_id`` is a digest of that token,
-so identical-claim tokens STILL map to two independent sessions.
+Each issuance also signs a per-token ``nonce`` into the JOSE *header*, so every
+freshly issued token is a distinct byte string even when two logins land in the
+same ``iat`` second. The session id is a digest of that token.
 
 All PyJWT/argon2 imports are lightweight (pure Python / small CFFI binding),
 so importing this module — and therefore building the application — does not
@@ -53,6 +55,7 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from backend.app.auth.dpop import JKT_PATTERN, MAX_TOKEN_LENGTH, b64url_decode
 from backend.app.auth.errors import AuthUnavailableError, InvalidCredentialsError
 from backend.app.config import Settings
 
@@ -97,12 +100,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(settings: Settings, subject: str) -> str:
-    """Sign a short-lived access token whose ``sub`` is ``subject``.
+def create_access_token(settings: Settings, subject: str, *, jkt: str) -> str:
+    """Sign a short-lived access token for ``subject``, bound to the DPoP key ``jkt``.
 
     Raises:
         AuthUnavailableError: when no strong JWT secret is configured.
-        ValueError: when ``subject`` is not a non-empty string.
+        ValueError: when ``subject`` is not a non-empty string or ``jkt`` is not a thumbprint.
     """
     if not isinstance(settings, Settings):
         raise TypeError("settings must be a Settings")
@@ -110,16 +113,18 @@ def create_access_token(settings: Settings, subject: str) -> str:
         raise AuthUnavailableError()
     if not isinstance(subject, str) or not subject.strip():
         raise ValueError("subject must be a non-empty string")
+    if not isinstance(jkt, str) or not JKT_PATTERN.fullmatch(jkt):
+        raise ValueError("jkt must be an RFC 7638 SHA-256 thumbprint")
 
     issued_at = datetime.now(timezone.utc)
     payload: Dict[str, Any] = {
         "sub": subject,
         "iat": issued_at,
         "exp": issued_at + timedelta(minutes=settings.jwt_access_token_expire_minutes),
+        "cnf": {"jkt": jkt},
     }
     # A header nonce (NOT a payload claim) guarantees a distinct token string
-    # per issuance even for two logins in the same iat second. Payload shape
-    # is untouched: {sub, iat, exp}.
+    # per issuance even for two logins in the same iat second.
     nonce = secrets.token_urlsafe(18)
     return jwt.encode(
         payload,
@@ -140,8 +145,19 @@ def decode_access_token(settings: Settings, token: str) -> Dict[str, Any]:
         raise TypeError("settings must be a Settings")
     if not settings.jwt_secret_key:
         raise InvalidCredentialsError()
-    if not isinstance(token, str) or not token.strip():
+    if not isinstance(token, str) or len(token) > MAX_TOKEN_LENGTH:
         raise InvalidCredentialsError()
+
+    segments = token.split(".")
+    if len(segments) != 3:
+        raise InvalidCredentialsError()
+    try:
+        # The session ID hashes the original JWT text. Require a unique
+        # representation even when the installed JWT library accepts more.
+        for segment in segments:
+            b64url_decode(segment)
+    except ValueError:
+        raise InvalidCredentialsError() from None
 
     try:
         claims = jwt.decode(

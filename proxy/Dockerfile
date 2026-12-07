@@ -25,6 +25,7 @@ FROM nginx:1.27-alpine
 
 RUN mkdir -p /etc/nginx/certs
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=755 validate-origin.sh /docker-entrypoint.d/19-validate-origin.sh
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80 443

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { boundKeyId, deleteSessionKey, pruneExpiredKeys } from "./lib/dpop.js";
 
 export const STORAGE_KEY = "bba.session.v1";
 
@@ -120,6 +121,8 @@ if (typeof window !== "undefined") {
   const unsubscribe = sessionStore.subscribe(checkExpiry);
   window.addEventListener("focus", checkExpiry);
   checkExpiry();
+  // Drop signing keys of sessions that have expired (closed tabs never signed out).
+  pruneExpiredKeys();
   import.meta.hot?.dispose(() => {
     unsubscribe();
     window.removeEventListener("focus", checkExpiry);
@@ -138,12 +141,14 @@ export function logOut({ reason = "", broadcast = true } = {}) {
   const nonce = token && tokenField(token, 0, "nonce");
   sessionNotice = reason;
   sessionStore.logOut();
+  // The session's signing key is useless after sign-out; remove it from this browser.
+  if (token) deleteSessionKey(boundKeyId(token));
   if (broadcast && typeof nonce === "string") syncChannel?.postMessage({ kind: "logout", nonce });
 }
 
-export function expireSession(token) {
+export function expireSession(token, reason = "Your session has ended. Sign in to continue.") {
   if (token && token === getAccessToken()) {
-    logOut({ reason: "Your session has ended. Sign in to continue." });
+    logOut({ reason });
   }
 }
 
