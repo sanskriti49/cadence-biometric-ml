@@ -8,6 +8,7 @@ import { CHECKS, PHASES, errorMessage } from "../../lib/messages.js";
 export default function Workspace({ token, monitor, lastCheck, onSave, busy, onRestricted }) {
   const [draft, setDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [persistedNote, setPersistedNote] = useState(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,6 +17,7 @@ export default function Workspace({ token, monitor, lastCheck, onSave, busy, onR
     cadence(token, "/note", { signal: controller.signal })
       .then((reply) => {
         setDraft(reply.note);
+        setPersistedNote(reply.note);
         setLoaded(true);
       })
       .catch((reason) => {
@@ -47,20 +49,23 @@ export default function Workspace({ token, monitor, lastCheck, onSave, busy, onR
       <section className="cx-note" aria-labelledby="note-title">
         <h2 id="note-title"><label htmlFor="cadence-note">Your note</label></h2>
         <textarea id="cadence-note" rows={8} maxLength={2000} autoComplete="off" value={draft}
-          disabled={!loaded || busy} placeholder="A to-do list, a thought, anything worth keeping"
+          disabled={!loaded} placeholder="A to-do list, a thought, anything worth keeping"
           onChange={(event) => {
             setSaved(false);
             setDraft(event.target.value);
           }} />
         <div className="cx-actions">
-          <Button variant="primary" disabled={!loaded || busy} onClick={async () => {
+          <Button variant="primary" disabled={!loaded || busy || draft === persistedNote} onClick={async () => {
             setError("");
             setSaved(false);
-            if (await onSave(draft)) setSaved(true);
+            if (await onSave(draft)) {
+              setPersistedNote(draft);
+              setSaved(true);
+            }
           }}>
             {busy ? "Saving" : "Save note"}
           </Button>
-          {saved && <span role="status" className="cx-muted">Saved.</span>}
+          {saved && persistedNote === draft && <span role="status" className="cx-muted">Saved.</span>}
         </div>
         {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
       </section>

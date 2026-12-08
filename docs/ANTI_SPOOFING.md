@@ -1,5 +1,8 @@
 # Anti-spoofing, authorization and poisoning resistance
 
+The [follow-up below](#follow-up-on-recorded-kmt-data) describes the current save policy and KMT results.
+The first section preserves the historical evidence from commit `3da7ce9`.
+
 This page describes the defenses added on top of the behavioral check and DPoP session binding, and what they were shown to do. Read it with the [threat model](THREAT_MODEL.md).
 
 **Read the numbers correctly.** The KMT recordings could not be downloaded when this work was done (the dataset host serves an interactive bot challenge), so nothing here was re-measured on human data. Two kinds of evidence are reported:
@@ -147,3 +150,41 @@ Imitation negatives did not help and hurt ordinary rejection, so the shipped enc
 - **Replay history is per user and recent.** A recording the server never saw (captured on another site) cannot be recognized as a replay; only the scripted-timing checks and the passkey apply to it.
 - **Liveness false positives on real people are unmeasured.** Thresholds were set far from simulated human behavior and partial pointer matches are ignored, but assistive input tools (dictation, on-screen keyboards) may trip the scripted-timing checks. A false `liveness` restriction costs one passkey check.
 - **Client signals are hints.** `untrusted_events` only catches naive page scripts. Malicious code in the page, or OS-level injection, is out of scope ([threat model](THREAT_MODEL.md)).
+
+
+## Follow-up on recorded KMT data
+
+Each protected save now requires a user-verified WebAuthn confirmation bound to the exact note text. Its grant expires after 60 seconds and is consumed within the PostgreSQL write transaction. Typing, editing, and monitoring continue independently of the save ceremony. A save confirmation leaves the existing capture and session risk votes intact.
+
+A high-confidence replay still restricts the submitting login immediately. Script-like timing and reported injected events contribute individual low-confidence votes. Partial replay matches and insufficient behavior abstain. A second login cannot impose an account-wide behavioral restriction or erase the owner's staged profile data. Password-only sessions keep their recent replay sketches local to that login. The shared history receives clean, genuine-like windows from passkey-verified sessions.
+
+The offline comparison used all 88 KMT files to recreate the established 48/12/12/16 actor split with seed 2026. It uses only identified owner recordings (`true_data`), trials 1–5 for enrollment and 6–10 for probes. The shipped model and risk thresholds stayed fixed. Replay settings were checked on 12 calibration participants before evaluating the 16 held-out participants. Two held-out participants had insufficient enrollment data for the model, leaving 14 paired profiles. This reuses the previously evaluated KMT cohort and is a follow-up on the same dataset.
+
+| Held-out outcome | Before anti-spoofing | Previous hardened version | Current |
+| --- | ---: | ---: | ---: |
+| Genuine liveness failures | 0/249 (no detector) | 0/249 | 0/249 |
+| Genuine session restrictions and inferred recovery prompts | 0/14 | 0/14 | 0/14 |
+| Genuine scored windows flagged at the live suspicious cutoff | 8/231 (3.5%) | 8/231 (3.5%) | 8/231 (3.5%) |
+| Model FRR at the personal similarity threshold | 16.5% | 16.5% | 16.5% |
+| Model EER | 21.2% | 21.2% | 21.2% |
+| Takeovers detected after handover | 134/182 (73.6%) | 134/182 (73.6%) | 134/182 (73.6%) |
+| Median detection delay among detected takeovers | 45 s | 45 s | 45 s |
+
+The takeover sessions are constructed offline by joining two people's genuine KMT windows. The replay cases are synthetic modifications of recorded keyboard windows long enough for the aligned detector. On 25 eligible held-out windows per condition, replay detections changed from **1 to 25** for the mild fixture, **0 to 24** for the middle fixture, and **0 to 0** for the strongest fixture. High-confidence detection compares aligned dwell times and inter-key intervals using both the shape and absolute size of the differences. This retains the existing detector for exact and near-exact matches.
+
+KMT includes recorded desktop pointer events during its repeated card-entry task. The comparison uses those events as mapped offline windows. The modified-replay experiment is keyboard-only. KMT contains no app saves, actual handovers, browser passkey prompts, longitudinal device changes, or measured accessibility scenarios. A restriction implies a recovery prompt under the policy. This evaluation does not estimate real browser prompt or interruption rates. The new save policy adds one confirmation per changed protected save.
+
+The [unchanged API matrix rerun](../research/evidence/api-attack-matrix-current.json) used the FastAPI app and PostgreSQL with a forced model score and stubbed passkey signatures. All three direct unconfirmed-save scenarios were refused, including the previously successful walk-up case. The raw matrix flags two cases under its older definitions: one scripted window stays below the restriction threshold, and a fresh password login has its own restriction state. Regression tests separately check that repeated scripted windows do restrict the submitting login, another login cannot lock out the owner or clear their staged samples, and no password-only login can save. The signature tests use the real WebAuthn verifier, including rejection of missing user verification and an incorrect signature.
+
+Reproduce the held-out evaluation and PostgreSQL regression suite from the repository root:
+
+```powershell
+python -m research.evaluate_kmt_liveness --data C:/Users/sansk/Downloads/behaviour_biometrics_dataset/raw_kmt_dataset --split test --output research/evidence/kmt-liveness-held-out.json
+# Point TEST_DATABASE_URL at an isolated, disposable PostgreSQL database.
+python -m pytest -q
+python research/attack_matrix.py --output research/evidence/api-attack-matrix-current.json
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+For the virtual-authenticator browser smoke test, start `python scripts/start_cadence.py` and run `python scripts/e2e_smoke.py --save-only` in a second terminal. The smoke test drives account setup, WebAuthn, enrollment, protected save, and reload in Chromium. The browser input is generated by the test.

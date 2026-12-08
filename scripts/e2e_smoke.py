@@ -66,6 +66,7 @@ def main():
     parser.add_argument("--api", default="http://127.0.0.1:8019/api/v1")
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--takeover-windows", type=int, default=6)
+    parser.add_argument("--save-only", action="store_true", help="Stop after the signed protected save")
     args = parser.parse_args()
     rng = random.Random(7)
     username = "e2e-" + uuid4().hex[:10]
@@ -117,8 +118,17 @@ def main():
         work(page, note, OWNER, rng, 17)
         expect(page.get_by_text("Last check:")).to_be_visible(timeout=20_000)
         print("   owner check:", page.locator(".cx-status-last").inner_text())
-        page.get_by_role("button", name="Save note").click()
+        text = note.input_value()
+        with page.expect_response(lambda r: r.url.endswith("/api/v1/cadence/step-up/note_write/verify")) as verified:
+            page.get_by_role("button", name="Save note").click()
+        assert verified.value.ok
         expect(page.get_by_text("Saved.", exact=True)).to_be_visible(timeout=20_000)
+        page.reload()
+        expect(note).to_have_value(text, timeout=20_000)
+        if args.save_only:
+            assert not errors, errors
+            print("Protected save verified with the Chromium virtual authenticator")
+            return
 
         print("5. someone else takes over")
         locked = False
@@ -147,17 +157,15 @@ def main():
             print("   save without evidence ->", response.status_code, response.json()["error"]["code"])
             assert response.status_code == 403
 
-        print("7. sign out and back in" + (" (the restriction must survive)" if locked else ""))
+        if locked:
+            page.get_by_role("button", name="Use my passkey").click()
+            expect(page.get_by_text("Thanks, you’re verified.")).to_be_visible(timeout=20_000)
+        print("7. sign out and back in")
         page.get_by_role("button", name="Sign out").click()
         expect(page).to_have_url(args.origin + "/login", timeout=20_000)
         page.locator("#lgn-username").fill(username)
         page.locator("#lgn-password").fill(password)
         page.get_by_role("button", name="Sign in").click()
-        if locked:
-            expect(page.get_by_role("heading", name="Confirm it’s you to continue")).to_be_visible(timeout=20_000)
-            page.get_by_role("button", name="Use my passkey").click()
-            expect(page.get_by_text("Thanks, you’re verified.")).to_be_visible(timeout=20_000)
-            print("   unlocked with the passkey")
         expect(page.get_by_role("heading", name="Your session")).to_be_visible(timeout=20_000)
         expect(page.locator("#cadence-note")).to_be_visible()
         assert not errors, errors

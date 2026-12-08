@@ -184,7 +184,7 @@ def test_every_authenticated_route_refuses_a_stolen_token(client):
     assert status(client, owner)["restricted"] is False
 
 
-def test_new_sign_in_with_a_new_key_keeps_the_account_restriction(client, monkeypatch):
+def test_new_sign_in_with_a_new_key_still_requires_a_note_confirmation(client, monkeypatch):
     scores = Scores(monkeypatch)
     owner = enrolled(client, "uma")
     scores.value = .05
@@ -195,12 +195,12 @@ def test_new_sign_in_with_a_new_key_keeps_the_account_restriction(client, monkey
     # The key is "lost": a new sign-in creates a new key and a new session.
     replacement = sign_in(client, "uma", PASSWORD)
     assert replacement.key.jkt != owner.key.jkt
-    body = status(client, replacement)
-    assert body["restricted"] and body["restriction_reason"] == "account"
-    assert client.get("/api/v1/cadence/note", auth=replacement).status_code == 403
-    # The passkey still restores the account, through DPoP-signed requests.
-    assert session_check(client, replacement, "uma")["restored"] is True
-    assert client.get("/api/v1/cadence/note", auth=replacement).status_code == 200
+    assert not status(client, replacement)["restricted"]
+    assert status(client, owner)["restricted"]
+    save = client.post("/api/v1/cadence/note", auth=replacement, json={"note": "Protected"})
+    assert save.status_code == 403
+    assert save.json()["error"]["code"] == "fresh_passkey_required"
+    assert session_check(client, owner, "uma")["restored"] is True
 
 
 def test_logout_over_dpop_revokes_and_bad_proofs_do_not(client):

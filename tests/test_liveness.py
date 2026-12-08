@@ -34,19 +34,27 @@ def test_modified_replays_fail(owner, modify):
     assert result.verdict == "fail" and "replay" in result.flags
 
 
+def test_aligned_keyboard_match_handles_moderate_timing_noise(owner):
+    _, recordings, _ = owner
+    source = recordings[4].model_copy(update={"pointer": []})
+    history = [L.sketch(source)]
+    result = L.assess(S.jittered(source, 10, seed=17), history)
+    assert result.verdict == "fail" and "aligned_keyboard_replay" in result.flags
+
+
 def test_heavily_jittered_replay_is_not_detected(owner):
     # Documented limit: 20 ms of noise per event turns a replay into fresh synthetic input.
     _, recordings, history = owner
     assert "replay" not in L.assess(S.jittered(recordings[4], 20), history).flags
 
 
-def test_scripted_input_fails_without_any_history():
+def test_scripted_input_votes_low_without_any_history():
     result = L.assess(S.bot("constant", 1))
-    assert result.verdict == "fail"
+    assert result.verdict == "suspect"
     assert {"constant_key_hold", "constant_key_rhythm", "scripted_pointer_path"} <= set(result.flags)
 
 
-def test_superhuman_typing_fails():
+def test_superhuman_typing_is_flagged():
     keys = [{"start_ms": 10. + i * 20.3 + (i % 3), "end_ms": 10. + i * 20.3 + (i % 3) + 40 + (i % 5) * 7}
             for i in range(40)]
     recording = Recording.model_validate({"schema_version": "browser-timing-v1", "keyboard": keys, "pointer": []})
