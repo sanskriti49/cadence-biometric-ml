@@ -32,8 +32,16 @@ export async function passkeyCeremony(token, path, { body, create = false, signa
   return cadence(token, path + "/verify", { body: { ticket, credential: credential.toJSON() }, signal });
 }
 
-export async function grantFor(token, purpose, signal) {
-  return (await passkeyCeremony(token, "/step-up/" + purpose, { signal })).grant;
+/* A single-use grant for one purpose. `operation` binds it to one exact payload (see operationDigest). */
+export async function grantFor(token, purpose, signal, operation) {
+  return (await passkeyCeremony(token, "/step-up/" + purpose, { signal, body: operation ? { operation } : undefined }))
+    .grant;
+}
+
+/* base64url(SHA-256(text)): what an operation-bound grant commits to. */
+export async function operationDigest(text) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export function sessionCheck(token, signal) {

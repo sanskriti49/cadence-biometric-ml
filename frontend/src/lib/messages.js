@@ -19,6 +19,9 @@ const ERRORS = {
   database_unavailable: "Cadence can't reach its server right now. Try again in a moment.",
   session_step_up_required: "Confirm it's you with your passkey to continue.",
   fresh_evidence_required: "Confirm with your passkey to save.",
+  fresh_passkey_required: "Confirm with your passkey to save.",
+  grant_mismatch: "That confirmation was for a different change. Please try again.",
+  enrollment_rejected: "Some of that activity did not look like live typing. Keep writing and try again.",
   timeout: "The server took too long to answer. Check your connection and try again.",
 };
 
@@ -40,6 +43,11 @@ export const RESTRICTIONS = {
     title: "Let’s confirm it’s you",
     body: "Your typing and mouse movement have looked different from your saved rhythm for a while. " +
       "This can happen when someone else uses your device, or with a new keyboard or a tired hand.",
+  },
+  liveness: {
+    title: "Let’s confirm it’s you",
+    body: "Cadence saw input that did not look like live typing or pointing, such as repeated or " +
+      "machine-generated activity. Confirm with your passkey to continue.",
   },
   idle: {
     title: "Welcome back",

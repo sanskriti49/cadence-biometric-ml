@@ -39,6 +39,9 @@ class Recording(StrictModel):
     schema_version: Literal["browser-timing-v1"]
     keyboard: Annotated[list[KeyTiming], Field(max_length=384)]
     pointer: Annotated[list[Pointer], Field(max_length=1024)]
+    # Script-dispatched (untrusted) input events the page saw during the window.
+    # A non-zero count is suspicious; zero proves nothing, the client controls it.
+    untrusted_events: Annotated[int, Field(ge=0, le=100_000)] = 0
 
     @model_validator(mode="after")
     def ordered(self):

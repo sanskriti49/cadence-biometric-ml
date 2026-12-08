@@ -8,7 +8,7 @@ import Button from "../components/Button.jsx";
 import RecoveryCodes from "../components/RecoveryCodes.jsx";
 import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
-import { grantFor, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
+import { grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
 import CreatePasskey from "./cadence/CreatePasskey.jsx";
 import Locked from "./cadence/Locked.jsx";
 import Research from "./cadence/Research.jsx";
@@ -151,19 +151,30 @@ export default function CadencePage({ view }) {
     await refresh();
   }, "Your lost passkey was removed. Create a new one to continue.");
 
-  /* Saving needs a recent check. Close the current check window first; if that is not enough, ask for the passkey. */
+  /*
+   * Saving needs a passkey check in this session within the last few minutes plus a recent good check.
+   * Close the current check window first; if that is not enough, ask for the passkey with a grant bound
+   * to exactly this text, so the confirmation cannot be reused for anything else.
+   */
   const saveNote = (note) => perform(async () => {
+    const needsProof = (error) => ["fresh_evidence_required", "fresh_passkey_required"].includes(error.code);
     try {
       await cadence(token, "/note", { body: { note } });
     } catch (error) {
-      if (error.code !== "fresh_evidence_required") throw error;
-      await monitor.flush();
-      try {
-        await cadence(token, "/note", { body: { note } });
-      } catch (retry) {
-        if (retry.code !== "fresh_evidence_required") throw retry;
-        await sessionCheck(token);
-        await cadence(token, "/note", { body: { note } });
+      if (!needsProof(error)) throw error;
+      let saved = false;
+      if (error.code === "fresh_evidence_required") {
+        await monitor.flush();
+        try {
+          await cadence(token, "/note", { body: { note } });
+          saved = true;
+        } catch (retry) {
+          if (!needsProof(retry)) throw retry;
+        }
+      }
+      if (!saved) {
+        const grant = await grantFor(token, "note_write", undefined, await operationDigest(note));
+        await cadence(token, "/note", { body: { note, grant } });
       }
     }
     await refresh();

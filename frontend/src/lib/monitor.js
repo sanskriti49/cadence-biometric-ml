@@ -44,7 +44,7 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
     if (!enabled || active || target.hidden || Date.now() < retryUntil) return null;
     const started = performance.now();
     const frame = { capture: createTimingCapture(started, durationMs), started, abort: new AbortController(),
-      collecting: true, ticket: null };
+      collecting: true, ticket: null, untrusted: 0 };
     active = frame;
     frame.ticket = requestTicket(frame.abort.signal).catch((error) => {
       if (active === frame) {
@@ -66,7 +66,9 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
     frame.closedAt = performance.now();
     clearTimeout(frame.timer);
     setPhase("checking");
-    const recording = frame.capture.finish();
+    // Script-dispatched input is never recorded, only counted. The server treats a non-zero
+    // count as suspicious; a zero count proves nothing, since any client can send it.
+    const recording = { ...frame.capture.finish(), untrusted_events: frame.untrusted };
     try {
       const ticket = await frame.ticket;
       if (!ticket || active !== frame) return null;
@@ -89,7 +91,12 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
     return begin();
   }
 
+  function untrusted(event) {
+    if (event.isTrusted === false && active?.collecting) active.untrusted += 1;
+  }
+
   function keyDown(event) {
+    untrusted(event);
     if (!isTypingEvent(event) || isPrivateTarget(event.target)) return;
     current()?.capture.keyDown(event.code, performance.now());
   }
@@ -100,6 +107,7 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
   }
 
   function pointer(event) {
+    untrusted(event);
     if (!event.isTrusted || event.pointerType === "touch") return;
     const point = viewportPoint(event, view);
     if (!point) return;

@@ -8,13 +8,21 @@ per-login advisory lock and checks the session is not revoked
 * behavior: the risk policy reached "suspicious" (also stored on the account,
   so a new password sign-in stays restricted);
 * idle: no behavioral evidence and no passkey check for the idle limit;
-* account: carried over from an earlier session's behavior restriction.
+* liveness: one window failed an anti-spoofing check (scripted timing or a
+  replay of earlier windows); also stored on the account;
+* account: carried over from an earlier session's behavior or liveness restriction.
 
-Only a passkey verification clears a restriction.
+Only a passkey verification clears a restriction. Behavior alone never
+authorizes a write: saving the note needs a passkey verification in this
+session within ``passkey_max_age_seconds`` (plus fresh, liveness-passing
+evidence since), or a single-use grant bound to the exact note text.
+Profile adaptation is staged and only committed by a passkey verification
+(see ``ml.cadence.scoring.commit``).
 """
 from contextlib import contextmanager
 from datetime import timedelta
 from hashlib import sha256
+from hmac import compare_digest
 from secrets import token_urlsafe
 
 from psycopg.errors import UniqueViolation
@@ -28,6 +36,11 @@ from ml.cadence.policy import WINDOW_SECONDS
 
 CAPTURE_TICKET_SECONDS = 90
 MIN_WINDOW_SECONDS = 2
+GRANT_SECONDS = 60
+SKETCH_HISTORY = 120          # recent live windows compared against each new one
+SKETCH_RETENTION = 240        # live sketches kept per user (24 hours at most)
+MAX_CANDIDATES = 12           # staged adaptation windows per session
+RESTRICTING_REASONS = ("behavior", "liveness")
 
 
 def iso(value):
@@ -72,29 +85,31 @@ class CadenceRepository:
             raise AppError("rate_limited", "Too many requests. Wait a moment and try again.", 429)
 
     @staticmethod
-    def _issue(connection, user, purpose, seconds, challenge=None):
+    def _issue(connection, user, purpose, seconds, challenge=None, operation=None):
+        """A single-use token for one purpose, bound to this login session and its DPoP key."""
         token = token_urlsafe(32)
         connection.execute(
             """
-            INSERT INTO browser_tokens (digest, user_id, session_id, purpose, expires_at, challenge)
-            VALUES (%s, %s, %s, %s, clock_timestamp() + make_interval(secs => %s), %s)
+            INSERT INTO browser_tokens (digest, user_id, session_id, purpose, expires_at, challenge, jkt, operation)
+            VALUES (%s, %s, %s, %s, clock_timestamp() + make_interval(secs => %s), %s, %s, %s)
             ON CONFLICT (user_id, session_id, purpose) DO UPDATE SET
-              digest = excluded.digest, challenge = excluded.challenge, expires_at = excluded.expires_at
-            """, (digest(token), user.id, user.session_id, purpose, seconds, challenge))
+              digest = excluded.digest, challenge = excluded.challenge, expires_at = excluded.expires_at,
+              jkt = excluded.jkt, operation = excluded.operation
+            """, (digest(token), user.id, user.session_id, purpose, seconds, challenge, user.jkt or None, operation))
         return token
 
     @staticmethod
-    def _consume(connection, user, purpose, token):
+    def _consume(connection, user, purpose, token, *, with_operation=False):
         row = connection.execute(
             """
             DELETE FROM browser_tokens
             WHERE digest = %s AND user_id = %s AND session_id = %s AND purpose = %s
-              AND expires_at > clock_timestamp()
-            RETURNING challenge, expires_at
-            """, (digest(token), user.id, user.session_id, purpose)).fetchone()
+              AND expires_at > clock_timestamp() AND jkt IS NOT DISTINCT FROM %s
+            RETURNING challenge, expires_at, operation
+            """, (digest(token), user.id, user.session_id, purpose, user.jkt or None)).fetchone()
         if row is None:
             raise AppError("fresh_proof_required", "That request expired. Please try again.", 403)
-        return row
+        return row if with_operation else row[:2]
 
     @staticmethod
     def _require_current_key(connection, user, expected):
@@ -105,23 +120,29 @@ class CadenceRepository:
         if key != (expected,):
             raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
 
-    def issue(self, user, purpose, seconds, challenge=None, expected_key=None):
+    def issue(self, user, purpose, seconds, challenge=None, expected_key=None, operation=None):
         with self._active(user) as connection:
             self._require_current_key(connection, user, expected_key)
-            return self._issue(connection, user, purpose, seconds, challenge)
+            return self._issue(connection, user, purpose, seconds, challenge, operation)
 
-    def consume(self, user, purpose, token):
+    def consume(self, user, purpose, token, *, with_operation=False):
         with self._active(user) as connection:
-            return self._consume(connection, user, purpose, token)[0]
+            row = self._consume(connection, user, purpose, token, with_operation=with_operation)
+            return (row[0], row[2]) if with_operation else row[0]
 
-    def consume_grant(self, user, purpose, token, *, unrestricted=True):
+    def _consume_grant(self, connection, user, purpose, token, operation=None):
+        self._require_unrestricted(connection, user)
+        key, _, bound = self._consume(connection, user, "grant:" + purpose, token, with_operation=True)
+        # An operation-bound grant authorizes exactly one payload.
+        if bound is not None and (operation is None or not compare_digest(bound, operation)):
+            raise AppError("grant_mismatch", "That confirmation was for a different change. Please try again.", 403)
+        self._require_current_key(connection, user, key)
+        return key
+
+    def consume_grant(self, user, purpose, token, operation=None):
         """Burn a passkey-backed grant and return the passkey it was issued for."""
         with self._active(user) as connection:
-            if unrestricted:
-                self._require_unrestricted(connection, user)
-            key, _ = self._consume(connection, user, "grant:" + purpose, token)
-            self._require_current_key(connection, user, key)
-            return key
+            return self._consume_grant(connection, user, purpose, token, operation)
 
     # -- passkeys and recovery codes ----------------------------------------
 
@@ -179,10 +200,47 @@ class CadenceRepository:
         if row is None:
             raise AppError("passkey_changed", "Start a new passkey request.", 409)
 
-    def authorize_passkey_action(self, user, key_id, old_count, new_count, purpose):
+    def authorize_passkey_action(self, user, key_id, old_count, new_count, purpose, operation=None, adapt=None):
+        """Issue a short-lived, single-use grant for one purpose (and optionally one exact payload).
+
+        A verified passkey in an unrestricted session also counts as a session
+        verification, and commits staged adaptation (``adapt``).
+        """
         with self._active(user) as connection:
             self._update_sign_count(connection, user, key_id, old_count, new_count)
-            return self._issue(connection, user, f"grant:{purpose}", 120, key_id)
+            if not self._restriction(connection, user):
+                self._verified(connection, user, adapt)
+            return self._issue(connection, user, f"grant:{purpose}", GRANT_SECONDS, key_id, operation)
+
+    def _verified(self, connection, user, adapt=None):
+        """Record a passkey verification in an unrestricted session and commit staged adaptation."""
+        now, = connection.execute("SELECT clock_timestamp()").fetchone()
+        session = self._session(connection, user)
+        self._commit_candidates(connection, user, session["verified"], adapt)
+        self._save_session(connection, user, verified_at=now)
+        return now
+
+    def _commit_candidates(self, connection, user, since, adapt):
+        """Apply this session's candidates staged since its previous passkey verification, then drop them."""
+        rows = connection.execute(
+            """SELECT c.ciphertext FROM browser_adaptation_candidates c
+               JOIN browser_profiles p ON p.user_id = c.user_id AND p.bundle_id = c.bundle_id
+                                       AND p.revision = c.revision
+               WHERE c.user_id = %s AND c.session_id = %s AND c.bundle_id = %s
+                 AND c.received_at > COALESCE(%s::timestamptz, '-infinity')
+               ORDER BY c.id""", (user.id, user.session_id, self.model_id, since)).fetchall()
+        if rows and adapt is not None:
+            profile = connection.execute(
+                """SELECT revision, ciphertext FROM browser_profiles WHERE user_id = %s AND bundle_id = %s
+                   FOR UPDATE""", (user.id, self.model_id)).fetchone()
+            if profile is not None:
+                sealed = adapt(profile[1], [row[0] for row in rows])
+                if sealed is not None:
+                    connection.execute(
+                        "UPDATE browser_profiles SET ciphertext = %s WHERE user_id = %s AND bundle_id = %s "
+                        "AND revision = %s", (sealed, user.id, self.model_id, profile[0]))
+        connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                           (user.id, user.session_id))
 
     def rotate_passkey(self, user, previous_key, verified, codes):
         if previous_key == verified.credential_id:
@@ -237,10 +295,12 @@ class CadenceRepository:
     def _restrict(self, connection, user, reason, at=None):
         at = at or connection.execute("SELECT clock_timestamp()").fetchone()[0]
         self._save_session(connection, user, pending_since=at, restriction_reason=reason, state="suspicious")
-        if reason == "behavior":
+        if reason in RESTRICTING_REASONS:
             connection.execute(
                 "INSERT INTO browser_account_restrictions (user_id, since) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                 (user.id, at))
+        # Nothing staged before a restriction may teach the profile: it may have come from the intruder.
+        connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s", (user.id,))
         self._event(connection, user, "required", at)
         return at
 
@@ -269,6 +329,12 @@ class CadenceRepository:
         if self._restriction(connection, user):
             raise AppError("session_step_up_required", "Confirm it's you with your passkey to continue.", 403)
 
+    def _passkey_recent(self, connection, session):
+        recent, = connection.execute(
+            "SELECT %s::timestamptz > clock_timestamp() - make_interval(secs => %s)",
+            (session["verified"], self.settings.passkey_max_age_seconds)).fetchone()
+        return bool(recent)
+
     def _evidence_fresh(self, connection, user, session):
         fresh, = connection.execute(
             """SELECT %s::timestamptz > clock_timestamp() - make_interval(secs => %s) OR EXISTS (
@@ -295,6 +361,7 @@ class CadenceRepository:
                       and now - session["last_window"] < timedelta(seconds=policy.horizon_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
             fresh = profile is not None and not restriction and self._evidence_fresh(connection, user, session)
+            passkey_recent = self._passkey_recent(connection, session)
             idle_reference = max(value for value in (session["last_evidence"], session["verified"]) if value) \
                 if (session["last_evidence"] or session["verified"]) else None
             codes, = connection.execute("SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s",
@@ -306,14 +373,14 @@ class CadenceRepository:
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
             "restricted": restriction is not None, "restriction_reason": restriction,
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",
-            "evidence_fresh": fresh, "last_evidence_at": iso(idle_reference),
+            "evidence_fresh": fresh, "passkey_recent": passkey_recent, "last_evidence_at": iso(idle_reference),
             "verified_at": iso(session["verified"]),
         }
 
     def activity(self, user):
         with self._active(user) as connection:
             windows = connection.execute(
-                """SELECT w.observation, w.score, w.quality, w.received_at
+                """SELECT w.observation, w.score, w.quality, w.received_at, w.liveness
                    FROM browser_risk_windows w JOIN browser_profiles p USING (user_id, bundle_id, revision)
                    WHERE w.user_id = %s AND w.session_id = %s AND w.bundle_id = %s
                    ORDER BY w.id DESC LIMIT 10""", (user.id, user.session_id, self.model_id)).fetchall()
@@ -321,8 +388,9 @@ class CadenceRepository:
                 """SELECT outcome, recorded_at FROM browser_step_up_events
                    WHERE user_id = %s AND session_id = %s ORDER BY id DESC LIMIT 10""",
                 (user.id, user.session_id)).fetchall()
-        return {"checks": [{"observation": name, "score": score, "quality": quality, "recorded_at": iso(at)}
-                           for name, score, quality, at in windows],
+        return {"checks": [{"observation": name, "score": score, "quality": quality, "recorded_at": iso(at),
+                            "liveness": (live or {}).get("verdict")}
+                           for name, score, quality, at, live in windows],
                 "passkey_checks": [{"outcome": outcome, "recorded_at": iso(at)} for outcome, at in events]}
 
     def activity_history(self, user, days, current_session, outcome, before, limit):
@@ -371,7 +439,7 @@ class CadenceRepository:
                 "SELECT revision, ciphertext FROM browser_profiles WHERE user_id = %s AND bundle_id = %s",
                 (user.id, self.model_id)).fetchone()
 
-    def save_profile(self, user, ciphertext, count, expected_revision, digests, expected_key):
+    def save_profile(self, user, ciphertext, count, expected_revision, digests, expected_key, sketches=()):
         with self._active(user) as connection:
             self._require_unrestricted(connection, user)
             self._require_current_key(connection, user, expected_key)
@@ -390,6 +458,12 @@ class CadenceRepository:
             if row is None:
                 raise AppError("profile_changed", "Your saved rhythm changed. Reload and try again.", 409)
             self._claim_recordings(connection, user, digests)
+            connection.execute("DELETE FROM browser_replay_sketches WHERE user_id = %s AND source = 'enrollment'",
+                               (user.id,))
+            connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s", (user.id,))
+            for sealed in sketches:
+                connection.execute("INSERT INTO browser_replay_sketches (user_id, source, ciphertext) "
+                                   "VALUES (%s, 'enrollment', %s)", (user.id, sealed))
             # A fresh enrollment counts as evidence, so the idle clock starts now.
             self._save_session(connection, user, last_evidence_at=connection.execute(
                 "SELECT clock_timestamp()").fetchone()[0])
@@ -401,7 +475,8 @@ class CadenceRepository:
             self._require_current_key(connection, user, expected_key)
             connection.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user.id,))
             for table in ("browser_profiles", "browser_risk_windows", "browser_recording_digests",
-                          "browser_takeover_runs", "browser_workspace_notes"):
+                          "browser_takeover_runs", "browser_workspace_notes", "browser_replay_sketches",
+                          "browser_adaptation_candidates"):
                 connection.execute(f"DELETE FROM {table} WHERE user_id = %s", (user.id,))
 
     @staticmethod
@@ -443,10 +518,24 @@ class CadenceRepository:
                 (user.id, self.model_id)).fetchone()
             if profile is None or str(profile[0]).encode() != revision:
                 raise AppError("profile_changed", "Your saved rhythm changed during the check.", 409)
-        return *profile, started, finished
+            sketches = [row[0] for row in connection.execute(
+                """(SELECT ciphertext FROM browser_replay_sketches WHERE user_id = %s AND source = 'enrollment')
+                   UNION ALL
+                   (SELECT ciphertext FROM browser_replay_sketches
+                    WHERE user_id = %s AND source = 'live' AND received_at > clock_timestamp() - interval '24 hours'
+                    ORDER BY id DESC LIMIT %s)""", (user.id, user.id, SKETCH_HISTORY)).fetchall()]
+        return *profile, started, finished, sketches
 
     def observe(self, user, revision, window, observation, active_seconds, started, finished, policy, digests,
-                adapted=None):
+                liveness=None, sketch=None, candidate=None):
+        """Record one scored window and advance the session.
+
+        ``liveness`` is the anti-spoofing verdict. A failed check restricts at
+        once; a suspect one counts as a low score and is never fresh evidence.
+        ``candidate`` (sealed embeddings) is staged for adaptation only after a
+        passkey verification in this session and only while it stays clean.
+        """
+        verdict = (liveness or {}).get("verdict", "pass")
         with self._active(user) as connection:
             current = connection.execute(
                 "SELECT revision FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR UPDATE",
@@ -459,16 +548,28 @@ class CadenceRepository:
                     raise AppError("capture_stale", "That check overlapped an earlier one. It will try again.", 409)
             restriction = self._restriction(connection, user, session)
             self._claim_recordings(connection, user, digests)
+            if sketch is not None:
+                connection.execute("INSERT INTO browser_replay_sketches (user_id, source, ciphertext) "
+                                   "VALUES (%s, 'live', %s)", (user.id, sketch))
+                connection.execute(
+                    """DELETE FROM browser_replay_sketches WHERE user_id = %s AND source = 'live' AND id <= (
+                         SELECT id FROM browser_replay_sketches WHERE user_id = %s AND source = 'live'
+                         ORDER BY id DESC OFFSET %s LIMIT 1)""", (user.id, user.id, SKETCH_RETENTION))
             at, = connection.execute(
                 """INSERT INTO browser_risk_windows (user_id, session_id, bundle_id, revision, observation, score,
-                          received_at, captured_from, captured_until, quality, active_seconds)
-                   VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp(), %s, %s, %s, %s) RETURNING received_at""",
+                          received_at, captured_from, captured_until, quality, active_seconds, liveness)
+                   VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp(), %s, %s, %s, %s, %s) RETURNING received_at""",
                 (user.id, user.session_id, self.model_id, revision, observation, window.score, started, finished,
                  Jsonb(window.public()["quality"] | {"modalities": window.public()["modalities"]}),
-                 active_seconds)).fetchone()
+                 active_seconds, Jsonb(liveness) if liveness else None)).fetchone()
             values = {"last_window_at": at, "last_capture_end": finished, "last_revision": revision}
             if restriction:
                 state = "suspicious"
+            elif verdict == "fail":
+                state = "suspicious"
+                values["last_evidence_at"] = at
+                self._restrict(connection, user, "liveness", at)
+                restriction = "liveness"
             else:
                 prior = connection.execute(
                     """SELECT received_at, score FROM browser_risk_windows
@@ -481,20 +582,35 @@ class CadenceRepository:
                      session["verified"])).fetchall()
                 last_at = session["last_window"].timestamp() if (
                     session["last_window"] and session["last_revision"] == revision) else None
+                # A suspect window votes as a low score, whatever the model said.
+                effective = 0. if verdict == "suspect" else window.score
                 state = policy.next_state([(stamp.timestamp(), value) for stamp, value in prior], at.timestamp(),
-                                          window.score, session["state"], last_at)
+                                          effective, session["state"], last_at)
                 if observation != "insufficient":
                     values["last_evidence_at"] = at
                 if state == "suspicious":
                     self._restrict(connection, user, "behavior", at)
                     restriction = "behavior"
-                elif adapted is not None:
+                elif observation != "genuine_like" or verdict != "pass":
+                    # Anything less than clean evidence discards what this session staged.
                     connection.execute(
-                        "UPDATE browser_profiles SET ciphertext = %s WHERE user_id = %s AND bundle_id = %s "
-                        "AND revision = %s", (adapted, user.id, self.model_id, revision))
+                        "DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                        (user.id, user.session_id))
+                elif candidate is not None and session["verified"] is not None:
+                    connection.execute(
+                        """INSERT INTO browser_adaptation_candidates
+                             (user_id, session_id, bundle_id, revision, ciphertext) VALUES (%s, %s, %s, %s, %s)""",
+                        (user.id, user.session_id, self.model_id, revision, candidate))
+                    connection.execute(
+                        """DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s
+                             AND id <= (SELECT id FROM browser_adaptation_candidates
+                                        WHERE user_id = %s AND session_id = %s
+                                        ORDER BY id DESC OFFSET %s LIMIT 1)""",
+                        (user.id, user.session_id, user.id, user.session_id, MAX_CANDIDATES))
             values["state"] = state
             self._save_session(connection, user, **values)
         return {"observation": observation, "score": window.score, "quality": window.quality,
+                "liveness": (liveness or {}).get("verdict", "pass"),
                 "modalities": window.public()["modalities"], "risk": state, "active_seconds": active_seconds,
                 "restricted": restriction is not None, "restriction_reason": restriction, "recorded_at": iso(at)}
 
@@ -514,17 +630,25 @@ class CadenceRepository:
                 self._event(connection, user, "abandoned")
         return proof
 
-    def finish_session_check(self, user, verified_key=None):
+    def finish_session_check(self, user, verified_key=None, adapt=None):
         with self._active(user) as connection:
-            pending = self._session(connection, user)["pending"] is not None
+            session = self._session(connection, user)
+            pending = session["pending"] is not None
             if verified_key is None:
                 if pending:
                     self._event(connection, user, "failed")
                 return
             self._update_sign_count(connection, user, *verified_key)
+            restricted = pending or self._restriction(connection, user, session) is not None
+            if restricted:
+                # Restoring a restricted session proves the owner is back, not that the
+                # windows before the restriction were theirs: nothing staged is used.
+                connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s", (user.id,))
+                verified_at = connection.execute("SELECT clock_timestamp()").fetchone()[0]
+            else:
+                verified_at = self._verified(connection, user, adapt)
             self._save_session(connection, user, pending_since=None, restriction_reason=None,
-                               verified_at=connection.execute("SELECT clock_timestamp()").fetchone()[0],
-                               last_window_at=None, state="insufficient")
+                               verified_at=verified_at, last_window_at=None, state="insufficient")
             connection.execute("DELETE FROM browser_account_restrictions WHERE user_id = %s", (user.id,))
             connection.execute(
                 "DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s AND purpose = 'capture-live'",
@@ -534,16 +658,29 @@ class CadenceRepository:
 
     # -- the protected resource -----------------------------------------------
 
-    def note(self, user, text=None):
+    def note(self, user, text=None, grant=None):
+        """Read the note, or save it.
+
+        Saving needs either a single-use ``note_write`` grant bound to this exact
+        text, or a passkey verification in this session within
+        ``passkey_max_age_seconds`` followed by fresh, liveness-passing
+        behavioral evidence. Behavior alone never authorizes a save.
+        """
         with self._active(user) as connection:
             if not self._has_profile(connection, user):
                 raise AppError("profile_required", "Set up your rhythm first.", 409)
             self._require_unrestricted(connection, user)
-            if text is not None:
-                if not self._evidence_fresh(connection, user, self._session(connection, user)):
+            if text is not None and grant is not None:
+                self._consume_grant(connection, user, "note_write", grant, digest(text))
+            elif text is not None:
+                session = self._session(connection, user)
+                if not self._passkey_recent(connection, session):
+                    raise AppError("fresh_passkey_required", "Confirm it's you with your passkey to save.", 403)
+                if not self._evidence_fresh(connection, user, session):
                     raise AppError("fresh_evidence_required",
                                    "Cadence needs a recent check before saving. Confirm with your passkey to save now.",
                                    403)
+            if text is not None:
                 connection.execute(
                     """INSERT INTO browser_workspace_notes (user_id, note) VALUES (%s, %s)
                        ON CONFLICT (user_id) DO UPDATE SET note = excluded.note""", (user.id, text))

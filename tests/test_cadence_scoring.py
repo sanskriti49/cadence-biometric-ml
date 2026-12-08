@@ -6,8 +6,8 @@ import torch
 
 from ml.cadence.model import load_model
 from ml.cadence.scoring import (
-    DEFAULT_CONFIG, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, adapt, enroll, needs, personal_threshold,
-    quality, score,
+    DEFAULT_CONFIG, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, candidate, commit, drift, enroll, needs,
+    personal_threshold, quality, score,
 )
 from tests.behavior import window, windows
 
@@ -78,15 +78,47 @@ def test_mouse_only_window_is_still_scored(model, profile):
     assert set(result.modalities) == {"pointer"}
 
 
-def test_adaptation_is_slow_bounded_and_ignores_low_scores(model, profile):
+def test_adaptation_candidates_need_a_high_score_and_the_enrollment_anchor(model, profile):
     result = score(model, profile, window("owner", 60))
     low = type(result)(DEFAULT_CONFIG.adapt_min_score - .01, result.quality, result.modalities, result.vectors)
-    assert adapt(profile, low) == (profile, False)
+    assert candidate(profile, low) is None
     high = type(result)(.99, result.quality, result.modalities, result.vectors)
-    updated, changed = adapt(profile, high)
+    staged = candidate(profile, high)
+    assert staged and set(staged) <= {"keyboard", "pointer"}
+    # A window far from the enrollment anchor never qualifies, whatever score it was given.
+    other = score(model, profile, window("other", 61))
+    assert candidate(profile, type(other)(.99, other.quality, other.modalities, other.vectors)) is None
+
+
+def test_commit_is_slow_needs_several_candidates_and_keeps_thresholds(model, profile):
+    result = score(model, profile, window("owner", 60))
+    staged = candidate(profile, type(result)(.99, result.quality, result.modalities, result.vectors))
+    assert commit(profile, [staged] * (DEFAULT_CONFIG.adapt_min_candidates - 1)) == (profile, False)
+    updated, changed = commit(profile, [staged] * DEFAULT_CONFIG.adapt_min_candidates)
     assert changed and updated.adaptations == 1
-    assert updated.thresholds == profile.thresholds
+    assert updated.thresholds == profile.thresholds and updated.anchor == profile.anchor
     before = torch.tensor(profile.centroids["keyboard"], dtype=torch.float64)
     after = torch.tensor(updated.centroids["keyboard"], dtype=torch.float64)
     assert abs(float(after.norm()) - 1) < 1e-9
-    assert float(torch.dot(before, after)) > .99
+    assert float(torch.dot(before, after)) > .97
+
+
+def test_cumulative_drift_stays_bounded_by_the_enrollment_anchor(profile):
+    # An attacker who gets every candidate committed still cannot pull the centroid far away.
+    target = torch.zeros(len(profile.centroids["keyboard"]), dtype=torch.float64)
+    target[0] = 1.
+    hostile = {"keyboard": target.tolist()}
+    current = profile
+    for _ in range(200):
+        current, _ = commit(current, [hostile] * 6)
+    assert min(drift(current).values()) >= DEFAULT_CONFIG.max_drift_cosine - 1e-9
+    assert current.anchor == profile.anchor
+
+
+def test_v1_profiles_load_with_their_centroids_as_anchor(profile):
+    data = profile.to_dict() | {"schema": "cadence-profile-v1"}
+    data.pop("anchor")
+    loaded = Profile.from_dict(data)
+    assert loaded.anchor == loaded.centroids
+    with pytest.raises(ValueError):
+        Profile.from_dict(profile.to_dict() | {"anchor": {"keyboard": None, "pointer": None}})

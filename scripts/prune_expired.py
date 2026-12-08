@@ -1,4 +1,4 @@
-"""Delete expired Cadence records: tickets, rate limits, sessions, replay digests, used DPoP proofs and old scores."""
+"""Delete expired Cadence records: tickets, rate limits, sessions, replay digests and sketches, staged adaptation, used DPoP proofs and old scores."""
 import argparse
 import os
 from pathlib import Path
@@ -19,6 +19,12 @@ DELETIONS = {
     "step_ups": "DELETE FROM browser_step_up_events WHERE recorded_at <= now() - interval '7 days'",
     "replay_digests": """
         DELETE FROM browser_recording_digests WHERE received_at <= now() - interval '24 hours'
+    """,
+    "replay_sketches": """
+        DELETE FROM browser_replay_sketches WHERE source = 'live' AND received_at <= now() - interval '24 hours'
+    """,
+    "adaptation_candidates": """
+        DELETE FROM browser_adaptation_candidates WHERE received_at <= now() - interval '24 hours'
     """,
     "scores": """
         DELETE FROM browser_risk_windows WHERE received_at <= now() - interval '7 days'

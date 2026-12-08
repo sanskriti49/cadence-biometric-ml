@@ -96,6 +96,7 @@ class Settings:
     policy_path: str = ""
     idle_timeout_seconds: int = 600
     evidence_max_age_seconds: int = 180
+    passkey_max_age_seconds: int = 600
     inference_slots: int = 2
     inference_timeout_ms: int = 2000
     research_mode: bool = False
@@ -143,6 +144,7 @@ class Settings:
         _ranged("login_lockout_seconds", self.login_lockout_seconds, 10, 86_400)
         _ranged("idle_timeout_seconds", self.idle_timeout_seconds, 60, 7_200)
         _ranged("evidence_max_age_seconds", self.evidence_max_age_seconds, 30, 1_800)
+        _ranged("passkey_max_age_seconds", self.passkey_max_age_seconds, 60, 3_600)
         _ranged("inference_slots", self.inference_slots, 1, 8)
         _ranged("inference_timeout_ms", self.inference_timeout_ms, 50, 10_000)
         if self.environment == "production" and not self.jwt_secret_key:
@@ -200,6 +202,7 @@ class Settings:
             policy_path=env("BBA_POLICY_PATH", ""),
             idle_timeout_seconds=number("BBA_IDLE_TIMEOUT_SECONDS", "idle_timeout_seconds"),
             evidence_max_age_seconds=number("BBA_EVIDENCE_MAX_AGE_SECONDS", "evidence_max_age_seconds"),
+            passkey_max_age_seconds=number("BBA_PASSKEY_MAX_AGE_SECONDS", "passkey_max_age_seconds"),
             inference_slots=number("BBA_INFERENCE_SLOTS", "inference_slots"),
             inference_timeout_ms=number("BBA_INFERENCE_TIMEOUT_MS", "inference_timeout_ms"),
             research_mode=_parse_bool(env("BBA_RESEARCH_MODE", "false")),

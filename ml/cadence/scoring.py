@@ -31,6 +31,7 @@ inconsistent users only by a bounded amount, which protects impostor
 rejection. ``k`` and ``floor`` were selected on the KMT calibration actors
 only, never on the held-out test actors (see ``docs/ML_EVALUATION.md``).
 """
+import copy
 from dataclasses import dataclass, field
 import math
 
@@ -41,7 +42,8 @@ from ml.cadence.model import MODALITIES, extract, embed, reference, similarity
 
 MIN_ENROLL_WINDOWS = 5
 MAX_ENROLL_WINDOWS = 12
-PROFILE_SCHEMA = "cadence-profile-v1"
+PROFILE_SCHEMA = "cadence-profile-v2"
+LEGACY_SCHEMAS = ("cadence-profile-v1",)
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,12 @@ class ScoringConfig:
     weights: tuple = (("keyboard", 1.0), ("pointer", 1.0))
     adapt_rate: float = 0.05
     adapt_min_score: float = 0.75
+    # Adaptation is staged and committed only at a passkey verification
+    # (see ``candidate`` and ``commit``). These bound what one commit, and all
+    # commits together, can change.
+    adapt_min_candidates: int = 3
+    adapt_max_candidates: int = 6
+    max_drift_cosine: float = 0.97   # centroids stay within ~14 degrees of the enrollment anchor
 
     def weight(self, modality):
         return dict(self.weights)[modality]
@@ -78,27 +86,41 @@ class Profile:
     consistency: dict            # modality -> {"mean", "sd", "n"} of leave-one-out cosines
     windows: int
     adaptations: int = 0
+    anchor: dict | None = None   # modality -> enrollment centroid; never changes after enrollment
     schema: str = PROFILE_SCHEMA
 
+    def __post_init__(self):
+        if self.anchor is None:
+            self.anchor = dict(self.centroids)
+
     def to_dict(self):
-        return {"schema": self.schema, "model_id": self.model_id, "centroids": self.centroids,
-                "thresholds": self.thresholds, "consistency": self.consistency,
+        return {"schema": self.schema, "model_id": self.model_id, "centroids": copy.deepcopy(self.centroids),
+                "anchor": copy.deepcopy(self.anchor), "thresholds": dict(self.thresholds),
+                "consistency": copy.deepcopy(self.consistency),
                 "windows": self.windows, "adaptations": self.adaptations}
 
     @classmethod
     def from_dict(cls, data):
-        if data.get("schema") != PROFILE_SCHEMA:
+        schema = data.get("schema")
+        if schema not in (PROFILE_SCHEMA, *LEGACY_SCHEMAS):
             raise ValueError("unsupported profile schema")
+        # A v1 profile has no stored anchor: its current centroids become the
+        # trusted reference from now on, so earlier unbounded drift cannot grow.
         profile = cls(model_id=data["model_id"], centroids=data["centroids"], thresholds=data["thresholds"],
                       consistency=data["consistency"], windows=int(data["windows"]),
-                      adaptations=int(data.get("adaptations", 0)))
+                      adaptations=int(data.get("adaptations", 0)),
+                      anchor=data["anchor"] if schema == PROFILE_SCHEMA else None)
         for modality in MODALITIES:
             vector = profile.centroids.get(modality)
+            anchor = profile.anchor.get(modality)
+            if (vector is None) != (anchor is None):
+                raise ValueError("profile anchor does not match its centroids")
             if vector is None:
                 continue
-            tensor = torch.tensor(vector, dtype=torch.float64)
-            if not tensor.isfinite().all() or abs(float(tensor.norm()) - 1) > 1e-6:
-                raise ValueError("invalid profile centroid")
+            for item in (vector, anchor):
+                tensor = torch.tensor(item, dtype=torch.float64)
+                if not tensor.isfinite().all() or abs(float(tensor.norm()) - 1) > 1e-6:
+                    raise ValueError("invalid profile centroid")
             if not math.isfinite(profile.thresholds[modality]):
                 raise ValueError("invalid profile threshold")
         if profile.centroids.get("keyboard") is None:
@@ -211,25 +233,75 @@ def score(model, profile, recording, config=DEFAULT_CONFIG):
     return WindowScore(value, quality_of(evidence, recording), modalities, vectors)
 
 
-def adapt(profile, window, config=DEFAULT_CONFIG):
-    """Move centroids slowly toward a high-confidence genuine window.
+def candidate(profile, window, config=DEFAULT_CONFIG):
+    """Embeddings of a window that may later be used to adapt the profile, or None.
 
-    Only windows scoring at least ``adapt_min_score`` are used, the step is
-    small and the personal thresholds are unchanged, so a single window cannot
-    move the profile far and a borderline impostor cannot teach it.
+    A window qualifies only with a high score against the current centroids
+    *and* a score above the personal threshold against the enrollment anchor
+    for every enrolled stream it carries. The second test stops slow
+    "chaining", where each step is close to the previous one but far from the
+    person who enrolled. Callers must also require a passing liveness check;
+    ``commit`` then requires a passkey verification.
     """
     if window.score is None or window.score < config.adapt_min_score:
-        return profile, False
-    changed = False
-    centroids = dict(profile.centroids)
+        return None
+    vectors = {}
     for modality, vector in window.vectors.items():
-        if vector is None or centroids.get(modality) is None or modality not in window.modalities:
+        if vector is None or profile.anchor.get(modality) is None or modality not in window.modalities:
+            continue
+        anchor = torch.tensor(profile.anchor[modality], dtype=torch.float64)
+        if similarity(vector, anchor) < profile.thresholds[modality]:
+            return None
+        vectors[modality] = [round(float(value), 7) for value in vector.double()]
+    return vectors or None
+
+
+def bound_drift(vector, anchor, limit):
+    """Pull ``vector`` back toward ``anchor`` along the great circle so their cosine is at least ``limit``."""
+    cosine = float(torch.dot(vector, anchor))
+    if cosine >= limit:
+        return vector
+    angle, allowed = math.acos(max(-1., min(1., cosine))), math.acos(limit)
+    orthogonal = vector - cosine * anchor
+    if angle <= 0 or orthogonal.norm() < 1e-12:
+        return anchor
+    orthogonal = orthogonal / orthogonal.norm()
+    return math.cos(allowed) * anchor + math.sin(allowed) * orthogonal
+
+
+def commit(profile, candidates, config=DEFAULT_CONFIG):
+    """Apply staged candidates after a passkey verification. Returns ``(profile, changed)``.
+
+    At most ``adapt_max_candidates`` of the most recent candidates are used and
+    each moves a centroid by ``adapt_rate``, so one commit moves it by at most
+    30% of the way to their mean. Every centroid then stays within
+    ``max_drift_cosine`` of the enrollment anchor however many commits happen.
+    Thresholds never change.
+    """
+    candidates = [item for item in candidates if item][-config.adapt_max_candidates:]
+    if len(candidates) < config.adapt_min_candidates:
+        return profile, False
+    centroids, changed = dict(profile.centroids), False
+    for modality in MODALITIES:
+        rows = [item[modality] for item in candidates if item.get(modality) is not None]
+        if not rows or centroids.get(modality) is None:
             continue
         current = torch.tensor(centroids[modality], dtype=torch.float64)
-        moved = (1 - config.adapt_rate) * current + config.adapt_rate * vector.double()
+        anchor = torch.tensor(profile.anchor[modality], dtype=torch.float64)
+        mean = torch.nn.functional.normalize(torch.tensor(rows, dtype=torch.float64).mean(dim=0), dim=0)
+        weight = config.adapt_rate * len(rows)
+        moved = (1 - weight) * current + weight * mean
+        moved = bound_drift(moved / moved.norm(), anchor, config.max_drift_cosine)
         centroids[modality] = (moved / moved.norm()).tolist()
         changed = True
     if not changed:
         return profile, False
     return Profile(profile.model_id, centroids, profile.thresholds, profile.consistency, profile.windows,
-                   profile.adaptations + 1), True
+                   profile.adaptations + 1, profile.anchor), True
+
+
+def drift(profile):
+    """Cosine between each current centroid and its enrollment anchor."""
+    return {modality: float(torch.dot(torch.tensor(vector, dtype=torch.float64),
+                                      torch.tensor(profile.anchor[modality], dtype=torch.float64)))
+            for modality, vector in profile.centroids.items() if vector is not None}

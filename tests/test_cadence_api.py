@@ -226,12 +226,13 @@ def test_real_scoring_window_round_trip(client):
     assert len(activity["checks"]) == 1
 
 
-def test_saving_requires_fresh_evidence_or_a_passkey(client, scores):
+def test_saving_requires_a_recent_passkey_and_fresh_evidence(client, scores):
     headers = enrolled(client, "dee")
     other_session = sign_in(client, "dee")
     response = client.post("/api/v1/cadence/note", auth=other_session, json={"note": "no evidence yet"})
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "fresh_evidence_required"
+    # A password sign-in alone, with no passkey in this session, can never save.
+    assert response.json()["error"]["code"] == "fresh_passkey_required"
     assert status(client, other_session)["evidence_fresh"] is False
     assert session_check(client, other_session, "dee") == {"verified": True, "restored": False}
     post(client, other_session, "/note", {"note": "confirmed with passkey"})

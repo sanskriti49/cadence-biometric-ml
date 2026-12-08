@@ -37,14 +37,17 @@ from backend.app.repositories.cadence import CadenceRepository
 from backend.app.services.scoring import ScoringService
 from backend.app.services.vault import ProfileVault, canonical
 from ml.cadence.events import Recording, StrictModel
+from ml.cadence.liveness import assess, mutual_replay, scripted_flags, sketch
 from ml.cadence.policy import WINDOW_SECONDS
 from ml.cadence.scoring import (
-    MAX_ENROLL_WINDOWS, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, adapt, enroll, quality, score,
+    MAX_ENROLL_WINDOWS, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, candidate, commit, enroll, quality, score,
 )
 
 logger = logging.getLogger(__name__)
 Token = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_\-]{43}$")]
-Purpose = Literal["profile_write", "profile_delete", "passkey_rotate"]
+Purpose = Literal["profile_write", "profile_delete", "passkey_rotate", "note_write"]
+# Purposes whose grant must be bound to the SHA-256 of the exact payload it authorizes.
+BOUND_PURPOSES = {"note_write"}
 Authenticated = Annotated[CurrentUser, Depends(get_current_user)]
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 RECOVERY_CODES = 8
@@ -72,6 +75,11 @@ class Ticket(StrictModel):
     ticket: Token
 
 
+class StepUp(StrictModel):
+    # base64url(SHA-256(payload)) of the one operation the grant will authorize.
+    operation: Token | None = None
+
+
 class Enrollment(Grant):
     consent: Literal[True]
     expected_revision: int | None = Field(default=None, ge=1, le=2**53 - 1)
@@ -91,6 +99,7 @@ class Window(StrictModel):
 
 class Note(StrictModel):
     note: str = Field(max_length=2000, pattern=r"^[^\x00]*$")
+    grant: Token | None = None
 
 
 def recovery_codes():
@@ -166,6 +175,35 @@ class Cadence:
     def binding(self, user):
         return f"{user.id}:{self.model_id}"
 
+    def open_sketches(self, user, sealed):
+        history = []
+        for item in sealed:
+            try:
+                history.append(self.vault.open(item, f"{user.id}:sketch"))
+            except AppError:
+                continue  # a sketch from a rotated key is ignored, never trusted
+        return history
+
+    def seal_sketch(self, user, recording):
+        return self.vault.seal(f"{user.id}:sketch", sketch(recording))
+
+    def seal_candidate(self, user, vectors):
+        return self.vault.seal(f"{self.binding(user)}:candidate", vectors)
+
+    def committer(self, user):
+        """Callback for the repository: apply staged candidates to the sealed profile after a passkey check."""
+        def apply(sealed_profile, sealed_candidates):
+            profile = self.open_profile(user, sealed_profile)
+            candidates = []
+            for item in sealed_candidates:
+                try:
+                    candidates.append(self.vault.open(item, f"{self.binding(user)}:candidate"))
+                except AppError:
+                    continue
+            updated, changed = commit(profile, candidates)
+            return self.seal_profile(user, updated) if changed else None
+        return apply
+
     def open_profile(self, user, sealed):
         try:
             return Profile.from_dict(self.vault.open(sealed, self.binding(user)))
@@ -210,9 +248,11 @@ def build_router(settings, cadence):
             raise ValueError("wrong credential id")
         return verified
 
-    def authentication_options(key):
+    def authentication_options(key, operation=None):
+        # For an operation-bound grant the signed challenge also commits to the payload digest.
+        challenge = token_bytes(32) if operation is None else sha256(token_bytes(32) + operation).digest()
         return generate_authentication_options(
-            rp_id=rp_id, user_verification=uv, timeout=60_000, challenge=token_bytes(32),
+            rp_id=rp_id, user_verification=uv, timeout=60_000, challenge=challenge,
             allow_credentials=[PublicKeyCredentialDescriptor(id=key[0])])
 
     def registration_options(user, resident):
@@ -229,6 +269,7 @@ def build_router(settings, cadence):
                 "enrollment_windows": {"minimum_per_input": MIN_ENROLL_WINDOWS, "maximum": MAX_ENROLL_WINDOWS},
                 "idle_timeout_seconds": settings.idle_timeout_seconds,
                 "evidence_max_age_seconds": settings.evidence_max_age_seconds,
+                "passkey_max_age_seconds": settings.passkey_max_age_seconds,
                 "research_mode": settings.research_mode}
 
     @api.get("/activity")
@@ -280,18 +321,24 @@ def build_router(settings, cadence):
         return {"recovered": True}
 
     @api.post("/step-up/{purpose}/options")
-    def step_up_options(purpose: Purpose, user: Authenticated):
+    def step_up_options(purpose: Purpose, user: Authenticated, body: StepUp | None = None):
         store.rate(user, "step-up", 12, 300)
+        operation = base64url_to_bytes(body.operation) if body and body.operation else None
+        if (purpose in BOUND_PURPOSES) != (operation is not None):
+            raise AppError("operation_required" if operation is None else "operation_unexpected",
+                           "That confirmation must name the change it is for." if operation is None
+                           else "That confirmation does not take an operation.", 422)
         key = store.passkey(user)
         if key is None:
             raise AppError("passkey_required", "Create a passkey first.", 403)
-        options = authentication_options(key)
-        ticket = store.issue(user, f"webauthn:{purpose}", 90, options.challenge + key[0], expected_key=key[0])
+        options = authentication_options(key, operation)
+        ticket = store.issue(user, f"webauthn:{purpose}", 90, options.challenge + key[0], expected_key=key[0],
+                             operation=operation)
         return {"ticket": ticket, "options": json.loads(options_to_json(options))}
 
     @api.post("/step-up/{purpose}/verify")
     def step_up_verify(purpose: Purpose, body: Ceremony, user: Authenticated):
-        proof = store.consume(user, f"webauthn:{purpose}", body.ticket)
+        proof, operation = store.consume(user, f"webauthn:{purpose}", body.ticket, with_operation=True)
         key = store.passkey(user)
         if key is None or proof is None or key[0] != proof[32:]:
             raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
@@ -299,7 +346,8 @@ def build_router(settings, cadence):
             verified = verify_assertion(user, body.credential, proof[:32], key)
         except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
             raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
-        return {"grant": store.authorize_passkey_action(user, key[0], key[2], verified.new_sign_count, purpose)}
+        return {"grant": store.authorize_passkey_action(user, key[0], key[2], verified.new_sign_count, purpose,
+                                                        operation, cadence.committer(user))}
 
     @api.post("/passkey/rotate/options")
     def rotate_options(body: Grant, user: Authenticated):
@@ -346,7 +394,8 @@ def build_router(settings, cadence):
         except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
             store.finish_session_check(user)
             raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
-        restored = store.finish_session_check(user, (key[0], key[2], verified.new_sign_count))
+        restored = store.finish_session_check(user, (key[0], key[2], verified.new_sign_count),
+                                              cadence.committer(user))
         return {"verified": True, "restored": restored}
 
     @api.post("/session-check/abandon")
@@ -359,12 +408,20 @@ def build_router(settings, cadence):
     @api.post("/enrollment/sample")
     def enrollment_sample(body: Sample, user: Authenticated):
         store.rate(user, "enrollment-sample", 40, 300)
-        return cadence.scoring.run(lambda model: quality(model, body.recording))
+        flags = scripted_flags(body.recording, body.recording.untrusted_events)
+        return {**cadence.scoring.run(lambda model: quality(model, body.recording)),
+                "liveness": "fail" if set(flags) - {"untrusted_events"} else "suspect" if flags else "pass"}
 
     @api.post("/profile")
     def save_profile(body: Enrollment, user: Authenticated):
         key = store.consume_grant(user, "profile_write", body.grant)
         store.rate(user, "profile-write", 5, 600)
+        # Enrollment is the trusted reference, so it must pass the same anti-spoofing checks
+        # as live windows: no scripted timing, no window copied from another.
+        if any(item.verdict != "pass" for item in mutual_replay(body.recordings)):
+            raise AppError("enrollment_rejected",
+                           "Some of that activity did not look like live typing. Write a little more and try again.",
+                           422)
         try:
             profile = cadence.scoring.run(lambda model: enroll(model, body.recordings))
         except InsufficientEnrollment as exc:
@@ -372,7 +429,8 @@ def build_router(settings, cadence):
                            "Cadence needs a little more typing to learn your rhythm. Keep writing and try again.",
                            422) from exc
         revision = store.save_profile(user, cadence.seal_profile(user, profile), len(body.recordings),
-                                      body.expected_revision, digests(body.recordings), key)
+                                      body.expected_revision, digests(body.recordings), key,
+                                      [cadence.seal_sketch(user, recording) for recording in body.recordings])
         return {"revision": revision, "inputs": profile.enrolled()}
 
     @api.post("/profile/delete")
@@ -394,14 +452,21 @@ def build_router(settings, cadence):
         span = recording.span_ms()
         if span > WINDOW_SECONDS * 1000 + 250:
             raise AppError("capture_timing", "That check ran longer than a check window.", 422)
-        revision, sealed, started, finished = store.consume_capture(user, body.ticket, span)
+        revision, sealed, started, finished, sketches = store.consume_capture(user, body.ticket, span)
         profile = cadence.open_profile(user, sealed)
-        result = cadence.scoring.run(lambda model: score(model, profile, recording))
+        history = cadence.open_sketches(user, sketches)
+        result, live = cadence.scoring.run(
+            lambda model: (score(model, profile, recording), assess(recording, history, recording.untrusted_events)))
         observation = cadence.policy.observation(result.score)
-        adapted, changed = adapt(profile, result)
+        if live.verdict == "fail":
+            observation = "spoof"
+        elif live.verdict == "suspect":
+            observation = "suspicious"
+        staged = candidate(profile, result) if live.verdict == "pass" else None
         return store.observe(user, revision, result, observation, active_seconds(recording), started, finished,
-                             cadence.policy, digests([recording]),
-                             cadence.seal_profile(user, adapted) if changed else None)
+                             cadence.policy, digests([recording]), live.public(),
+                             cadence.seal_sketch(user, recording),
+                             cadence.seal_candidate(user, staged) if staged else None)
 
     # -- the protected note ------------------------------------------------------
 
@@ -411,7 +476,7 @@ def build_router(settings, cadence):
 
     @api.post("/note")
     def save_note(body: Note, user: Authenticated):
-        return store.note(user, body.note)
+        return store.note(user, body.note, body.grant)
 
     if settings.research_mode:
         from backend.app.routes.study import install_study
