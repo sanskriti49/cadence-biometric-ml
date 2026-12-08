@@ -269,7 +269,6 @@ def build_router(settings, cadence):
                 "enrollment_windows": {"minimum_per_input": MIN_ENROLL_WINDOWS, "maximum": MAX_ENROLL_WINDOWS},
                 "idle_timeout_seconds": settings.idle_timeout_seconds,
                 "evidence_max_age_seconds": settings.evidence_max_age_seconds,
-                "passkey_max_age_seconds": settings.passkey_max_age_seconds,
                 "research_mode": settings.research_mode}
 
     def without_scores(body):
@@ -333,7 +332,10 @@ def build_router(settings, cadence):
 
     @api.post("/step-up/{purpose}/options")
     def step_up_options(purpose: Purpose, user: Authenticated, body: StepUp | None = None):
-        store.rate(user, "step-up", 12, 300)
+        if purpose == "note_write":
+            store.rate(user, "note-confirmation", 30, 60, per_session=True)
+        else:
+            store.rate(user, "step-up", 12, 300, per_session=True)
         operation = base64url_to_bytes(body.operation) if body and body.operation else None
         if (purpose in BOUND_PURPOSES) != (operation is not None):
             raise AppError("operation_required" if operation is None else "operation_unexpected",
@@ -385,7 +387,7 @@ def build_router(settings, cadence):
 
     @api.post("/session-check/options")
     def session_check_options(user: Authenticated):
-        store.rate(user, "session-check", 12, 300)
+        store.rate(user, "session-check", 12, 300, per_session=True)
         key = store.passkey(user)
         if key is None:
             raise AppError("passkey_required", "Create a passkey first.", 403)
@@ -454,7 +456,7 @@ def build_router(settings, cadence):
 
     @api.post("/window/options")
     def window_options(user: Authenticated):
-        store.rate(user, "capture-ticket", 20, 60)
+        store.rate(user, "capture-ticket", 20, 60, per_session=True)
         return {"ticket": store.issue_capture(user)}
 
     @api.post("/window")
@@ -473,6 +475,8 @@ def build_router(settings, cadence):
             observation = "spoof"
         elif live.verdict == "suspect":
             observation = "suspicious"
+        elif live.verdict == "doubt":
+            observation = "insufficient"
         staged = candidate(profile, result) if live.verdict == "pass" else None
         return without_scores(store.observe(
             user, revision, result, observation, active_seconds(recording), started, finished, cadence.policy,

@@ -227,37 +227,32 @@ def test_real_scoring_window_round_trip(client):
     assert len(activity["checks"]) == 1 and "score" not in activity["checks"][0]
 
 
-def test_saving_requires_a_recent_passkey_and_fresh_evidence(client, scores):
+def test_session_verification_and_fresh_behavior_do_not_authorize_a_save(client, scores):
     headers = enrolled(client, "dee")
-    other_session = sign_in(client, "dee")
-    response = client.post("/api/v1/cadence/note", auth=other_session, json={"note": "no evidence yet"})
-    assert response.status_code == 403
-    # A password sign-in alone, with no passkey in this session, can never save.
-    assert response.json()["error"]["code"] == "fresh_passkey_required"
-    assert status(client, other_session)["evidence_fresh"] is False
-    assert session_check(client, other_session, "dee") == {"verified": True, "restored": False}
-    post(client, other_session, "/note", {"note": "confirmed with passkey"})
-    scores.value = .9
-    check(client, headers, 200)
-    assert status(client, headers)["evidence_fresh"] is True
-    assert post(client, headers, "/note", {"note": "after a good check"})["note"] == "after a good check"
+    assert session_check(client, headers, "dee") == {"verified": True, "restored": False}
+    assert status(client, headers)["evidence_fresh"] is False
+    for evidence_available in (False, True):
+        if evidence_available:
+            scores.value = .9
+            check(client, headers, 200)
+            assert status(client, headers)["evidence_fresh"] is True
+        response = client.post("/api/v1/cadence/note", auth=headers, json={"note": "protected"})
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "fresh_passkey_required"
 
 
-def test_sustained_mismatch_restricts_and_survives_a_new_sign_in(client, scores):
-    headers = enrolled(client, "eli")
+def test_sustained_mismatch_restricts_only_the_submitting_session(client, scores):
+    owner = enrolled(client, "eli")
+    other = sign_in(client, "eli")
     scores.value = .05
-    states = [check(client, headers, seed)["risk"] for seed in range(300, 303)]
+    states = [check(client, other, seed)["risk"] for seed in range(300, 303)]
     assert states[-1] == "suspicious"
-    body = status(client, headers)
+    body = status(client, other)
     assert body["restricted"] and body["restriction_reason"] == "behavior"
-    assert client.get("/api/v1/cadence/note", auth=headers).status_code == 403
-    fresh = sign_in(client, "eli")
-    again = status(client, fresh)
-    assert again["restricted"] and again["restriction_reason"] == "account"
-    assert session_check(client, fresh, "eli")["restored"] is True
-    assert status(client, fresh)["restricted"] is False
-    assert client.get("/api/v1/cadence/note", auth=fresh).status_code == 200
-    assert status(client, sign_in(client, "eli"))["restricted"] is False
+    assert client.get("/api/v1/cadence/note", auth=other).status_code == 403
+    assert not status(client, owner)["restricted"]
+    assert session_check(client, other, "eli")["restored"] is True
+    assert not status(client, other)["restricted"]
 
 
 def test_a_single_low_window_does_not_restrict(client, scores):

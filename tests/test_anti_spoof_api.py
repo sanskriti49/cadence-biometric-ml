@@ -6,11 +6,21 @@ exact and modified replays, scripted input, injected events and profile
 poisoning. WebAuthn signature checks are stubbed as in test_cadence_api.py.
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+import json
 import random
+from secrets import token_bytes
+from threading import Barrier
 
+import cbor2
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 import psycopg
 import pytest
+from webauthn import verify_authentication_response, verify_registration_response
+
+import backend.app.routes.cadence as cadence_routes
 
 from ml.cadence.events import Recording
 from tests.test_cadence_api import (  # noqa: F401 - fixtures
@@ -97,15 +107,16 @@ def test_good_behavior_alone_never_saves_the_note(client, scores):
     assert response.status_code == 403 and response.json()["error"]["code"] == "fresh_passkey_required"
 
 
-def test_stale_passkey_verification_is_not_reused(client, scores):
+def test_cached_passkey_verification_never_authorizes_a_save(client, scores):
     headers = enrolled(client, "bea")
     scores.value = .95
-    submit(client, headers, dense(20))
-    assert post(client, headers, "/note", {"note": "within the passkey window"})["note"]
-    sql("UPDATE browser_live_sessions SET verified_at = verified_at - interval '11 minutes'")
-    submit(client, headers, dense(21))
-    response = client.post(NOTE, auth=headers, json={"note": "after it expired"})
-    assert response.json()["error"]["code"] == "fresh_passkey_required"
+    for minutes in (0, 4, 11):
+        sql("UPDATE browser_live_sessions SET verified_at = clock_timestamp() - make_interval(mins => %s) - interval '1 second'",
+            minutes)
+        submit(client, headers, dense(20 + minutes))
+        response = client.post(NOTE, auth=headers, json={"note": "protected"})
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "fresh_passkey_required"
 
 
 def test_note_grant_is_bound_to_text_session_and_single_use(client):
@@ -114,13 +125,95 @@ def test_note_grant_is_bound_to_text_session_and_single_use(client):
     token = note_grant(client, headers, "cid", "exact text")
     wrong = client.post(NOTE, auth=headers, json={"note": "different text", "grant": token})
     assert wrong.status_code == 403 and wrong.json()["error"]["code"] == "grant_mismatch"
-    token = note_grant(client, headers, "cid", "exact text")
     other = sign_in(client, "cid")
     stolen = client.post(NOTE, auth=other, json={"note": "exact text", "grant": token})
     assert stolen.status_code == 403
     assert post(client, headers, "/note", {"note": "exact text", "grant": token})["note"] == "exact text"
     reused = client.post(NOTE, auth=headers, json={"note": "exact text", "grant": token})
     assert reused.status_code == 403 and reused.json()["error"]["code"] == "fresh_proof_required"
+
+
+def test_note_confirmation_checks_real_signature_and_user_verification(client, monkeypatch):
+    # Software authenticator fixture. Registration and assertions go through the production verifier.
+    monkeypatch.setattr(cadence_routes, "verify_registration_response", verify_registration_response)
+    monkeypatch.setattr(cadence_routes, "verify_authentication_response", verify_authentication_response)
+    headers = account(client, "signed-note")
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public = private_key.public_key().public_numbers()
+    cose = cbor2.dumps({1: 2, 3: -7, -1: 1, -2: public.x.to_bytes(32, "big"), -3: public.y.to_bytes(32, "big")})
+    identity = token_bytes(32)
+    credential = {"id": b64(identity), "rawId": b64(identity), "type": "public-key"}
+    rp_hash = sha256(b"localhost").digest()
+
+    def client_data(kind, request):
+        return json.dumps({"type": kind, "challenge": request["options"]["challenge"],
+                           "origin": "http://localhost:5173"}).encode()
+
+    def assertion(request, *, flags=0x05, count=1, signing_key=private_key):
+        data = client_data("webauthn.get", request)
+        auth_data = rp_hash + bytes([flags]) + count.to_bytes(4, "big")
+        signature = signing_key.sign(auth_data + sha256(data).digest(), ec.ECDSA(hashes.SHA256()))
+        return {"ticket": request["ticket"], "credential": credential | {"response": {
+            "clientDataJSON": b64(data), "authenticatorData": b64(auth_data), "signature": b64(signature),
+        }}}
+
+    request = post(client, headers, "/passkey/options", {"password": PASSWORD})
+    auth_data = rp_hash + bytes([0x45]) + bytes(4 + 16) + len(identity).to_bytes(2, "big") + identity + cose
+    attestation = cbor2.dumps({"fmt": "none", "authData": auth_data, "attStmt": {}})
+    post(client, headers, "/passkey/verify", {"ticket": request["ticket"], "credential": credential | {
+        "response": {"clientDataJSON": b64(client_data("webauthn.create", request)),
+                     "attestationObject": b64(attestation)},
+    }})
+
+    request = post(client, headers, "/step-up/profile_write/options")
+    token = post(client, headers, "/step-up/profile_write/verify", assertion(request))["grant"]
+    post(client, headers, "/profile", {"recordings": [dense(seed) for seed in range(6)], "grant": token,
+                                       "consent": True})
+    text = "Signed note"
+    options = "/step-up/note_write/options"
+    verify = "/step-up/note_write/verify"
+    operation = {"operation": b64(sha256(text.encode()).digest())}
+    request = post(client, headers, options, operation)
+    assert request["options"]["userVerification"] == "required"
+    no_uv = post(client, headers, verify, assertion(request, flags=0x01, count=2), status=403)
+    assert no_uv["error"]["code"] == "invalid_passkey"
+    request = post(client, headers, options, operation)
+    wrong_key = ec.generate_private_key(ec.SECP256R1())
+    bad_signature = post(client, headers, verify, assertion(request, count=2, signing_key=wrong_key), status=403)
+    assert bad_signature["error"]["code"] == "invalid_passkey"
+    request = post(client, headers, options, operation)
+    token = post(client, headers, verify, assertion(request, count=2))["grant"]
+    assert post(client, headers, "/note", {"note": text, "grant": token}) == {"note": text}
+
+
+def test_concurrent_requests_consume_one_confirmation_once(client):
+    headers = enrolled(client, "concurrent")
+    text = "Exact note"
+    token = note_grant(client, headers, "concurrent", text)
+    start = Barrier(2, timeout=5)
+
+    def save():
+        start.wait()
+        return client.post(NOTE, auth=headers, json={"note": text, "grant": token})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(save) for _ in range(2)]
+        replies = sorted((request.result() for request in requests), key=lambda reply: reply.status_code)
+    assert [reply.status_code for reply in replies] == [200, 403]
+    assert replies[1].json()["error"]["code"] == "fresh_proof_required"
+    assert client.get(NOTE, auth=headers).json() == {"note": text}
+
+
+def test_note_confirmation_preserves_existing_capture_ticket(client, scores):
+    headers = enrolled(client, "uninterrupted")
+    scores.value = .95
+    ticket = post(client, headers, "/window/options")["ticket"]
+    verified = status(client, headers)["verified_at"]
+    token = note_grant(client, headers, "uninterrupted", "")
+    assert status(client, headers)["verified_at"] == verified
+    assert post(client, headers, "/note", {"note": "", "grant": token}) == {"note": ""}
+    result = post(client, headers, "/window", {"ticket": ticket, "consent": True, "recording": dense(900)})
+    assert result["observation"] == "genuine_like"
 
 
 def test_grants_cannot_change_purpose_or_skip_the_operation(client):
@@ -151,6 +244,9 @@ def test_restricted_session_cannot_use_a_grant(client, scores):
     assert status(client, headers)["restricted"]
     response = client.post(NOTE, auth=headers, json={"note": "while restricted", "grant": token})
     assert response.status_code == 403 and response.json()["error"]["code"] == "session_step_up_required"
+    assert session_check(client, headers, "fin")["restored"] is True
+    response = client.post(NOTE, auth=headers, json={"note": "while restricted", "grant": token})
+    assert response.status_code == 403 and response.json()["error"]["code"] == "fresh_proof_required"
 
 
 # -- liveness: replay, scripted and injected input ------------------------------------
@@ -164,7 +260,7 @@ def test_exact_replay_is_refused_and_modified_replay_restricts(client, scores):
     result = submit(client, headers, shifted(original))
     assert result["observation"] == "spoof" and result["liveness"] == "fail"
     assert result["restricted"] and result["restriction_reason"] == "liveness"
-    assert status(client, sign_in(client, "gus"))["restriction_reason"] == "account"
+    assert not status(client, sign_in(client, "gus"))["restricted"]
 
 
 def test_replay_of_an_enrollment_window_restricts(client, scores):
@@ -174,11 +270,16 @@ def test_replay_of_an_enrollment_window_restricts(client, scores):
     assert result["restricted"] and result["restriction_reason"] == "liveness"
 
 
-def test_scripted_constant_timing_restricts_even_with_a_perfect_score(client, scores):
+def test_scripted_timing_needs_repeated_votes_even_with_a_perfect_score(client, scores):
     headers = enrolled(client, "ida")
     scores.value = .99
-    result = submit(client, headers, dense(50, constant=True))
-    assert result["liveness"] == "fail" and result["restriction_reason"] == "liveness"
+    for seed in range(50, 53):
+        recording = dense(seed, constant=True)
+        recording["keyboard"] = recording["keyboard"][:seed - 33]
+        result = submit(client, headers, recording)
+        assert result["liveness"] == "suspect"
+        assert result["restricted"] is (seed == 52)
+    assert result["restriction_reason"] == "behavior"
 
 
 def test_injected_events_are_never_fresh_evidence(client, scores):
@@ -186,9 +287,7 @@ def test_injected_events_are_never_fresh_evidence(client, scores):
     scores.value = .95
     result = submit(client, headers, {**dense(60), "untrusted_events": 3})
     assert result["observation"] == "suspicious" and result["liveness"] == "suspect"
-    sql("UPDATE browser_live_sessions SET verified_at = verified_at - interval '5 minutes'")
-    response = client.post(NOTE, auth=headers, json={"note": "x"})
-    assert response.json()["error"]["code"] == "fresh_evidence_required"
+    assert not status(client, headers)["evidence_fresh"]
 
 
 def test_enrollment_with_copied_windows_is_rejected(client):
@@ -249,3 +348,21 @@ def test_a_suspicious_window_discards_the_session_candidates(client, scores):
     scores.value = .05
     submit(client, headers, dense(104, "other"))
     assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def test_another_session_restriction_leaves_owner_candidates_and_note_confirmation_intact(client, scores):
+    owner = enrolled(client, "independent")
+    other = sign_in(client, "independent")
+    scores.value = .95
+    for seed in range(200, 204):
+        assert submit(client, owner, dense(seed))["observation"] == "genuine_like"
+    staged = sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0]
+    assert staged >= 3
+    text = "Owner's note"
+    token = note_grant(client, owner, "independent", text)
+    scores.value = .05
+    for seed in range(204, 207):
+        result = submit(client, other, dense(seed, "other"))
+    assert result["restricted"] and not status(client, owner)["restricted"]
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == staged
+    assert post(client, owner, "/note", {"note": text, "grant": token}) == {"note": text}

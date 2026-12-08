@@ -135,9 +135,9 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
             }} />
           <div className="cx-note-footer">
             <span className="cx-note-feedback" role="status">
-              {saved ? "Saved." : loaded && draft !== savedNote ? "Unsaved changes" : !loaded && !error ? "Opening your note…" : ""}
+              {saved && savedNote === draft ? "Saved." : loaded && draft !== savedNote ? "Unsaved changes" : !loaded && !error ? "Opening your note…" : ""}
             </span>
-            <Button variant="primary" className="cx-button--save" disabled={!loaded || busy} onClick={async () => {
+            <Button variant="primary" className="cx-button--save" disabled={!loaded || busy || draft === savedNote} onClick={async () => {
               setError("");
               setSaved(false);
               if (await onSave(draft)) {

@@ -2,7 +2,7 @@
 
 A password proves who signed in, not who is using the session ten minutes later. Cadence keeps checking. It learns the rhythm of a person's typing and mouse movement, scores every 15 seconds of activity against it, and asks for that person's passkey when the rhythm stops matching or the session sits idle.
 
-- **Behavior is the trigger, the passkey is the proof.** No score unlocks anything on its own. Saving needs a passkey check in this session within 10 minutes, or a one-time confirmation bound to the exact text.
+- **Protected saves require your passkey.** Every changed note needs a one-time confirmation tied to its exact text. Rhythm monitoring runs while you edit.
 - **Spoofed input is checked, not trusted.** The server restricts on replayed windows (including shifted, rescaled, spliced or lightly jittered copies) and machine-regular timing, and only the passkey can commit changes to a learned rhythm, within a fixed bound. See [anti-spoofing](docs/ANTI_SPOOFING.md) for what this stops and what it does not.
 - **Fails closed.** Protection cannot be paused. An idle session is restricted. Saving needs a recent check or a passkey. Signing in again does not clear a restriction.
 - **A copied token is useless elsewhere.** Every session is bound to a non-extractable key in the browser (DPoP, RFC 9449), and every request is signed with it. This stops token theft. It does not stop someone at the owner's own keyboard (that is what the behavioral check is for) or malicious code running inside the page.

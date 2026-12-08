@@ -1,0 +1,88 @@
+{
+  "split": "test",
+  "split_seed": 2026,
+  "dataset_sha256": "152e34fbfad2a1b5b31b3a9e9c31fcce4a367ea19659e9b7d7bf3d448966dcc9",
+  "model": "models\\browser-human-kmt",
+  "protocol": "KMT true_data; trials 1–5 enroll; trials 6–10 probe; shared enrolled cohort",
+  "results": {
+    "actors": 16,
+    "insufficient_model_enrollment": 2,
+    "paired_profiles": 14,
+    "enrollment_liveness_rejected": {
+      "hardened": 0,
+      "current": 0
+    },
+    "genuine_flags": {},
+    "rank_metrics_model_only": {
+      "genuine_windows": 231,
+      "impostor_windows": 3577,
+      "coverage": 0.8634920634920635,
+      "auc": 0.8600558885714044,
+      "eer": 0.21201531671198992,
+      "genuine_flagged_suspicious": 0.03463203463203463,
+      "impostor_flagged_suspicious": 0.5770198490355046,
+      "impostor_accepted_genuine_like": 0.26195135588481966,
+      "false_reject_rate_at_personal_threshold": 0.1645021645021645
+    },
+    "modes": {
+      "original": {
+        "genuine_windows": 249,
+        "genuine_sessions": 14,
+        "model_scored_genuine_windows": 231,
+        "genuine_liveness_failures": 0,
+        "genuine_liveness_low_votes": 0,
+        "genuine_liveness_abstentions": 0,
+        "genuine_flagged_windows": 8,
+        "genuine_restrictions": 0,
+        "takeovers": 182,
+        "takeovers_detected": 134,
+        "median_takeover_detection_seconds": 45.0
+      },
+      "hardened": {
+        "genuine_windows": 249,
+        "genuine_sessions": 14,
+        "model_scored_genuine_windows": 231,
+        "genuine_liveness_failures": 0,
+        "genuine_liveness_low_votes": 0,
+        "genuine_liveness_abstentions": 0,
+        "genuine_flagged_windows": 8,
+        "genuine_restrictions": 0,
+        "takeovers": 182,
+        "takeovers_detected": 134,
+        "median_takeover_detection_seconds": 45.0
+      },
+      "current": {
+        "genuine_windows": 249,
+        "genuine_sessions": 14,
+        "model_scored_genuine_windows": 231,
+        "genuine_liveness_failures": 0,
+        "genuine_liveness_low_votes": 0,
+        "genuine_liveness_abstentions": 0,
+        "genuine_flagged_windows": 8,
+        "genuine_restrictions": 0,
+        "takeovers": 182,
+        "takeovers_detected": 134,
+        "median_takeover_detection_seconds": 45.0
+      }
+    },
+    "synthetic_keyboard_replays": {
+      "5": {
+        "windows": 25,
+        "hardened_replays_detected": 1,
+        "current_replays_detected": 25
+      },
+      "10": {
+        "windows": 25,
+        "hardened_replays_detected": 0,
+        "current_replays_detected": 24
+      },
+      "20": {
+        "windows": 25,
+        "hardened_replays_detected": 0,
+        "current_replays_detected": 0
+      }
+    },
+    "all_enrollment_and_probe_windows": 752,
+    "windows_with_recorded_pointer": 625
+  }
+}

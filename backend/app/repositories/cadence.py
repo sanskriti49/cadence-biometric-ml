@@ -5,17 +5,13 @@ per-login advisory lock and checks the session is not revoked
 (``session_guard.assert_active``). Restriction rules follow
 ``docs/THREAT_MODEL.md``:
 
-* behavior: the risk policy reached "suspicious" (also stored on the account,
-  so a new password sign-in stays restricted);
+* behavior: accumulated low-confidence input;
 * idle: no behavioral evidence and no passkey check for the idle limit;
-* liveness: one window failed an anti-spoofing check (scripted timing or a
-  replay of earlier windows); also stored on the account;
-* account: carried over from an earlier session's behavior or liveness restriction.
+* liveness: a high-confidence replay matches earlier windows.
 
-Only a passkey verification clears a restriction. Behavior alone never
-authorizes a write: saving the note needs a passkey verification in this
-session within ``passkey_max_age_seconds`` (plus fresh, liveness-passing
-evidence since), or a single-use grant bound to the exact note text.
+Restrictions apply to the submitting login. A verified passkey clears a
+restriction. Saving the note requires a single-use WebAuthn grant bound to
+the exact note text.
 Profile adaptation is staged and only committed by a passkey verification
 (see ``ml.cadence.scoring.commit``).
 """
@@ -40,7 +36,6 @@ GRANT_SECONDS = 60
 SKETCH_HISTORY = 120          # recent live windows compared against each new one
 SKETCH_RETENTION = 240        # live sketches kept per user (24 hours at most)
 MAX_CANDIDATES = 12           # staged adaptation windows per session
-RESTRICTING_REASONS = ("behavior", "liveness")
 
 
 def iso(value):
@@ -68,7 +63,9 @@ class CadenceRepository:
 
     # -- rate limits and single-use tickets ---------------------------------
 
-    def rate(self, user, scope, count, seconds):
+    def rate(self, user, scope, count, seconds, *, per_session=False):
+        if per_session:
+            scope = f"{scope}:{user.session_id}"
         with self.pool.connection() as connection:
             row = connection.execute(
                 """
@@ -122,6 +119,8 @@ class CadenceRepository:
 
     def issue(self, user, purpose, seconds, challenge=None, expected_key=None, operation=None):
         with self._active(user) as connection:
+            if purpose == "webauthn:note_write":
+                self._require_unrestricted(connection, user)
             self._require_current_key(connection, user, expected_key)
             return self._issue(connection, user, purpose, seconds, challenge, operation)
 
@@ -134,7 +133,8 @@ class CadenceRepository:
         self._require_unrestricted(connection, user)
         key, _, bound = self._consume(connection, user, "grant:" + purpose, token, with_operation=True)
         # An operation-bound grant authorizes exactly one payload.
-        if bound is not None and (operation is None or not compare_digest(bound, operation)):
+        if (bound is None) != (operation is None) or (
+                bound is not None and not compare_digest(bound, operation)):
             raise AppError("grant_mismatch", "That confirmation was for a different change. Please try again.", 403)
         self._require_current_key(connection, user, key)
         return key
@@ -203,12 +203,13 @@ class CadenceRepository:
     def authorize_passkey_action(self, user, key_id, old_count, new_count, purpose, operation=None, adapt=None):
         """Issue a short-lived, single-use grant for one purpose (and optionally one exact payload).
 
-        A verified passkey in an unrestricted session also counts as a session
-        verification, and commits staged adaptation (``adapt``).
+        Note confirmations leave the capture clock and pending risk votes intact.
+        Other passkey actions also verify the session and can apply staged adaptation.
         """
         with self._active(user) as connection:
+            self._require_unrestricted(connection, user)
             self._update_sign_count(connection, user, key_id, old_count, new_count)
-            if not self._restriction(connection, user):
+            if purpose != "note_write":
                 self._verified(connection, user, adapt)
             return self._issue(connection, user, f"grant:{purpose}", GRANT_SECONDS, key_id, operation)
 
@@ -295,12 +296,11 @@ class CadenceRepository:
     def _restrict(self, connection, user, reason, at=None):
         at = at or connection.execute("SELECT clock_timestamp()").fetchone()[0]
         self._save_session(connection, user, pending_since=at, restriction_reason=reason, state="suspicious")
-        if reason in RESTRICTING_REASONS:
-            connection.execute(
-                "INSERT INTO browser_account_restrictions (user_id, since) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (user.id, at))
-        # Nothing staged before a restriction may teach the profile: it may have come from the intruder.
-        connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s", (user.id,))
+        connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                           (user.id, user.session_id))
+        connection.execute(
+            """DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s
+               AND purpose IN ('grant:note_write', 'webauthn:note_write')""", (user.id, user.session_id))
         self._event(connection, user, "required", at)
         return at
 
@@ -311,10 +311,6 @@ class CadenceRepository:
             return session["reason"] or "behavior"
         if not self._has_profile(connection, user):
             return None
-        if connection.execute("SELECT 1 FROM browser_account_restrictions WHERE user_id = %s",
-                              (user.id,)).fetchone():
-            self._restrict(connection, user, "account")
-            return "account"
         idle, = connection.execute(
             """SELECT GREATEST(%s::timestamptz, %s::timestamptz, to_timestamp(%s))
                       < clock_timestamp() - make_interval(secs => %s)""",
@@ -329,23 +325,16 @@ class CadenceRepository:
         if self._restriction(connection, user):
             raise AppError("session_step_up_required", "Confirm it's you with your passkey to continue.", 403)
 
-    def _passkey_recent(self, connection, session):
-        recent, = connection.execute(
-            "SELECT %s::timestamptz > clock_timestamp() - make_interval(secs => %s)",
-            (session["verified"], self.settings.passkey_max_age_seconds)).fetchone()
-        return bool(recent)
-
     def _evidence_fresh(self, connection, user, session):
         fresh, = connection.execute(
-            """SELECT %s::timestamptz > clock_timestamp() - make_interval(secs => %s) OR EXISTS (
+            """SELECT EXISTS (
                  SELECT 1 FROM browser_risk_windows
                  WHERE user_id = %s AND session_id = %s AND bundle_id = %s
                    AND observation IN ('genuine_like', 'uncertain')
                    AND COALESCE(liveness->>'verdict', 'pass') = 'pass'
                    AND received_at > clock_timestamp() - make_interval(secs => %s)
                    AND received_at > COALESCE(%s::timestamptz, '-infinity'))""",
-            (session["verified"], self.settings.evidence_max_age_seconds, user.id, user.session_id, self.model_id,
-             self.settings.evidence_max_age_seconds, session["verified"])).fetchone()
+            (user.id, user.session_id, self.model_id, self.settings.evidence_max_age_seconds, session["verified"])).fetchone()
         return bool(fresh)
 
     # -- status and activity --------------------------------------------------
@@ -362,7 +351,6 @@ class CadenceRepository:
                       and now - session["last_window"] < timedelta(seconds=policy.horizon_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
             fresh = profile is not None and not restriction and self._evidence_fresh(connection, user, session)
-            passkey_recent = self._passkey_recent(connection, session)
             idle_reference = max(value for value in (session["last_evidence"], session["verified"]) if value) \
                 if (session["last_evidence"] or session["verified"]) else None
             codes, = connection.execute("SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s",
@@ -374,7 +362,7 @@ class CadenceRepository:
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
             "restricted": restriction is not None, "restriction_reason": restriction,
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",
-            "evidence_fresh": fresh, "passkey_recent": passkey_recent, "last_evidence_at": iso(idle_reference),
+            "evidence_fresh": fresh, "last_evidence_at": iso(idle_reference),
             "verified_at": iso(session["verified"]),
         }
 
@@ -524,7 +512,8 @@ class CadenceRepository:
                    UNION ALL
                    (SELECT ciphertext FROM browser_replay_sketches
                     WHERE user_id = %s AND source = 'live' AND received_at > clock_timestamp() - interval '24 hours'
-                    ORDER BY id DESC LIMIT %s)""", (user.id, user.id, SKETCH_HISTORY)).fetchall()]
+                      AND (session_id IS NULL OR session_id = %s)
+                    ORDER BY id DESC LIMIT %s)""", (user.id, user.id, user.session_id, SKETCH_HISTORY)).fetchall()]
         return *profile, started, finished, sketches
 
     def observe(self, user, revision, window, observation, active_seconds, started, finished, policy, digests,
@@ -537,6 +526,7 @@ class CadenceRepository:
         passkey verification in this session and only while it stays clean.
         """
         verdict = (liveness or {}).get("verdict", "pass")
+        effective = 0. if verdict == "suspect" else None if verdict == "doubt" else window.score
         with self._active(user) as connection:
             current = connection.execute(
                 "SELECT revision FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR UPDATE",
@@ -549,18 +539,25 @@ class CadenceRepository:
                     raise AppError("capture_stale", "That check overlapped an earlier one. It will try again.", 409)
             restriction = self._restriction(connection, user, session)
             self._claim_recordings(connection, user, digests)
-            if sketch is not None:
-                connection.execute("INSERT INTO browser_replay_sketches (user_id, source, ciphertext) "
-                                   "VALUES (%s, 'live', %s)", (user.id, sketch))
+            if sketch is not None and verdict == "pass" and not restriction:
+                # Password-only sessions can recognize their own past windows. Only clean
+                # windows from a verified session enter the shared replay history.
+                partition = None if session["verified"] and observation == "genuine_like" else user.session_id
                 connection.execute(
-                    """DELETE FROM browser_replay_sketches WHERE user_id = %s AND source = 'live' AND id <= (
+                    """INSERT INTO browser_replay_sketches (user_id, source, ciphertext, session_id)
+                       VALUES (%s, 'live', %s, %s)""", (user.id, sketch, partition))
+                connection.execute(
+                    """DELETE FROM browser_replay_sketches WHERE user_id = %s AND source = 'live'
+                         AND (session_id IS NULL) = %s AND id <= (
                          SELECT id FROM browser_replay_sketches WHERE user_id = %s AND source = 'live'
-                         ORDER BY id DESC OFFSET %s LIMIT 1)""", (user.id, user.id, SKETCH_RETENTION))
+                           AND (session_id IS NULL) = %s
+                         ORDER BY id DESC OFFSET %s LIMIT 1)""",
+                    (user.id, partition is None, user.id, partition is None, SKETCH_RETENTION // 2))
             at, = connection.execute(
                 """INSERT INTO browser_risk_windows (user_id, session_id, bundle_id, revision, observation, score,
                           received_at, captured_from, captured_until, quality, active_seconds, liveness)
                    VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp(), %s, %s, %s, %s, %s) RETURNING received_at""",
-                (user.id, user.session_id, self.model_id, revision, observation, window.score, started, finished,
+                (user.id, user.session_id, self.model_id, revision, observation, effective, started, finished,
                  Jsonb(window.public()["quality"] | {"modalities": window.public()["modalities"]}),
                  active_seconds, Jsonb(liveness) if liveness else None)).fetchone()
             values = {"last_window_at": at, "last_capture_end": finished, "last_revision": revision}
@@ -583,11 +580,9 @@ class CadenceRepository:
                      session["verified"])).fetchall()
                 last_at = session["last_window"].timestamp() if (
                     session["last_window"] and session["last_revision"] == revision) else None
-                # A suspect window votes as a low score, whatever the model said.
-                effective = 0. if verdict == "suspect" else window.score
                 state = policy.next_state([(stamp.timestamp(), value) for stamp, value in prior], at.timestamp(),
                                           effective, session["state"], last_at)
-                if observation != "insufficient":
+                if effective is not None and verdict == "pass":
                     values["last_evidence_at"] = at
                 if state == "suspicious":
                     self._restrict(connection, user, "behavior", at)
@@ -644,13 +639,13 @@ class CadenceRepository:
             if restricted:
                 # Restoring a restricted session proves the owner is back, not that the
                 # windows before the restriction were theirs: nothing staged is used.
-                connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s", (user.id,))
+                connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                                   (user.id, user.session_id))
                 verified_at = connection.execute("SELECT clock_timestamp()").fetchone()[0]
             else:
                 verified_at = self._verified(connection, user, adapt)
             self._save_session(connection, user, pending_since=None, restriction_reason=None,
                                verified_at=verified_at, last_window_at=None, state="insufficient")
-            connection.execute("DELETE FROM browser_account_restrictions WHERE user_id = %s", (user.id,))
             connection.execute(
                 "DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s AND purpose = 'capture-live'",
                 (user.id, user.session_id))
@@ -660,28 +655,21 @@ class CadenceRepository:
     # -- the protected resource -----------------------------------------------
 
     def note(self, user, text=None, grant=None):
-        """Read the note, or save it.
-
-        Saving needs either a single-use ``note_write`` grant bound to this exact
-        text, or a passkey verification in this session within
-        ``passkey_max_age_seconds`` followed by fresh, liveness-passing
-        behavioral evidence. Behavior alone never authorizes a save.
-        """
+        """Read the note, or atomically consume its confirmation and save it."""
         with self._active(user) as connection:
-            if not self._has_profile(connection, user):
-                raise AppError("profile_required", "Set up your rhythm first.", 409)
-            self._require_unrestricted(connection, user)
-            if text is not None and grant is not None:
-                self._consume_grant(connection, user, "note_write", grant, digest(text))
-            elif text is not None:
-                session = self._session(connection, user)
-                if not self._passkey_recent(connection, session):
+            if text is None:
+                if not self._has_profile(connection, user):
+                    raise AppError("profile_required", "Set up your rhythm first.", 409)
+                self._require_unrestricted(connection, user)
+            else:
+                if grant is None:
                     raise AppError("fresh_passkey_required", "Confirm it's you with your passkey to save.", 403)
-                if not self._evidence_fresh(connection, user, session):
-                    raise AppError("fresh_evidence_required",
-                                   "Cadence needs a recent check before saving. Confirm with your passkey to save now.",
-                                   403)
-            if text is not None:
+                self._consume_grant(connection, user, "note_write", grant, digest(text))
+                profile = connection.execute(
+                    "SELECT 1 FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR SHARE",
+                    (user.id, self.model_id)).fetchone()
+                if profile is None:
+                    raise AppError("profile_required", "Set up your rhythm first.", 409)
                 connection.execute(
                     """INSERT INTO browser_workspace_notes (user_id, note) VALUES (%s, %s)
                        ON CONFLICT (user_id) DO UPDATE SET note = excluded.note""", (user.id, text))

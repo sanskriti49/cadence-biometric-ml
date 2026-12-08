@@ -151,33 +151,9 @@ export default function CadencePage({ view }) {
     await refresh();
   }, "Your lost passkey was removed. Create a new one to continue.");
 
-  /*
-   * Saving needs a passkey check in this session within the last few minutes plus a recent good check.
-   * Close the current check window first; if that is not enough, ask for the passkey with a grant bound
-   * to exactly this text, so the confirmation cannot be reused for anything else.
-   */
   const saveNote = (note) => perform(async () => {
-    const needsProof = (error) => ["fresh_evidence_required", "fresh_passkey_required"].includes(error.code);
-    try {
-      await cadence(token, "/note", { body: { note } });
-    } catch (error) {
-      if (!needsProof(error)) throw error;
-      let saved = false;
-      if (error.code === "fresh_evidence_required") {
-        await monitor.flush();
-        try {
-          await cadence(token, "/note", { body: { note } });
-          saved = true;
-        } catch (retry) {
-          if (!needsProof(retry)) throw retry;
-        }
-      }
-      if (!saved) {
-        const grant = await grantFor(token, "note_write", undefined, await operationDigest(note));
-        await cadence(token, "/note", { body: { note, grant } });
-      }
-    }
-    await refresh();
+    const grant = await grantFor(token, "note_write", undefined, await operationDigest(note));
+    await cadence(token, "/note", { body: { note, grant } });
   });
 
   const replacePasskey = () => perform(async () => {

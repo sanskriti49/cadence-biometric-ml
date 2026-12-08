@@ -17,10 +17,9 @@ window. They only make specific cheap attacks fail:
   dispatched) input events it saw. A non-zero count is suspicious. A zero count
   proves nothing, because the client controls it.
 
-Verdicts: ``fail`` restricts the session at once; ``suspect`` counts as a low
-score; ``doubt`` (a partial keyboard copy) is never fresh evidence and never
-adapts the profile, but does not count against the user by itself; ``pass``
-lets the model score decide.
+Verdicts: ``fail`` restricts the session for a high-confidence copy;
+``suspect`` contributes one low-confidence vote; ``doubt`` withholds evidence
+and adaptation without adding a vote; ``pass`` lets the model score decide.
 
 A statistical generator that samples fresh timings from the owner's own
 distribution passes all of these checks. That attack is bounded by the
@@ -61,13 +60,9 @@ REPLAY_SUSPECT = 0.4       # partial copy (keyboard only): never genuine evidenc
 # Smooth pointer strokes resemble each other in short stretches, so partial pointer
 # matches are too common in genuine use to act on. Only near-complete copies count.
 
-HARD_FLAGS = frozenset({"constant_key_hold", "constant_key_rhythm", "superhuman_typing", "scripted_pointer_path",
-                        "replay"})
-
-
-# Flags that make a window count as a low score. "partial_replay" only withholds
-# evidence and adaptation: on real people its false-positive rate is unknown.
-SUSPECT_FLAGS = frozenset({"untrusted_events"})
+SCRIPTED_FLAGS = frozenset({"constant_key_hold", "constant_key_rhythm", "superhuman_typing",
+                            "scripted_pointer_path"})
+SUSPECT_FLAGS = SCRIPTED_FLAGS | {"untrusted_events"}
 
 
 @dataclass
@@ -253,15 +248,46 @@ def replay_coverage(probe, history, *, key_tolerance=KEY_TOLERANCE, turn_toleran
     return result
 
 
+def matches_keyboard_sequence(probe, history):
+    """Check for an aligned copy using both timing shape and millisecond error."""
+    rows = probe["k"]
+    if len(rows) < 25:
+        return False
+    # Skip the first press, which has no preceding interval in a sketch.
+    values = np.asarray(rows[1:], dtype=float)
+    count = len(values)
+    center = values - values.mean(axis=0)
+    scale = np.linalg.norm(center, axis=0)
+    if not np.all(scale > 0):
+        return False
+    for previous in history:
+        rows = previous.get("k") or []
+        if len(rows) <= count:
+            continue
+        prior = np.asarray(rows[1:], dtype=float)
+        segments = np.lib.stride_tricks.sliding_window_view(prior, count, axis=0).transpose(0, 2, 1)
+        centered = segments - segments.mean(axis=1, keepdims=True)
+        denom = np.linalg.norm(centered, axis=1) * scale
+        correlation = np.divide((centered * center).sum(axis=1), denom,
+                                out=np.zeros_like(denom), where=denom > 0)
+        rms_error = np.sqrt(np.mean((segments - values) ** 2, axis=1))
+        if np.any(np.all((correlation >= [.72, .92]) & (rms_error <= 24.), axis=1)):
+            return True
+    return False
+
+
 def assess(recording, history=(), untrusted_events=0):
     """Combine scripted-timing flags with replay coverage into one verdict."""
     flags = scripted_flags(recording, untrusted_events)
-    replay = replay_coverage(sketch(recording), history) if history else {}
+    probe = sketch(recording) if history else None
+    replay = replay_coverage(probe, history) if history else {}
     if max(replay.values(), default=0.) >= REPLAY_FAIL:
         flags.append("replay")
+    elif history and matches_keyboard_sequence(probe, history):
+        flags.extend(("replay", "aligned_keyboard_replay"))
     elif replay.get("keyboard", 0.) >= REPLAY_SUSPECT:
         flags.append("partial_replay")
-    if any(flag in HARD_FLAGS for flag in flags):
+    if "replay" in flags:
         verdict = "fail"
     elif any(flag in SUSPECT_FLAGS for flag in flags):
         verdict = "suspect"
