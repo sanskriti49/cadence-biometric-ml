@@ -1,0 +1,36 @@
+{
+  "data": "SIMULATED; shadow experiment, not shipped",
+  "modality": "keyboard",
+  "train_users": "simulated 100-159",
+  "test_users": "simulated 20-39",
+  "shipped": {
+    "eer_ordinary": 0.1372,
+    "imitation_accepted_at_5pct_frr": 0.9625,
+    "ordinary_accepted_at_5pct_frr": 0.1921,
+    "windows": {
+      "genuine": 480,
+      "impostor": 380,
+      "imitation": 160
+    }
+  },
+  "control_finetune": {
+    "eer_ordinary": 0.1233,
+    "imitation_accepted_at_5pct_frr": 0.9563,
+    "ordinary_accepted_at_5pct_frr": 0.2184,
+    "windows": {
+      "genuine": 480,
+      "impostor": 380,
+      "imitation": 160
+    }
+  },
+  "imitation_finetune": {
+    "eer_ordinary": 0.1406,
+    "imitation_accepted_at_5pct_frr": 0.95,
+    "ordinary_accepted_at_5pct_frr": 0.2737,
+    "windows": {
+      "genuine": 480,
+      "impostor": 380,
+      "imitation": 160
+    }
+  }
+}

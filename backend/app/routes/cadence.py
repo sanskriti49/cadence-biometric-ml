@@ -272,9 +272,20 @@ def build_router(settings, cadence):
                 "passkey_max_age_seconds": settings.passkey_max_age_seconds,
                 "research_mode": settings.research_mode}
 
+    def without_scores(body):
+        """Outside research mode the client sees only coarse observations.
+
+        Exact scores would give someone at the keyboard an oracle to tune
+        synthetic or imitated input against the owner's profile.
+        """
+        if settings.research_mode:
+            return body
+        return {key: value for key, value in body.items() if key not in ("score", "modalities")}
+
     @api.get("/activity")
     def activity(user: Authenticated):
-        return store.activity(user)
+        body = store.activity(user)
+        return {**body, "checks": [without_scores(item) for item in body["checks"]]}
 
     @api.get("/activity/history")
     def activity_history(
@@ -418,7 +429,7 @@ def build_router(settings, cadence):
         store.rate(user, "profile-write", 5, 600)
         # Enrollment is the trusted reference, so it must pass the same anti-spoofing checks
         # as live windows: no scripted timing, no window copied from another.
-        if any(item.verdict != "pass" for item in mutual_replay(body.recordings)):
+        if any(item.verdict in ("fail", "suspect") for item in mutual_replay(body.recordings)):
             raise AppError("enrollment_rejected",
                            "Some of that activity did not look like live typing. Write a little more and try again.",
                            422)
@@ -463,10 +474,10 @@ def build_router(settings, cadence):
         elif live.verdict == "suspect":
             observation = "suspicious"
         staged = candidate(profile, result) if live.verdict == "pass" else None
-        return store.observe(user, revision, result, observation, active_seconds(recording), started, finished,
-                             cadence.policy, digests([recording]), live.public(),
-                             cadence.seal_sketch(user, recording),
-                             cadence.seal_candidate(user, staged) if staged else None)
+        return without_scores(store.observe(
+            user, revision, result, observation, active_seconds(recording), started, finished, cadence.policy,
+            digests([recording]), live.public(), cadence.seal_sketch(user, recording),
+            cadence.seal_candidate(user, staged) if staged else None))
 
     # -- the protected note ------------------------------------------------------
 

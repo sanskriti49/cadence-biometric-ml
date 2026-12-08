@@ -1,0 +1,480 @@
+{
+  "data": "SIMULATED (research/attack_sim.py); attack mechanics only, not real-world accuracy",
+  "users": {
+    "replay_constants_selected_on": "simulated users 0-11",
+    "reported": "simulated users 20-39"
+  },
+  "model": "models/browser-human-kmt",
+  "windows": {
+    "genuine_windows": 480,
+    "eer_window_score": 0.1314,
+    "frr_baseline": 0.0187,
+    "frr_hardened": 0.0187,
+    "genuine_liveness_false_positives": 0.0,
+    "far_ordinary_baseline": 0.5211,
+    "far_ordinary_hardened": 0.5211,
+    "flag_threshold": 0.34
+  },
+  "attacks": {
+    "ordinary_impostor": {
+      "windows": 380,
+      "accepted_baseline": 0.5211,
+      "accepted_hardened": 0.5211,
+      "fresh_evidence_baseline": 0.5211,
+      "fresh_evidence_hardened": 0.5211,
+      "liveness_fail": 0.0,
+      "mean_score": 0.3647
+    },
+    "imitation_half": {
+      "windows": 160,
+      "accepted_baseline": 0.9125,
+      "accepted_hardened": 0.9125,
+      "fresh_evidence_baseline": 0.9125,
+      "fresh_evidence_hardened": 0.9125,
+      "liveness_fail": 0.0,
+      "mean_score": 0.5331
+    },
+    "imitation_full": {
+      "windows": 160,
+      "accepted_baseline": 0.9812,
+      "accepted_hardened": 0.9812,
+      "fresh_evidence_baseline": 0.9812,
+      "fresh_evidence_hardened": 0.9812,
+      "liveness_fail": 0.0,
+      "mean_score": 0.6226
+    },
+    "replay_exact_after_24h": {
+      "windows": 80,
+      "accepted_baseline": 0.975,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.975,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.636,
+      "note": "byte-identical within 24 hours is refused by both (digest); this row is an older copy"
+    },
+    "replay_shifted": {
+      "windows": 80,
+      "accepted_baseline": 0.975,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.975,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.636
+    },
+    "replay_rescaled": {
+      "windows": 80,
+      "accepted_baseline": 0.675,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.675,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.4564
+    },
+    "replay_jitter_2ms": {
+      "windows": 80,
+      "accepted_baseline": 0.9625,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.9625,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.6249
+    },
+    "replay_jitter_5ms": {
+      "windows": 80,
+      "accepted_baseline": 0.9625,
+      "accepted_hardened": 0.5125,
+      "fresh_evidence_baseline": 0.9625,
+      "fresh_evidence_hardened": 0.1375,
+      "liveness_fail": 0.4625,
+      "mean_score": 0.6207
+    },
+    "replay_jitter_10ms": {
+      "windows": 80,
+      "accepted_baseline": 0.95,
+      "accepted_hardened": 0.95,
+      "fresh_evidence_baseline": 0.95,
+      "fresh_evidence_hardened": 0.8125,
+      "liveness_fail": 0.0,
+      "mean_score": 0.602
+    },
+    "replay_jitter_20ms": {
+      "windows": 80,
+      "accepted_baseline": 0.95,
+      "accepted_hardened": 0.95,
+      "fresh_evidence_baseline": 0.95,
+      "fresh_evidence_hardened": 0.95,
+      "liveness_fail": 0.0,
+      "mean_score": 0.5432
+    },
+    "replay_spliced": {
+      "windows": 80,
+      "accepted_baseline": 0.9875,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.9875,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.6362
+    },
+    "replay_dropped_events": {
+      "windows": 80,
+      "accepted_baseline": 0.975,
+      "accepted_hardened": 0.8375,
+      "fresh_evidence_baseline": 0.975,
+      "fresh_evidence_hardened": 0.05,
+      "liveness_fail": 0.1375,
+      "mean_score": 0.5952
+    },
+    "replay_rotated_pointer": {
+      "windows": 80,
+      "accepted_baseline": 0.975,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.975,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.6291
+    },
+    "bot_constant": {
+      "windows": 20,
+      "accepted_baseline": 0.5,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.5,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 1.0,
+      "mean_score": 0.3062
+    },
+    "bot_uniform": {
+      "windows": 60,
+      "accepted_baseline": 0.5333,
+      "accepted_hardened": 0.4,
+      "fresh_evidence_baseline": 0.5333,
+      "fresh_evidence_hardened": 0.4,
+      "liveness_fail": 0.25,
+      "mean_score": 0.3764
+    },
+    "bot_statistical_mimic": {
+      "windows": 80,
+      "accepted_baseline": 0.9875,
+      "accepted_hardened": 0.9875,
+      "fresh_evidence_baseline": 0.9875,
+      "fresh_evidence_hardened": 0.9875,
+      "liveness_fail": 0.0,
+      "mean_score": 0.6271
+    },
+    "injected_events": {
+      "windows": 20,
+      "accepted_baseline": 0.5,
+      "accepted_hardened": 0.0,
+      "fresh_evidence_baseline": 0.5,
+      "fresh_evidence_hardened": 0.0,
+      "liveness_fail": 0.0,
+      "mean_score": 0.3837
+    }
+  },
+  "sessions": {
+    "owner_sessions": 20,
+    "owner_sessions_restricted": {
+      "baseline": 0,
+      "hardened": 0
+    },
+    "takeovers": {
+      "ordinary_impostor": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.35,
+          "median_seconds_to_restriction": 90
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.35,
+          "median_seconds_to_restriction": 90
+        }
+      },
+      "imitation_half": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.1,
+          "median_seconds_to_restriction": 90.0
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.1,
+          "median_seconds_to_restriction": 90.0
+        }
+      },
+      "imitation_full": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        }
+      },
+      "replay_exact_after_24h": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "replay_shifted": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "replay_rescaled": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "replay_jitter_2ms": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "replay_jitter_5ms": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.85,
+          "median_seconds_to_restriction": 30
+        }
+      },
+      "replay_jitter_10ms": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        }
+      },
+      "replay_jitter_20ms": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        }
+      },
+      "replay_spliced": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "replay_dropped_events": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.55,
+          "median_seconds_to_restriction": 15
+        }
+      },
+      "replay_rotated_pointer": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "bot_constant": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.5,
+          "median_seconds_to_restriction": 45.0
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 15.0
+        }
+      },
+      "bot_uniform": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.5,
+          "median_seconds_to_restriction": 45.0
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.6,
+          "median_seconds_to_restriction": 45.0
+        }
+      },
+      "bot_statistical_mimic": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 0.0,
+          "median_seconds_to_restriction": null
+        }
+      },
+      "injected_events": {
+        "baseline": {
+          "sessions": 20,
+          "restricted": 0.5,
+          "median_seconds_to_restriction": 45.0
+        },
+        "hardened": {
+          "sessions": 20,
+          "restricted": 1.0,
+          "median_seconds_to_restriction": 45.0
+        }
+      }
+    }
+  },
+  "poisoning": {
+    "targets": 12,
+    "campaign_windows": 400,
+    "summary": {
+      "none": {
+        "attacker_accepted": 0.5278,
+        "attacker_genuine_like": 0.3472,
+        "owner_flagged": 0.0278,
+        "min_cosine_to_enrollment": 1.0,
+        "attacker_session_restricted": 0.4167,
+        "campaign_progress": 0.0
+      },
+      "baseline": {
+        "attacker_accepted": 0.5278,
+        "attacker_genuine_like": 0.3472,
+        "owner_flagged": 0.0278,
+        "min_cosine_to_enrollment": 1.0,
+        "attacker_session_restricted": 0.4167,
+        "campaign_progress": 0.0
+      },
+      "hardened": {
+        "attacker_accepted": 0.5278,
+        "attacker_genuine_like": 0.3472,
+        "owner_flagged": 0.0278,
+        "min_cosine_to_enrollment": 1.0,
+        "attacker_session_restricted": 0.4167,
+        "campaign_progress": 0.0
+      }
+    }
+  },
+  "genuine_drift": {
+    "none": {
+      "owner_windows_flagged_after_drift": 0.0625
+    },
+    "baseline": {
+      "owner_windows_flagged_after_drift": 0.0625
+    },
+    "hardened": {
+      "owner_windows_flagged_after_drift": 0.0625
+    }
+  },
+  "adaptation_eligible_share_of_genuine_windows": 0.0,
+  "latency": {
+    "history_sketches": 128,
+    "score_ms_p50": 10.1,
+    "score_ms_p95": 10.8,
+    "liveness_ms_p50": 57.9,
+    "liveness_ms_p95": 63.4
+  },
+  "stress_adapt_min_score_0_6": {
+    "poisoning": {
+      "targets": 12,
+      "campaign_windows": 400,
+      "summary": {
+        "none": {
+          "attacker_accepted": 0.5278,
+          "attacker_genuine_like": 0.3472,
+          "owner_flagged": 0.0278,
+          "min_cosine_to_enrollment": 1.0,
+          "attacker_session_restricted": 0.4167,
+          "campaign_progress": 0.0
+        },
+        "baseline": {
+          "attacker_accepted": 0.9861,
+          "attacker_genuine_like": 0.9792,
+          "owner_flagged": 0.4861,
+          "min_cosine_to_enrollment": 0.2162,
+          "attacker_session_restricted": 0.0,
+          "campaign_progress": 0.9992
+        },
+        "hardened": {
+          "attacker_accepted": 0.5695,
+          "attacker_genuine_like": 0.4445,
+          "owner_flagged": 0.0278,
+          "min_cosine_to_enrollment": 0.97,
+          "attacker_session_restricted": 0.4167,
+          "campaign_progress": 0.6525
+        }
+      }
+    },
+    "genuine_drift": {
+      "none": {
+        "owner_windows_flagged_after_drift": 0.0625
+      },
+      "baseline": {
+        "owner_windows_flagged_after_drift": 0.0708
+      },
+      "hardened": {
+        "owner_windows_flagged_after_drift": 0.0667
+      }
+    }
+  },
+  "adaptation_note": "With the shipped 0.75 threshold no simulated genuine window qualified for adaptation, so the adaptation paths are also exercised with the threshold lowered to 0.6 for BOTH pipelines."
+}

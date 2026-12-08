@@ -341,6 +341,7 @@ class CadenceRepository:
                  SELECT 1 FROM browser_risk_windows
                  WHERE user_id = %s AND session_id = %s AND bundle_id = %s
                    AND observation IN ('genuine_like', 'uncertain')
+                   AND COALESCE(liveness->>'verdict', 'pass') = 'pass'
                    AND received_at > clock_timestamp() - make_interval(secs => %s)
                    AND received_at > COALESCE(%s::timestamptz, '-infinity'))""",
             (session["verified"], self.settings.evidence_max_age_seconds, user.id, user.session_id, self.model_id,

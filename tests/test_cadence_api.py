@@ -219,11 +219,12 @@ def test_enrollment_without_enough_typing_is_rejected(client):
 def test_real_scoring_window_round_trip(client):
     headers = enrolled(client, "cai")
     result = check(client, headers, 100)
-    assert 0 < result["score"] < 1
     assert result["observation"] in {"genuine_like", "uncertain", "suspicious"}
     assert set(result["quality"]) >= {"keyboard", "pointer", "key_pairs", "pointer_moves"}
+    # No numeric score outside research mode: it would be an oracle for tuning synthetic input.
+    assert "score" not in result and "modalities" not in result
     activity = client.get("/api/v1/cadence/activity", auth=headers).json()
-    assert len(activity["checks"]) == 1
+    assert len(activity["checks"]) == 1 and "score" not in activity["checks"][0]
 
 
 def test_saving_requires_a_recent_passkey_and_fresh_evidence(client, scores):

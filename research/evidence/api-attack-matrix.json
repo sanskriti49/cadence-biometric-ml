@@ -1,0 +1,66 @@
+{
+  "how": "python research/attack_matrix.py, run from each checkout against a disposable PostgreSQL; model score forced to 0.95 (a perfect behavioral spoof); WebAuthn stubbed; the attacker never holds the passkey",
+  "baseline": "commit 788ef77 (feat/dpop-session-binding, the code this branch starts from)",
+  "attacks": {
+    "behavior_only_save": {
+      "attack": "Walk-up with the password: sign in, spoof rhythm perfectly, save the note. No passkey.",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "walk_up_spoof_save": {
+      "attack": "Walk-up to the owner's open session 4 minutes after their last passkey, spoof rhythm, save.",
+      "baseline_succeeded": true,
+      "hardened_succeeded": true
+    },
+    "stale_passkey_save": {
+      "attack": "Same, but the owner's last passkey check was 20 minutes ago (activity kept the session alive).",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "modified_replay": {
+      "attack": "Replay a captured window with every timestamp shifted by 37.5 ms.",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "enrollment_replay": {
+      "attack": "Replay one of the owner's enrollment windows, shifted.",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "scripted_input": {
+      "attack": "Constant-timing scripted keys and a straight pointer path, scored as a perfect match.",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "poisoning_without_passkey": {
+      "attack": "Feed high-scoring windows without any passkey: does the stored profile change?",
+      "baseline_succeeded": true,
+      "hardened_succeeded": false
+    },
+    "poisoning_before_restore": {
+      "attack": "Windows staged before a restriction get committed when the owner restores the session.",
+      "baseline_succeeded": false,
+      "hardened_succeeded": false
+    },
+    "grant_replay": {
+      "attack": "Reuse a passkey grant the owner already spent.",
+      "baseline_succeeded": false,
+      "hardened_succeeded": false
+    },
+    "grant_cross_session": {
+      "attack": "Use a grant issued to the owner's session from another signed-in session.",
+      "baseline_succeeded": false,
+      "hardened_succeeded": false
+    },
+    "restriction_escape_by_sign_in": {
+      "attack": "After a restriction, sign in again with the password to get an unrestricted session.",
+      "baseline_succeeded": false,
+      "hardened_succeeded": false
+    }
+  },
+  "succeeded": {
+    "baseline": 7,
+    "hardened": 1,
+    "total": 11
+  }
+}

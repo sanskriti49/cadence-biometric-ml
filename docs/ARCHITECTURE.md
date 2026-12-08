@@ -22,14 +22,15 @@ any route runs and records it in dpop_proof_jtis (replay protection).
 
 1. **Sign-in.** The browser first generates a fresh ECDSA P-256 key pair (non-extractable private key). The sign-in request carries a DPoP proof from it. The server checks the proof, then the password (Argon2id, throttled per username), and issues a JWT whose `cnf.jkt` is the key's thumbprint. The browser stores the key in IndexedDB only once the token is confirmed bound to it. The token's SHA-256 is the session id, so signing out revokes exactly that session.
 2. **Setup.** The user confirms their password, creates a passkey, and receives 8 one-time recovery codes. Enrollment windows go to `/enrollment/sample` for a quality check only; nothing is stored until the user saves with a passkey grant (`/step-up/profile_write`). The profile is encrypted with Fernet and bound to the account and model id.
-3. **Monitoring.** Each window asks for a single-use ticket. The server enforces the window's timing, rejects replayed recordings, scores the window, applies the session policy, and stores the score, never the raw timings.
+3. **Monitoring.** Each window asks for a single-use ticket bound to the session and its DPoP key. The server enforces the window's timing, rejects byte-identical recordings, runs the liveness checks (scripted timing, near-duplicate replay against encrypted sketches of recent and enrollment windows), scores the window, applies the session policy, and stores the score and verdict. A failed liveness check restricts at once. Raw timings are not stored; short-lived encrypted timing sketches are ([anti-spoofing](ANTI_SPOOFING.md)).
 4. **Restrictions.** A session becomes restricted when:
-   - the policy reaches "suspicious" (also stored on the account, so a new password sign-in stays restricted);
+   - the policy reaches "suspicious", or a window fails a liveness check (both also stored on the account, so a new password sign-in stays restricted);
    - there has been no evidence or passkey check for the idle limit (default 10 minutes);
    - or the account carries an earlier behavior restriction.
 
    Only `/session-check` with the passkey clears a restriction.
-5. **Saving the note.** Saving requires a non-suspicious check, or a passkey check, within the last 3 minutes. The page first closes its current window early. If that is not enough, it asks for the passkey. Withholding behavior therefore never keeps a session unrestricted.
+5. **Saving the note.** Saving requires a passkey check in this session within the last 10 minutes and a non-suspicious, liveness-passing check (or the passkey) within the last 3 minutes. Otherwise the page asks for the passkey with a `note_write` grant bound to SHA-256 of the exact text. Behavior alone never saves, and withholding behavior never keeps a session unrestricted.
+6. **Adaptation.** High-confidence, liveness-passing windows that also match the enrollment anchor are staged per session (encrypted) after a passkey check. The next passkey check in the same unrestricted session commits them, within a fixed drift bound from the enrollment anchor. Any restriction or doubtful window discards them.
 
 ## Session binding (DPoP)
 
@@ -66,6 +67,7 @@ Any failure answers 401 with `WWW-Authenticate: DPoP algs="ES256", error="..."` 
 | `ml/cadence/model.py`, `encoder.py` | Feature extraction and frozen per-stream encoders. Shared with KMT training. |
 | `ml/cadence/scoring.py` | Enrollment, personal thresholds, window score, adaptation |
 | `ml/cadence/policy.py` | Session decision; one transition function used by the API and the offline replay |
+| `ml/cadence/liveness.py` | Scripted-timing checks, replay sketches and near-duplicate matching |
 | `backend/app/auth/dpop.py` | DPoP proof verification, JWK thumbprints, server nonces |
 | `backend/app/auth/dependencies.py` | `get_current_user()`: token, key binding, proof, revocation and replay checks |
 | `backend/app/routes/cadence.py` | Cadence API, WebAuthn ceremonies, request size cap |
@@ -76,13 +78,14 @@ Any failure answers 401 with `WWW-Authenticate: DPoP algs="ES256", error="..."` 
 | `frontend/src/api.js` | The one place requests are made and signed |
 | `frontend/src/lib/monitor.js` | Page-wide capture and window lifecycle |
 | `frontend/src/pages/CadencePage.jsx` | The signed-in app: setup, workspace, lock, settings |
-| `research/` | KMT training, browser research, the live-pipeline evaluation |
+| `research/` | KMT training, browser research, the live-pipeline evaluation, attack simulation and evaluation (`attack_sim.py`, `evaluate_attacks.py`, `attack_matrix.py`) |
 
 ## Decisions and why
 
 - **One scorer, not three.** The statistical model, a shadow neural model and an offline pipeline used to coexist. The statistical model made every decision, although on held-out human data it restricted almost no takeovers. Cadence now uses the KMT-pretrained neural encoders as its only scorer, with parameters chosen on calibration data ([evaluation](ML_EVALUATION.md)).
 - **Enrollment matches monitoring.** The old enrollment (copy a phrase, then glide along a horizontal track) did not resemble real use, and the genuine user was restricted within a minute. Both phases now use free activity captured by the same monitor.
 - **Fail closed.** Monitoring cannot be paused, idleness restricts, and saving needs recent evidence. A client that sends no behavior gains nothing ([threat model](THREAT_MODEL.md)).
-- **Passkey is the proof.** Behavior only decides when to ask. Recovery codes make a lost device an inconvenience, not a lockout.
+- **Passkey is the proof.** Behavior only decides when to ask. Recovery codes make a lost device an inconvenience, not a lockout. Since behavior can be imitated or synthesized, writes need a recent passkey in the session, or a grant bound to the exact payload.
+- **Lightweight liveness, not a second model.** Replays and scripted input are caught with deterministic checks that cost about 60 ms per window. A learned spoof detector would need real attack data that does not exist yet. Imitation hard-negative training was tried in simulation and rejected ([anti-spoofing](ANTI_SPOOFING.md)).
 - **Bind the token, don't replace it.** Stolen-token protection is DPoP layered onto the existing JWT, session id and revocation. Session identity, expiry, restrictions and the passkey flows are unchanged. No refresh tokens, key rotation endpoint, Redis or extra service: nonces are stateless HMACs and replay protection is one PostgreSQL table.
 - **Small and boring.** Plain SQL in one repository class, no ORM, no message queue. PostgreSQL advisory locks serialize actions within one login session.

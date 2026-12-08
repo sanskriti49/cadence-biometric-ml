@@ -2,13 +2,14 @@
 
 A password proves who signed in, not who is using the session ten minutes later. Cadence keeps checking. It learns the rhythm of a person's typing and mouse movement, scores every 15 seconds of activity against it, and asks for that person's passkey when the rhythm stops matching or the session sits idle.
 
-- **Behavior is the trigger, the passkey is the proof.** No score unlocks anything on its own.
+- **Behavior is the trigger, the passkey is the proof.** No score unlocks anything on its own. Saving needs a passkey check in this session within 10 minutes, or a one-time confirmation bound to the exact text.
+- **Spoofed input is checked, not trusted.** The server restricts on replayed windows (including shifted, rescaled, spliced or lightly jittered copies) and machine-regular timing, and only the passkey can commit changes to a learned rhythm, within a fixed bound. See [anti-spoofing](docs/ANTI_SPOOFING.md) for what this stops and what it does not.
 - **Fails closed.** Protection cannot be paused. An idle session is restricted. Saving needs a recent check or a passkey. Signing in again does not clear a restriction.
 - **A copied token is useless elsewhere.** Every session is bound to a non-extractable key in the browser (DPoP, RFC 9449), and every request is signed with it. This stops token theft. It does not stop someone at the owner's own keyboard (that is what the behavioral check is for) or malicious code running inside the page.
 - **Private by design.** Only key-down/up times and pointer positions are used, never which keys or what was typed, and never anything from a password field.
 - **Measured honestly.** On 16 held-out people from a public dataset: 0 of 14 genuine sessions wrongly restricted, 74% of takeovers restricted, median 45 seconds. Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
 
-Read [the threat model](docs/THREAT_MODEL.md) for what Cadence does and does not protect against, and [the architecture](docs/ARCHITECTURE.md) for how the parts fit.
+Read [the threat model](docs/THREAT_MODEL.md) for what Cadence does and does not protect against, [anti-spoofing](docs/ANTI_SPOOFING.md) for the attack evaluation, and [the architecture](docs/ARCHITECTURE.md) for how the parts fit.
 
 ## Run it locally
 
@@ -58,6 +59,13 @@ Download the 88 `raw_kmt_user_*.json` files of the [KMT dataset](https://doi.org
 
 ```bash
 python -m research.evaluate_live_pipeline --output research/evidence/live-pipeline.json
+```
+
+Attack evaluation (simulated behavior; mechanics, not real-world accuracy) and the API attack matrix (real API and PostgreSQL, run from any checkout):
+
+```bash
+python -m research.evaluate_attacks --output research/evidence/attack-evaluation.json
+TEST_DATABASE_URL=postgresql://…/disposable python research/attack_matrix.py
 ```
 
 ## Layout

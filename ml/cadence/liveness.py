@@ -17,6 +17,11 @@ window. They only make specific cheap attacks fail:
   dispatched) input events it saw. A non-zero count is suspicious. A zero count
   proves nothing, because the client controls it.
 
+Verdicts: ``fail`` restricts the session at once; ``suspect`` counts as a low
+score; ``doubt`` (a partial keyboard copy) is never fresh evidence and never
+adapts the profile, but does not count against the user by itself; ``pass``
+lets the model score decide.
+
 A statistical generator that samples fresh timings from the owner's own
 distribution passes all of these checks. That attack is bounded by the
 authorization rules (the passkey), not by this module; see
@@ -44,13 +49,15 @@ LINEAR_SHARE = 0.9
 # Replay matching. Selected on 12 calibration users of the attack simulation
 # (research/evaluate_attacks.py) for zero genuine false positives at both
 # levels, then checked once on held-out simulated users.
-KEY_TOLERANCE = 0.14       # log-ratio tolerance on hold time and press interval (about 15%)
+KEY_TOLERANCE = 0.14       # largest log-ratio tolerance on hold time and press interval (about 15%)
+KEY_TOLERANCE_SPREAD = 0.45  # ... and at most this share of the window's own robust log spread,
+MIN_KEY_TOLERANCE = 0.04     # so very consistent typists do not match their own unrelated windows
 KEY_RUN = 6
 TURN_TOLERANCE = 0.03      # radians
 STEP_TOLERANCE = 0.08      # tolerance on the log ratio of consecutive pointer steps
 POINTER_RUN = 8
 REPLAY_FAIL = 0.8          # share of a window copied from earlier windows: a replay
-REPLAY_SUSPECT = 0.4       # partial copy (keyboard only): suspicious, never genuine evidence
+REPLAY_SUSPECT = 0.4       # partial copy (keyboard only): never genuine evidence, never adapts the profile
 # Smooth pointer strokes resemble each other in short stretches, so partial pointer
 # matches are too common in genuine use to act on. Only near-complete copies count.
 
@@ -58,9 +65,14 @@ HARD_FLAGS = frozenset({"constant_key_hold", "constant_key_rhythm", "superhuman_
                         "replay"})
 
 
+# Flags that make a window count as a low score. "partial_replay" only withholds
+# evidence and adaptation: on real people its false-positive rate is unknown.
+SUSPECT_FLAGS = frozenset({"untrusted_events"})
+
+
 @dataclass
 class Liveness:
-    verdict: str = "pass"                 # pass | suspect | fail
+    verdict: str = "pass"                 # pass | doubt | suspect | fail
     flags: list = field(default_factory=list)
     replay: dict = field(default_factory=dict)  # modality -> share of the window copied from earlier windows
 
@@ -184,6 +196,12 @@ def _runs(match, length):
     return _runs_sparse(rows, cols, match.shape[0], length)
 
 
+def _spread(values):
+    """Robust standard deviation (MAD based) of finite values."""
+    finite = values[np.isfinite(values)]
+    return float(1.4826 * np.median(np.abs(finite - np.median(finite)))) if len(finite) >= 4 else 0.
+
+
 def _close(a, b, tolerance, missing=False):
     difference = np.abs(a[:, None] - b[None, :])
     if missing:
@@ -208,12 +226,14 @@ def replay_coverage(probe, history, *, key_tolerance=KEY_TOLERANCE, turn_toleran
     stored = [arrays for arrays in map(_key_arrays, history) if arrays is not None]
     if keys is not None and len(keys[0]) >= 2 * key_run and stored:
         covered = np.zeros(len(keys[0]), dtype=bool)
+        tolerances = [max(MIN_KEY_TOLERANCE, min(key_tolerance, KEY_TOLERANCE_SPREAD * _spread(column)))
+                      for column in keys]
         for transform in (lambda values: values, _centered):
             dwell = _stack([transform(item[0]) for item in stored], key_run)
             interval = _stack([transform(item[1]) for item in stored], key_run)
             # Separators are NaN hold times, which never match.
-            match = _close(transform(keys[0]), dwell, key_tolerance) & _close(
-                transform(keys[1]), interval, key_tolerance, missing=True)
+            match = _close(transform(keys[0]), dwell, tolerances[0]) & _close(
+                transform(keys[1]), interval, tolerances[1], missing=True)
             covered |= _runs(match, key_run)
         result["keyboard"] = float(covered.mean())
     moves = probe.get("p") or []
@@ -243,8 +263,10 @@ def assess(recording, history=(), untrusted_events=0):
         flags.append("partial_replay")
     if any(flag in HARD_FLAGS for flag in flags):
         verdict = "fail"
-    elif flags:
+    elif any(flag in SUSPECT_FLAGS for flag in flags):
         verdict = "suspect"
+    elif flags:
+        verdict = "doubt"
     else:
         verdict = "pass"
     return Liveness(verdict, flags, replay)

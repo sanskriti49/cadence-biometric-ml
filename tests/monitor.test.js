@@ -52,3 +52,31 @@ test("a window opens on first input, keeps only timing, and submits once", async
   assert.equal(JSON.stringify(submitted[0].recording).includes("KeyA"), false);
   monitor.destroy();
 });
+
+test("script-dispatched input is counted, never recorded, and does not open a window", async () => {
+  const document = new FakeDocument();
+  const submitted = [];
+  const monitor = createMonitor({
+    durationMs: 50, target: document, view: { innerWidth: 100, innerHeight: 100 },
+    requestTicket: async () => "ticket",
+    submit: async (ticket, recording) => { submitted.push(recording); return { ok: true }; },
+  });
+  monitor.start();
+  const field = { closest: () => null };
+  document.dispatchEvent({ ...key("keydown", field), isTrusted: false });
+  assert.equal(monitor.phase(), "ready", "an untrusted event alone must not start a window");
+  document.dispatchEvent(key("keydown", field));
+  document.dispatchEvent({ ...key("keydown", field, "KeyB"), isTrusted: false });
+  document.dispatchEvent({ ...key("keyup", field, "KeyB"), isTrusted: false });
+  document.dispatchEvent(key("keyup", field));
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].keyboard.length, 1);
+  assert.equal(submitted[0].untrusted_events, 2);
+  monitor.destroy();
+});
+
+test("an operation digest is base64url SHA-256 of the exact text", async () => {
+  const { operationDigest } = require("../frontend/src/lib/passkey.js");
+  assert.equal(await operationDigest("exact text"), "I8j-fteYUYrAMN2NRk9XMc4lYnmT8HdelXfjpOFrNxY");
+});

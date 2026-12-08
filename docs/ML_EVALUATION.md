@@ -23,7 +23,7 @@ The model is deliberately small (about 10k parameters per stream). With fewer th
 2. **Personal threshold.** Each enrollment window is compared with the centroid of the others (leave-one-out). The personal threshold is `mean − 1.5·sd` of those cosines, clipped so it is never stricter than the population equal-error threshold and never more than half a population spread below it.
 3. **Window score.** For each stream with enough evidence, compute `(cosine − personal threshold) / population spread`. Average the streams, weighting by how much evidence each has, then map to 0–1 with `0.5 + 0.5·tanh(m/2)`. 0.5 sits on the personal threshold. A window with typing only, or mouse only, is still scored.
 4. **Session policy.** A window below 0.34 counts as "looked different". The session is restricted when 3 of the last 4 scored windows within 90 seconds looked different and the latest one did too. Windows without enough evidence neither count nor reset the count.
-5. **Adaptation.** Windows scoring at least 0.75 nudge the centroids by 5%. Thresholds never move, so drift is followed slowly and a borderline impostor cannot teach the profile.
+5. **Adaptation.** Windows scoring at least 0.75 that pass liveness and also clear the personal threshold against the enrollment anchor are staged. They nudge the centroids (5% each, at most six per commit) only when the same session later verifies the passkey while unrestricted. Centroids never move further than cosine 0.97 from the enrollment anchor, and thresholds never move ([anti-spoofing](ANTI_SPOOFING.md)).
 
 ## Protocol
 
@@ -57,7 +57,7 @@ The previous statistical model, which made every decision before 1.0, almost nev
 - **Small samples.** "0 of 14" false restrictions has a 95% upper bound of about 21%. Takeover pairs reuse the same people and are not independent.
 - **One sitting.** Every KMT owner was recorded in a single session, so drift across days, keyboards and moods is not measured. Expect more false restrictions in real use than these numbers show. The passkey makes each one a short interruption.
 - **Different task.** KMT is a card-entry form; Cadence watches free writing in a browser. Enrollment and monitoring in the app now use the same task, but the encoders learned on KMT.
-- **Not imitation.** Impostors are other people typing naturally, not someone deliberately imitating the owner.
+- **Not imitation.** Impostors are other people typing naturally, not someone deliberately imitating the owner. Imitation, replay, synthetic input and poisoning were evaluated only in simulation ([anti-spoofing](ANTI_SPOOFING.md)): tempo-matched imitators are usually accepted by the model, which is why behavior alone never authorizes a write.
 - **Pointer channel.** The mouse stream is weaker than the keyboard stream (held-out EER about 23% against 7% on single best windows in the training report). It is useful mostly when someone avoids typing.
 - **Adaptation is unevaluated.** KMT has no later sessions to test it on, which is why the step is deliberately small.
 

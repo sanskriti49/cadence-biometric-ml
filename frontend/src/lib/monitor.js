@@ -102,6 +102,7 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
   }
 
   function keyUp(event) {
+    untrusted(event);
     if (!isTypingEvent(event) || isPrivateTarget(event.target)) return;
     if (active?.collecting) active.capture.keyUp(event.code, performance.now());
   }

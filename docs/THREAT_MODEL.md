@@ -49,7 +49,8 @@ What that buys, and what was tested:
 | --- | --- | --- |
 | Malicious JavaScript running in the Cadence page (XSS, a compromised dependency, a malicious extension) | It runs inside the owner's browser, so it can ask Web Crypto to sign with the session key. It cannot export the key, but it can make correctly signed requests while the page is open, and mint proofs that stay usable until their nonce expires (about 5 minutes, one use each, one URL each). | A strict CSP (only same-origin scripts), dependency hygiene, and the passkey for sensitive actions. Sign-out ends the session. |
 | Malware on the owner's device, or a full browser compromise | It controls the page, the input events and the browser process. Web Crypto keys are software keys kept in the browser profile: "non-extractable" is enforced by the browser, not by hardware, and a copied profile can carry the key with it. | Endpoint security. Cadence does not claim hardware-backed device binding. |
-| A deliberate imitation attack by someone who has studied the owner's timing | Behavioral biometrics are a soft factor with measurable false-accept rates. | The passkey. Behavior only decides when to ask for it. |
+| A deliberate imitation attack by someone who has studied the owner's timing, or synthetic input generated from the owner's statistics | Behavioral biometrics are a soft factor. In simulation, tempo-matched imitators and statistical bots are accepted by the model most of the time ([anti-spoofing](ANTI_SPOOFING.md)). | The passkey. Behavior alone never authorizes a write: saving needs a passkey check in this session within 10 minutes, or a grant bound to the exact text. |
+| Replayed or scripted behavioral input | Recorded timings can be resubmitted, shifted, rescaled or spliced; scripts produce machine-regular timing. | Server-side liveness checks (`ml/cadence/liveness.py`): scripted timing and near-duplicate replays of recent or enrollment windows restrict the session at once. Heavily noised replays and statistical generators are not detected. |
 | Password guessing | Not a session-takeover problem. | Per-username sign-in rate limiting, Argon2id hashing. |
 
 Describe the two protections separately. **DPoP** makes a copied token useless on another client. **Cadence's behavioral check** detects a different human at the keyboard of the owner's own session and asks for the passkey. Neither stops malicious code running inside the owner's browser.
@@ -58,7 +59,9 @@ Describe the two protections separately. **DPoP** makes a copied token useless o
 
 1. **Fail closed on missing evidence.** Saving the note requires either a recent non-suspicious behavioral check or a recent passkey verification. A session cannot stay unrestricted by withholding evidence. Monitoring cannot be paused from inside the session.
 2. **Restrictions survive a new sign-in.** A restriction is stored on the account, not only on the login session. Signing in again with the password does not clear it. Only a passkey verification (or account recovery with a one-time recovery code) clears it.
-3. **The passkey is the proof, behavior is the trigger.** No behavioral score unlocks anything on its own.
+3. **The passkey is the proof, behavior is the trigger.** No behavioral score unlocks anything on its own. Saving the note needs a passkey verification in the current session within `BBA_PASSKEY_MAX_AGE_SECONDS` (default 10 minutes) plus fresh, liveness-passing behavior since, or a single-use grant bound to the SHA-256 of the exact text. Grants are bound to the login session and its DPoP key, expire after 60 seconds, and are consumed atomically.
+6. **Client behavioral data is untrusted.** Every window is checked on the server for scripted timing and for near-duplicates of the user's recent and enrollment windows. A failed check restricts the session and the account. Browser-reported signals (untrusted event counts) can only add suspicion, never remove it. Numeric scores are not returned outside research mode, so the API is not an oracle for tuning spoofed input.
+7. **Only the passkey can teach the profile.** High-confidence windows are staged, not applied, and committed only when the same session later verifies the passkey without having been restricted. Candidates must also match the enrollment anchor, and centroids stay within a fixed angle of it, so gradual attacker-controlled drift is bounded.
 4. **Insufficient evidence is not genuine evidence.** Windows without enough typing or pointer movement are recorded as "insufficient". They do not reset suspicion and do not count as recent evidence.
 5. **Accuracy claims follow evidence.** The model's error rates come from public human data (KMT) that differs from free browser use. Browser accuracy needs the study described in [ML evaluation](ML_EVALUATION.md). Until then thresholds are documented as provisional.
 
@@ -73,7 +76,10 @@ Describe the two protections separately. **DPoP** makes a copied token useless o
 
 - False restrictions of the real owner are expected, especially with a new keyboard, an injury, or fatigue. The passkey makes them a short interruption, not a lockout.
 - A takeover that happens within the idle limit and uses very little input may go undetected until the next save, which then requires fresh evidence or a passkey.
-- Enrollment happens in one sitting. Gradual drift is handled by a slow, bounded profile update that only uses high-confidence windows.
+- Enrollment happens in one sitting. Gradual drift is handled by a slow, bounded, passkey-committed profile update ([anti-spoofing](ANTI_SPOOFING.md)).
+- **Walk-up within the passkey window.** Someone at the owner's unlocked session within 10 minutes of the owner's last passkey check, whose behavior is not flagged, can save until that window ends.
+- **Replay sketches.** To recognize modified replays, encrypted timing sketches (no key identities, no positions) are kept for 24 hours and with the profile.
+- **Liveness false positives on real users are unmeasured.** Assistive input tools may trigger a `liveness` restriction; it costs one passkey check.
 - Behavioral profiles are stored encrypted with a server key. Anyone with the key and database can read the enrolled embeddings. They do not contain typed characters.
 
 ## Local performance measurements
