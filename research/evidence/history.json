@@ -1,0 +1,546 @@
+{
+  "dataset_sha256": "152e34fbfad2a1b5b31b3a9e9c31fcce4a367ea19659e9b7d7bf3d448966dcc9",
+  "model_id": "e1bd0eb87711f20c39557d68713dd8c48538a6e6c6519fa13339fc71dc86908b",
+  "seed": 2026,
+  "protocol": "Same 15s windows; spacing adds idle gaps. All includes non-enrolled intruders. Repeated identities, historical test reuse, no browser or liveness inference.",
+  "policy": {
+    "suspicious_below": 0.34,
+    "genuine_at": 0.48,
+    "low_votes": 3,
+    "horizon_seconds": 90
+  },
+  "calibration": {
+    "actors": 12,
+    "failed_enrollment": 0,
+    "windows": {
+      "genuine_windows": 167,
+      "impostor_windows": 1837,
+      "coverage": 0.9382022471910112,
+      "auc": 0.9032463108622169,
+      "eer": 0.16793685356559607,
+      "genuine_flagged_suspicious": 0.04790419161676647,
+      "impostor_flagged_suspicious": 0.6619488296135003,
+      "impostor_accepted_genuine_like": 0.19052803483941208
+    },
+    "history_size": {
+      "4": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7651515151515151,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45,
+          "p90_detection_seconds": 120.0,
+          "detected": 101,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7651515151515151,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45,
+          "p90_detection_seconds": 120.0,
+          "detected": 101,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7651515151515151,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 51,
+          "p90_detection_seconds": 141.0,
+          "detected": 101,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7651515151515151,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 59,
+          "p90_detection_seconds": 169.0,
+          "detected": 101,
+          "owners_restricted": 0
+        }
+      },
+      "5": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45.0,
+          "p90_detection_seconds": 103.50000000000009,
+          "detected": 102,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45.0,
+          "p90_detection_seconds": 103.50000000000009,
+          "detected": 102,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 51.0,
+          "p90_detection_seconds": 121.2000000000001,
+          "detected": 102,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 59.0,
+          "p90_detection_seconds": 144.80000000000013,
+          "detected": 102,
+          "owners_restricted": 0
+        }
+      },
+      "6": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7803030303030303,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45,
+          "p90_detection_seconds": 90.0,
+          "detected": 103,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7803030303030303,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45,
+          "p90_detection_seconds": 90.0,
+          "detected": 103,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 51.0,
+          "p90_detection_seconds": 121.2000000000001,
+          "detected": 102,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 44.5,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.7727272727272727,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 59.0,
+          "p90_detection_seconds": 144.80000000000013,
+          "detected": 102,
+          "owners_restricted": 0
+        }
+      }
+    }
+  },
+  "tune": {
+    "actors": 12,
+    "failed_enrollment": 0,
+    "windows": {
+      "genuine_windows": 154,
+      "impostor_windows": 1694,
+      "coverage": 0.9447852760736196,
+      "auc": 0.8737484475382941,
+      "eer": 0.2154663518299882,
+      "genuine_flagged_suspicious": 0.032467532467532464,
+      "impostor_flagged_suspicious": 0.601534828807556,
+      "impostor_accepted_genuine_like": 0.22786304604486424
+    },
+    "history_size": {
+      "4": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.75,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60,
+          "p90_detection_seconds": 126.00000000000009,
+          "detected": 99,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.75,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60,
+          "p90_detection_seconds": 126.00000000000009,
+          "detected": 99,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.75,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69,
+          "p90_detection_seconds": 148.2000000000001,
+          "detected": 99,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.75,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81,
+          "p90_detection_seconds": 177.80000000000013,
+          "detected": 99,
+          "owners_restricted": 0
+        }
+      },
+      "5": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 135.0,
+          "detected": 108,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 135.0,
+          "detected": 108,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69.0,
+          "p90_detection_seconds": 159.0,
+          "detected": 108,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81.0,
+          "p90_detection_seconds": 191.0,
+          "detected": 108,
+          "owners_restricted": 0
+        }
+      },
+      "6": {
+        "15s_enrolled": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8257575757575758,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60,
+          "p90_detection_seconds": 135.0,
+          "detected": 109,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8257575757575758,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60,
+          "p90_detection_seconds": 135.0,
+          "detected": 109,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69.0,
+          "p90_detection_seconds": 159.0,
+          "detected": 108,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 12,
+          "genuine_active_minutes": 40.8,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 132,
+          "detection_rate": 0.8181818181818182,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81.0,
+          "p90_detection_seconds": 191.0,
+          "detected": 108,
+          "owners_restricted": 0
+        }
+      }
+    }
+  },
+  "test": {
+    "actors": 16,
+    "failed_enrollment": 2,
+    "windows": {
+      "genuine_windows": 231,
+      "impostor_windows": 3577,
+      "coverage": 0.8634920634920635,
+      "auc": 0.8600558885714044,
+      "eer": 0.21201531671198992,
+      "genuine_flagged_suspicious": 0.03463203463203463,
+      "impostor_flagged_suspicious": 0.5770198490355046,
+      "impostor_accepted_genuine_like": 0.26195135588481966
+    },
+    "history_size": {
+      "4": {
+        "15s_enrolled": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 182,
+          "detection_rate": 0.7362637362637363,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 45.0,
+          "p90_detection_seconds": 150.0,
+          "detected": 134,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.6952380952380952,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 165.0,
+          "detected": 146,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.6952380952380952,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69.0,
+          "p90_detection_seconds": 195.0,
+          "detected": 146,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.6952380952380952,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81.0,
+          "p90_detection_seconds": 235.0,
+          "detected": 146,
+          "owners_restricted": 0
+        }
+      },
+      "5": {
+        "15s_enrolled": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 182,
+          "detection_rate": 0.8021978021978022,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 135.0,
+          "detected": 146,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7523809523809524,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 150.0,
+          "detected": 158,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7476190476190476,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69,
+          "p90_detection_seconds": 177.0,
+          "detected": 157,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7476190476190476,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81,
+          "p90_detection_seconds": 213.0,
+          "detected": 157,
+          "owners_restricted": 0
+        }
+      },
+      "6": {
+        "15s_enrolled": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 182,
+          "detection_rate": 0.8131868131868132,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 135.0,
+          "detected": 148,
+          "owners_restricted": 0
+        },
+        "15s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7619047619047619,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 60.0,
+          "p90_detection_seconds": 150.0,
+          "detected": 160,
+          "owners_restricted": 0
+        },
+        "18s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7476190476190476,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 69,
+          "p90_detection_seconds": 177.0,
+          "detected": 157,
+          "owners_restricted": 0
+        },
+        "22s_all": {
+          "genuine_sessions": 14,
+          "genuine_active_minutes": 62.2,
+          "false_restriction_rate": 0.0,
+          "false_restrictions_per_active_hour": 0.0,
+          "takeover_sessions": 210,
+          "detection_rate": 0.7476190476190476,
+          "restricted_before_handover": 0.0,
+          "median_detection_seconds": 81,
+          "p90_detection_seconds": 213.0,
+          "detected": 157,
+          "owners_restricted": 0
+        }
+      }
+    }
+  }
+}

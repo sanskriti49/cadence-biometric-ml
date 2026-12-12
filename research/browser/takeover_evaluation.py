@@ -31,7 +31,13 @@ class StepUp(StrictModel):
     recorded_at: AwareDatetime
 
 
+class SoloContext(StrictModel):
+    pace: Literal["usual", "slow", "fast"]
+    task: Literal["writing", "editing", "mixed"]
+
+
 class Run(StrictModel):
+    solo: SoloContext | None = None
     schema_version: Literal["cadence-takeover-v1"] = Field(alias="schema")
     run_id: UUID
     owner: Code
@@ -90,7 +96,8 @@ def read_runs(directory, split):
     runs = []
     run_ids, actors, accounts = set(), set(), {}
     owner_accounts = {}
-    for path in sorted(directory.glob("takeover-*.json")):
+    paths = [*directory.glob("takeover-*.json"), *directory.glob("cadence-run-*.json")]
+    for path in sorted(paths):
         try:
             run = Run.model_validate_json(path.read_bytes())
         except ValueError as exc:
@@ -214,6 +221,36 @@ def calibrate(runs, max_control_frr):
     return candidate, measure(runs, candidate)
 
 
+def solo_summary(runs):
+    """Report observed interruptions for one owner, without fitting any thresholds."""
+    if not runs or any(not run.control or run.account_ref != runs[0].account_ref
+                       or run.policy != runs[0].policy for run in runs):
+        raise ValueError("Use only owner-only runs for one account with the same policy.")
+    scored = [w for run in runs for w in run.windows if w.score is not None]
+    total = sum(len(run.windows) for run in runs)
+    return {
+        "scope": "One owner only. Cannot estimate takeover detection or population accuracy.",
+        "model": runs[0].model, "policy": runs[0].policy.model_dump(),
+        "runs": len(runs),
+        "runs_with_restriction": sum(any(e.outcome == "required" for e in r.step_ups) for r in runs),
+        "active_seconds": sum(w.active_seconds for r in runs for w in r.windows),
+        "windows": total, "scored": len(scored), "insufficient": total - len(scored),
+        "coverage": ratio(len(scored), total),
+        "low_scores": sum(w.score < runs[0].policy.suspicious_below for w in scored),
+        "sessions": [
+            {"started_at": run.started_at.isoformat(),
+             "context": run.solo.model_dump() if run.solo else None,
+             "active_seconds": sum(w.active_seconds for w in run.windows),
+             "windows": len(run.windows),
+             "scored": sum(w.score is not None for w in run.windows),
+             "low_scores": sum(w.score is not None and w.score < run.policy.suspicious_below
+                               for w in run.windows),
+             "restricted": any(e.outcome == "required" for e in run.step_ups)}
+            for run in sorted(runs, key=lambda item: item.started_at)
+        ],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -222,14 +259,20 @@ def main():
     fit.add_argument("--policy-out", required=True, type=Path)
     held_out = commands.add_parser("evaluate")
     held_out.add_argument("--calibration", required=True, type=Path)
-    for command in (fit, held_out):
+    solo = commands.add_parser("solo", help="Summarize your own control runs without a second participant")
+    solo.add_argument("--split", choices=("calibration", "test"), default="test")
+    for command in (fit, held_out, solo):
         command.add_argument("--runs", required=True, type=Path)
         command.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        split = "calibration" if args.command == "calibrate" else "test"
+        split = args.split if args.command == "solo" else ("calibration" if args.command == "calibrate" else "test")
         runs, participants, accounts = read_runs(args.runs, split)
-        if split == "calibration":
+        if args.command != "solo" and any(run.solo for run in runs):
+            raise ValueError("Keep solo checks separate from formal studies.")
+        if args.command == "solo":
+            result = solo_summary(runs)
+        elif split == "calibration":
             if not 0 <= args.max_control_frr < 1 or args.policy_out == args.output:
                 raise ValueError("Choose a control FRR target in [0,1) and distinct output paths.")
             if args.policy_out.exists() or args.output.exists():

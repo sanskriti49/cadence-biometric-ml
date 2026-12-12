@@ -223,18 +223,22 @@ class CadenceRepository:
 
     def _commit_candidates(self, connection, user, since, adapt):
         """Apply this session's candidates staged since its previous passkey verification, then drop them."""
-        rows = connection.execute(
-            """SELECT c.ciphertext FROM browser_adaptation_candidates c
-               JOIN browser_profiles p ON p.user_id = c.user_id AND p.bundle_id = c.bundle_id
-                                       AND p.revision = c.revision
-               WHERE c.user_id = %s AND c.session_id = %s AND c.bundle_id = %s
-                 AND c.received_at > COALESCE(%s::timestamptz, '-infinity')
-               ORDER BY c.id""", (user.id, user.session_id, self.model_id, since)).fetchall()
-        if rows and adapt is not None:
+        if since is not None and adapt is not None:
+            # Lock before selecting candidates so a concurrent re-enrollment cannot
+            # swap in a new profile between those two reads.
             profile = connection.execute(
-                """SELECT revision, ciphertext FROM browser_profiles WHERE user_id = %s AND bundle_id = %s
-                   FOR UPDATE""", (user.id, self.model_id)).fetchone()
+                """SELECT revision, ciphertext FROM browser_profiles p
+                   WHERE p.user_id = %s AND p.bundle_id = %s AND EXISTS (
+                       SELECT 1 FROM browser_adaptation_candidates c
+                       WHERE c.user_id = p.user_id AND c.session_id = %s
+                         AND c.bundle_id = p.bundle_id AND c.revision = p.revision)
+                   FOR UPDATE""", (user.id, self.model_id, user.session_id)).fetchone()
             if profile is not None:
+                rows = connection.execute(
+                    """SELECT ciphertext FROM browser_adaptation_candidates
+                       WHERE user_id = %s AND session_id = %s AND bundle_id = %s
+                         AND revision = %s AND received_at > %s ORDER BY id""",
+                    (user.id, user.session_id, self.model_id, profile[0], since)).fetchall()
                 sealed = adapt(profile[1], [row[0] for row in rows])
                 if sealed is not None:
                     connection.execute(
@@ -302,6 +306,13 @@ class CadenceRepository:
             """DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s
                AND purpose IN ('grant:note_write', 'webauthn:note_write')""", (user.id, user.session_id))
         self._event(connection, user, "required", at)
+        # The lock screen replaces the study controls. End an active run at
+        # this verdict so the owner can export it after verifying the passkey.
+        connection.execute(
+            """UPDATE browser_takeover_runs SET ended_at = %s,
+                   assignment = assignment || jsonb_build_object('restriction', %s::text)
+               WHERE user_id = %s AND session_id = %s AND ended_at IS NULL""",
+            (at, reason, user.id, user.session_id))
         return at
 
     def _restriction(self, connection, user, session=None):
@@ -483,6 +494,24 @@ class CadenceRepository:
 
     # -- live windows ----------------------------------------------------------
 
+    @contextmanager
+    def _observe_transaction(self, user):
+        """On replay, roll back the observation but durably discard its session's candidates."""
+        replay = None
+        with self._active(user) as connection:
+            try:
+                with connection.transaction():
+                    yield connection
+            except AppError as error:
+                if error.code != "duplicate_recording":
+                    raise
+                connection.execute(
+                    "DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                    (user.id, user.session_id))
+                replay = error
+        if replay is not None:
+            raise replay
+
     def issue_capture(self, user):
         with self._active(user) as connection:
             profile = connection.execute(
@@ -527,7 +556,7 @@ class CadenceRepository:
         """
         verdict = (liveness or {}).get("verdict", "pass")
         effective = 0. if verdict == "suspect" else None if verdict == "doubt" else window.score
-        with self._active(user) as connection:
+        with self._observe_transaction(user) as connection:
             current = connection.execute(
                 "SELECT revision FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR UPDATE",
                 (user.id, self.model_id)).fetchone()

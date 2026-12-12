@@ -1,0 +1,1680 @@
+{
+  "dataset_sha256": "152e34fbfad2a1b5b31b3a9e9c31fcce4a367ea19659e9b7d7bf3d448966dcc9",
+  "model_id": "e1bd0eb87711f20c39557d68713dd8c48538a6e6c6519fa13339fc71dc86908b",
+  "split_seed": 2026,
+  "enrolled_targets": 14,
+  "failed_enrollment_ids": [
+    "0057",
+    "0063"
+  ],
+  "held_out_actors": 16,
+  "ordered_pairs": 210,
+  "exposure_trials": [
+    6,
+    7,
+    8
+  ],
+  "probe_trials": [
+    9,
+    10
+  ],
+  "acceptance_threshold": 0.48,
+  "adaptation_score_threshold": 0.75,
+  "scope": "One-sitting human recordings replayed as trial-sized blocks. Passkey outcomes are labels; liveness uses only per-window checks; replay history, idle time, and HTTP are excluded. FAR/FRR summarize scored behavior at a fixed threshold, not authentication outcomes. Ordered pairs reuse actors and probes and are not independent observations.",
+  "genuine_with_confirmation": {
+    "frozen": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 720,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1425,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2100,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "legacy": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 720,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 15,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 448,
+        "exposure_blocks": 1,
+        "far": 0.2857142857142857,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9998341704492812,
+            "mean": 0.9999881550320914,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1425,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 30,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 448,
+        "exposure_blocks": 2,
+        "far": 0.2857142857142857,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9995647762425838,
+            "mean": 0.9999689125887559,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2100,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 30,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 448,
+        "exposure_blocks": 3,
+        "far": 0.2857142857142857,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9995647762425838,
+            "mean": 0.9999689125887559,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.95": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 720,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1425,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2100,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.97": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 720,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1425,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2100,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.99": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 720,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1425,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2100,
+        "restricted_blocks": 0,
+        "staged": 15,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ]
+  },
+  "impostor_without_confirmation": {
+    "frozen": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "legacy": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.95": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.97": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.99": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ]
+  },
+  "impostor_assuming_confirmation": {
+    "frozen": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "legacy": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.95": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.97": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ],
+    "hardened_0.99": [
+      {
+        "update_windows_seen": 0,
+        "restricted_blocks": 0,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 0,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 755,
+        "restricted_blocks": 56,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 1,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 1481,
+        "restricted_blocks": 114,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 2,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      },
+      {
+        "update_windows_seen": 2186,
+        "restricted_blocks": 170,
+        "staged": 0,
+        "updates": 0,
+        "genuine_total": 1635,
+        "genuine_scored": 1470,
+        "false_rejections": 180,
+        "impostor_total": 1781,
+        "impostor_scored": 1568,
+        "false_acceptances": 447,
+        "exposure_blocks": 3,
+        "far": 0.2850765306122449,
+        "frr": 0.12244897959183673,
+        "anchor_cosine": {
+          "keyboard": {
+            "min": 0.9999999999999997,
+            "mean": 0.9999999999999999,
+            "below_0_97": 0
+          },
+          "pointer": {
+            "min": 0.9999999999999998,
+            "mean": 1.0,
+            "below_0_97": 0
+          }
+        }
+      }
+    ]
+  }
+}

@@ -12,6 +12,7 @@ import json
 import random
 from secrets import token_bytes
 from threading import Barrier
+from types import SimpleNamespace
 
 import cbor2
 from cryptography.hazmat.primitives import hashes
@@ -322,6 +323,103 @@ def test_candidates_need_a_prior_passkey_in_the_session(client, scores):
     scores.value = .95
     for seed in range(80, 84):
         submit(client, other, dense(seed))
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def stage_candidates(client, scores, name, first_seed):
+    headers = enrolled(client, name)
+    scores.value = .95
+    for seed in range(first_seed, first_seed + 6):
+        assert submit(client, headers, dense(seed))["observation"] == "genuine_like"
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] >= 3
+    return headers
+
+
+def test_exact_replay_invalidates_staged_candidates(client, scores):
+    headers = stage_candidates(client, scores, "exact-adaptation", 300)
+    before = profile_ciphertext("exact-adaptation")
+    assert submit(client, headers, dense(305), 409)["error"]["code"] == "duplicate_recording"
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+    session_check(client, headers, "exact-adaptation")
+    assert profile_ciphertext("exact-adaptation") == before
+
+
+def test_logout_discards_staged_candidates(client, scores):
+    headers = stage_candidates(client, scores, "logout-adaptation", 310)
+    assert client.post("/api/v1/auth/logout", auth=headers).status_code == 204
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def test_pruning_expired_session_discards_staged_candidates(client, scores):
+    stage_candidates(client, scores, "expired-adaptation", 330)
+    sql("UPDATE browser_live_sessions SET expires_at = clock_timestamp() - interval '1 second'")
+    sql("DELETE FROM browser_live_sessions WHERE expires_at <= now()")
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def test_old_enrollment_revision_cannot_be_updated_by_staged_candidates(client, scores):
+    name = "revision-adaptation"
+    headers = stage_candidates(client, scores, name, 340)
+    # Deliberately leave obsolete rows behind to exercise the commit-time revision guard.
+    sql("UPDATE browser_profiles SET revision = nextval('browser_profile_revision')")
+    before = profile_ciphertext(name)
+    session_check(client, headers, name)
+    assert profile_ciphertext(name) == before
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def test_other_login_cannot_commit_and_concurrent_assertions_commit_once(client, scores):
+    name = "concurrent-adaptation"
+    headers = stage_candidates(client, scores, name, 320)
+    before = profile_ciphertext(name)
+    other = sign_in(client, name)
+    session_check(client, other, name)
+    assert profile_ciphertext(name) == before
+    request = post(client, headers, "/session-check/options")
+    body = {"ticket": request["ticket"], "credential": {"id": name, "response": {}}}
+    start = Barrier(2, timeout=5)
+
+    def confirm():
+        start.wait()
+        return client.post("/api/v1/cadence/session-check/verify", auth=headers, json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        attempts = [pool.submit(confirm) for _ in range(2)]
+        assert sorted(attempt.result() for attempt in attempts) == [200, 403]
+    assert profile_ciphertext(name) != before
+    assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
+
+
+def test_concurrent_verified_sessions_preserve_both_updates(client, app, scores, monkeypatch):
+    name = "parallel-adaptation"
+    first = stage_candidates(client, scores, name, 350)
+    second = sign_in(client, name)
+    session_check(client, second, name)
+    for seed in range(360, 366):
+        assert submit(client, second, dense(seed))["observation"] == "genuine_like"
+
+    # Model a supported authenticator with no signature counter, so both distinct
+    # challenges can succeed even if the verifications overlap.
+    sql("UPDATE browser_passkeys SET sign_count = 0")
+    monkeypatch.setattr(cadence_routes, "verify_authentication_response",
+                        lambda credential, **_: SimpleNamespace(credential_id=credential["id"].encode(),
+                                                                new_sign_count=0))
+    requests = [(headers, post(client, headers, "/session-check/options")["ticket"])
+                for headers in (first, second)]
+    start = Barrier(2, timeout=5)
+
+    def confirm(headers, ticket):
+        start.wait()
+        return post(client, headers, "/session-check/verify",
+                    {"ticket": ticket, "credential": {"id": name, "response": {}}})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        attempts = [pool.submit(confirm, *request) for request in requests]
+        assert all(attempt.result()["verified"] for attempt in attempts)
+
+    user_id, = sql("SELECT id FROM users WHERE username = %s", name)[0]
+    profile = app.state.cadence.open_profile(SimpleNamespace(id=str(user_id)), profile_ciphertext(name))
+    assert profile.adaptations == 2
     assert sql("SELECT count(*) FROM browser_adaptation_candidates")[0][0] == 0
 
 

@@ -77,6 +77,17 @@
 .cx-lock .cx-linkbutton { width: fit-content; }
 .cx-recover { padding-top: .85rem; border-top: 1px solid var(--cadence-line); }
 .cx-research summary { cursor: pointer; font-weight: 650; }
+.solo-start, .solo-results { display: grid; gap: .7rem; }
+.solo-start .cx-field { flex: 1 1 9rem; margin: 0; }
+.solo-start .cx-button { justify-self: start; }
+.solo-results { border-top: 1px solid var(--cadence-line); padding-top: 1rem; }
+.solo-results li {
+  display: grid;
+  gap: .25rem;
+  padding: .6rem .9rem;
+  border-left: 3px solid var(--cadence-accent);
+  font-size: .93rem;
+}
 .cx-recent-list { margin-bottom: 0; }
 .cx-recent-list li {
   display: flex;

@@ -1,12 +1,24 @@
 # How well Cadence works, and how that was measured
 
-All numbers below come from one command, run on the public KMT human dataset:
+## Current session policy
+
+The frozen encoders, personal thresholds and passkey checks are unchanged. We compared four, five and six scored windows inside the same 90 seconds. Six retained the most detections on both development groups with zero observed owner restrictions. This changes how long a low score can contribute, without changing any individual prediction.
+
+| Replay at 15-second intervals | Four | Five | Six |
+|---|---:|---:|---:|
+| Calibration | 101/132 | 102/132 | 103/132 |
+| Tuning | 99/132 | 108/132 | 109/132 |
+| Historical test, enrolled pairs | 134/182 | 146/182 | 148/182 |
+| Historical test, all possible intruders | 146/210 | 158/210 | 160/210 |
+
+No setting restricted an owner in the 14 historical test sessions. Two extra intruders could not enroll themselves. With all intruders and 18 or 22 seconds between checks, six caught 157/210 versus 146/210 for four. Gaps let older votes expire. Among enrolled pairs the median delay among detections rose from 45 to 60 seconds and the 90th percentile fell from 150 to 135 seconds. The larger history retains every earlier detection and adds cases, so the median describes a different set of detections.
+
+The [timing comparison](../research/evidence/history.json) uses the live scorer and session policy. The [separate liveness replay](../research/evidence/history-liveness.json) also caught 148/182 with 0/14 owner restrictions. These are repeated comparisons on the same people. Longer histories may increase interruptions in everyday use. The window EER remains 21.2%.
 
 ```bash
-python -m research.evaluate_live_pipeline --output research/evidence/live-pipeline.json
+python -m research.compare_history --output history.json
+python -m research.evaluate_kmt_liveness --data data/raw/kmt --split test --output history-liveness.json
 ```
-
-The script calls the same functions the API uses (`ml/cadence/scoring.py` and `ml/cadence/policy.py`), so it evaluates the deployed decision pipeline, not a research proxy. The full report is [research/evidence/live-pipeline.json](../research/evidence/live-pipeline.json).
 
 ## The model
 
@@ -22,7 +34,7 @@ The model is deliberately small (about 10k parameters per stream). With fewer th
 1. **Enrollment.** About two minutes of free writing, captured as 15-second windows. A window is kept only if it adds a stream that still needs samples, until both streams have five or twelve windows are collected. Keyboard is required; the mouse stream is used when present. Each stream's centroid is the normalized mean embedding.
 2. **Personal threshold.** Each enrollment window is compared with the centroid of the others (leave-one-out). The personal threshold is `mean − 1.5·sd` of those cosines, clipped so it is never stricter than the population equal-error threshold and never more than half a population spread below it.
 3. **Window score.** For each stream with enough evidence, compute `(cosine − personal threshold) / population spread`. Average the streams, weighting by how much evidence each has, then map to 0–1 with `0.5 + 0.5·tanh(m/2)`. 0.5 sits on the personal threshold. A window with typing only, or mouse only, is still scored.
-4. **Session policy.** A window below 0.34 counts as "looked different". The session is restricted when 3 of the last 4 scored windows within 90 seconds looked different and the latest one did too. Windows without enough evidence neither count nor reset the count.
+4. **Session policy.** A window below 0.34 counts as "looked different". The session is restricted when at least 3 of the last 6 scored windows within 90 seconds looked different and the latest one did too. Windows without enough evidence neither count nor reset the count.
 5. **Adaptation.** Windows scoring at least 0.75 that pass liveness and also clear the personal threshold against the enrollment anchor are staged. They nudge the centroids (5% each, at most six per commit) only when the same session later verifies the passkey while unrestricted. Centroids never move further than cosine 0.97 from the enrollment anchor, and thresholds never move ([anti-spoofing](ANTI_SPOOFING.md)).
 
 ## Protocol
@@ -32,9 +44,9 @@ The model is deliberately small (about 10k parameters per stream). With fewer th
 - **Windows.** All activity-aligned 15-second windows from every trial, including short and empty ones. A window starts at the first input after the previous window ended, exactly as in the browser. There is no best-window selection, which the original research evaluation used and which made its numbers optimistic.
 - **Enrollment and probes.** Enrollment uses windows from trials 1–5, applying the live enrollment rule. Probes are all windows from trials 6–10. Impostor probes are other actors' genuine windows scored against the owner's profile.
 - **Sessions.** A genuine session is the owner's probe windows in order. A takeover session is the owner's trial-6 windows followed by another actor's probe windows. Windows are 15 seconds apart.
-- **Parameter selection.** The personal-threshold constants, modality weights and cutoff were chosen on the 12 calibration actors only. 156 combinations were tried. The pre-declared rule was: genuine windows flagged as different ≤ 5%, then maximize takeover detection minus false restrictions. The test actors were scored once with the frozen choice. The shipped defaults are exactly that choice.
+- **Parameter selection.** The personal-threshold constants, modality weights and cutoff were chosen on the 12 calibration actors only. 156 combinations were tried. The pre-declared rule was: genuine windows flagged as different ≤ 5%, then maximize takeover detection minus false restrictions. The test actors were scored once with the frozen choice. The original four-window experiment is preserved in the [baseline report](../research/evidence/live-pipeline.json). The later history comparison reuses this test group.
 
-## Results on the 16 held-out test actors
+## Historical four-window baseline on 16 test actors
 
 14 of the 16 actors could be enrolled. The other 2 typed fewer than eight keys in any 15-second KMT window; in the app they would simply keep writing.
 
@@ -60,6 +72,24 @@ The previous statistical model, which made every decision before 1.0, almost nev
 - **Not imitation.** Impostors are other people typing naturally, not someone deliberately imitating the owner. Imitation, replay, synthetic input and poisoning were evaluated only in simulation ([anti-spoofing](ANTI_SPOOFING.md)): tempo-matched imitators are usually accepted by the model, which is why behavior alone never authorizes a write.
 - **Pointer channel.** The mouse stream is weaker than the keyboard stream (held-out EER about 23% against 7% on single best windows in the training report). It is useful mostly when someone avoids typing.
 - **Adaptation is unevaluated.** KMT has no later sessions to test it on, which is why the step is deliberately small.
+
+## Solo check
+
+Use research mode only on your own local instance. It exposes scores. Restart the launcher from Git Bash with `BBA_RESEARCH_MODE=true python scripts/start_cadence.py`. Enroll once, then sign out and back in before each run.
+
+1. Open **Research tools**, choose your pace and task and click **Start solo check** before the first check. The labels describe how you plan to work. Cadence never uses them for scoring.
+2. Work normally for about ten minutes, then click **Finish run**. A restriction ends the run automatically. Verify with your passkey to see the result. Keep interrupted runs in the comparison.
+3. Check **Your last 7 days**. This view includes completed solo runs on this account with the same encoder, profile revision and policy. A new enrollment or profile update starts a separate comparison. Active time counts recorded activity, so it can be shorter than elapsed time.
+
+Try ordinary writing on days 1 and 2 with the same keyboard. On day 3 change just the pace, and on day 4 try editing at your normal pace. Repeat a difficult condition before drawing conclusions. Compare different checks as a share of scored checks. If few checks get scored, collect more activity before judging the model. An idle restriction means a pause, while a behavioral restriction means repeated mismatches. Avoid tuning thresholds on these personal runs.
+
+For a longer history, optionally click **Download results** after each run. Save the files in `study-private/solo/` and run
+
+```bash
+python -m research.browser.takeover_evaluation solo --runs study-private/solo --output study-private/solo-report.json
+```
+
+Use a fresh output filename each time. Check scored coverage, missing windows and runs with restrictions. Restrictions include idle and liveness events. A low score alone is not a lock. One owner cannot measure other-person detection. Keep these exports separate from formal studies and restart normally after testing.
 
 ## What would establish real browser accuracy
 

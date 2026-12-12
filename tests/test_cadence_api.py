@@ -322,6 +322,66 @@ def test_logout_revokes_cadence_access(client):
     assert client.get("/api/v1/cadence/status", auth=headers).status_code == 401
 
 
+def test_owner_study_ends_at_restriction_before_unlock(client, scores):
+    enrolled(client, "solo")
+    enrolled(client, "otheruser")
+    research = create_app(Settings(**{**CADENCE, "database_url": URL, "research_mode": True}))
+    with TestClient(research) as study:
+        headers = sign_in(study, "solo")
+        url = "/api/v1/cadence/study/solo"
+        context = {"pace": "slow", "task": "editing"}
+        post(study, headers, "/study/solo", {"consent": True, **context})
+        assert study.get(url, auth=headers).json() == []
+        for seed, value in enumerate([.1, .8, .8, .1, .8, .1], 700):
+            scores.value = value
+            result = check(study, headers, seed)
+        assert result["restricted"]
+        assert study.get(url, auth=headers).status_code == 403
+        assert session_check(study, headers, "solo")["restored"]
+        export = post(study, headers, "/study/export")
+        assert export["ended_at"] == result["recorded_at"]
+        assert [event["outcome"] for event in export["step_ups"]] == ["required"]
+        assert len(export["windows"]) == 6
+        assert export["solo"] == context
+        row, = study.get(url, auth=headers).json()
+        assert row["pace"] == "slow" and row["task"] == "editing"
+        assert row["scored"] == row["windows"] == 6
+        assert row["different"] == 3 and row["restriction"] == "behavior"
+        assert study.get(url, auth=sign_in(study, "otheruser")).json() == []
+        fresh = sign_in(study, "solo")
+        assert study.get(url, auth=fresh).json() == [row]
+        post(study, headers, "/study/withdraw")
+        assert study.get(url, auth=fresh).json() == []
+
+
+def test_solo_comparison_keeps_only_recent_matching_runs(client, scores):
+    enrolled(client, "week")
+    research = create_app(Settings(**{**CADENCE, "database_url": URL, "research_mode": True}))
+    url = "/api/v1/cadence/study/solo"
+    with TestClient(research) as study:
+        for i, pace in enumerate(["usual", "fast"]):
+            headers = sign_in(study, "week")
+            post(study, headers, "/study/solo", {"consent": True, "pace": pace, "task": "writing"})
+            scores.value = .9 if i == 0 else .1
+            check(study, headers, 810 + i)
+            post(study, headers, "/study/finish")
+            if i == 0:
+                with psycopg.connect(URL) as connection:
+                    connection.execute("""UPDATE browser_takeover_runs
+                        SET started_at = started_at - interval '1 day', ended_at = ended_at - interval '1 day'""")
+                    connection.execute("""UPDATE browser_risk_windows SET received_at = received_at - interval '1 day',
+                        captured_from = captured_from - interval '1 day', captured_until = captured_until - interval '1 day'""")
+        rows = study.get(url, auth=headers).json()
+        assert [(r["pace"], r["scored"], r["different"]) for r in rows] == [("fast", 1, 1), ("usual", 1, 0)]
+        with psycopg.connect(URL) as connection:
+            connection.execute("UPDATE browser_takeover_runs SET started_at = started_at - interval '8 days' "
+                               "WHERE assignment->'solo'->>'pace' = 'usual'")
+        assert study.get(url, auth=headers).json() == rows[:1]
+        with psycopg.connect(URL) as connection:
+            connection.execute("UPDATE browser_profiles SET revision = revision + 1")
+        assert study.get(url, auth=headers).json() == []
+
+
 def test_research_routes_only_exist_in_research_mode(client, monkeypatch, scores):
     headers = enrolled(client, "lee")
     assert client.get("/api/v1/cadence/study", auth=headers).status_code == 404

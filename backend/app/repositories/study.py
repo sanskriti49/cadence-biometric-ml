@@ -33,7 +33,31 @@ class StudyRepository:
                  AND captured_until <= COALESCE(%s, %s, clock_timestamp())""",
             (user.id, user.session_id, model, revision, start, handover, end)).fetchone()
         return {"run_id": str(run_id), "started_at": iso(start), "handover_at": iso(handover), "ended_at": iso(end),
-                "control": saved["takeover_actor"] is None, "split": saved["split"], "owner_windows": windows}
+                "control": saved["takeover_actor"] is None, "split": saved["split"], "owner_windows": windows,
+                "solo": saved.get("solo")}
+
+    def solo_history(self, user, policy):
+        """Compare completed solo runs for this account and current profile only."""
+        with self.cadence._active(user) as connection:
+            self.cadence._require_unrestricted(connection, user)
+            rows = connection.execute(
+                """SELECT r.started_at, r.assignment->'solo', count(w.id), count(w.score),
+                          count(*) FILTER (WHERE w.observation = 'suspicious'),
+                          COALESCE(sum(w.active_seconds), 0), r.assignment->>'restriction'
+                   FROM browser_takeover_runs r
+                   JOIN browser_profiles p ON p.user_id = r.user_id AND p.bundle_id = r.bundle_id
+                                           AND p.revision = r.revision
+                   LEFT JOIN browser_risk_windows w ON w.user_id = r.user_id AND w.session_id = r.session_id
+                        AND w.bundle_id = r.bundle_id AND w.revision = r.revision
+                        AND w.captured_from >= r.started_at AND w.received_at <= r.ended_at
+                   WHERE r.user_id = %s AND r.bundle_id = %s AND r.policy = %s
+                     AND r.assignment ? 'solo' AND r.ended_at IS NOT NULL
+                     AND r.started_at >= now() - interval '7 days'
+                   GROUP BY r.id ORDER BY r.started_at DESC""",
+                (user.id, self.cadence.model_id, Jsonb(policy.model_dump()))).fetchall()
+        return [{"started_at": iso(start), **context, "windows": total, "scored": scored,
+                 "different": different, "active_seconds": active, "restriction": reason}
+                for start, context, total, scored, different, active, reason in rows]
 
     def get(self, user):
         with self.cadence._active(user) as connection:
@@ -91,6 +115,7 @@ class StudyRepository:
                 "handover_at": iso(handover), "ended_at": iso(end), "control": saved["takeover_actor"] is None,
                 **{key: saved[key] for key in ("owner", "account_ref", "takeover_actor", "split")},
                 "model": model, "policy": frozen,
+                **({"solo": saved["solo"]} if "solo" in saved else {}),
                 "windows": [{"score": score, "recorded_at": iso(at), "from": iso(first), "until": iso(last),
                              "active_seconds": active} for score, at, first, last, active in rows],
                 "step_ups": [{"outcome": outcome, "recorded_at": iso(at)} for outcome, at in events]}

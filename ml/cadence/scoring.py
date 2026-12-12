@@ -42,8 +42,8 @@ from ml.cadence.model import MODALITIES, extract, embed, reference, similarity
 
 MIN_ENROLL_WINDOWS = 5
 MAX_ENROLL_WINDOWS = 12
-PROFILE_SCHEMA = "cadence-profile-v2"
-LEGACY_SCHEMAS = ("cadence-profile-v1",)
+PROFILE_SCHEMA = "cadence-profile-v3"
+LEGACY_SCHEMAS = ("cadence-profile-v1", "cadence-profile-v2")
 
 
 @dataclass(frozen=True)
@@ -89,10 +89,6 @@ class Profile:
     anchor: dict | None = None   # modality -> enrollment centroid; never changes after enrollment
     schema: str = PROFILE_SCHEMA
 
-    def __post_init__(self):
-        if self.anchor is None:
-            self.anchor = dict(self.centroids)
-
     def to_dict(self):
         return {"schema": self.schema, "model_id": self.model_id, "centroids": copy.deepcopy(self.centroids),
                 "anchor": copy.deepcopy(self.anchor), "thresholds": dict(self.thresholds),
@@ -104,20 +100,22 @@ class Profile:
         schema = data.get("schema")
         if schema not in (PROFILE_SCHEMA, *LEGACY_SCHEMAS):
             raise ValueError("unsupported profile schema")
-        # A v1 profile has no stored anchor: its current centroids become the
-        # trusted reference from now on, so earlier unbounded drift cannot grow.
+        adaptations = data.get("adaptations")
+        # v2 could persist an anchor derived from a previously adapted v1 profile.
+        # Only a confirmed zero-update legacy profile has a recoverable reference.
+        anchor = data["anchor"] if schema == PROFILE_SCHEMA else (
+            copy.deepcopy(data["centroids"]) if adaptations == 0 else None)
         profile = cls(model_id=data["model_id"], centroids=data["centroids"], thresholds=data["thresholds"],
                       consistency=data["consistency"], windows=int(data["windows"]),
-                      adaptations=int(data.get("adaptations", 0)),
-                      anchor=data["anchor"] if schema == PROFILE_SCHEMA else None)
+                      adaptations=int(adaptations or 0), anchor=anchor)
         for modality in MODALITIES:
             vector = profile.centroids.get(modality)
-            anchor = profile.anchor.get(modality)
-            if (vector is None) != (anchor is None):
+            reference = profile.anchor.get(modality) if profile.anchor is not None else vector
+            if (vector is None) != (reference is None):
                 raise ValueError("profile anchor does not match its centroids")
             if vector is None:
                 continue
-            for item in (vector, anchor):
+            for item in (vector, reference):
                 tensor = torch.tensor(item, dtype=torch.float64)
                 if not tensor.isfinite().all() or abs(float(tensor.norm()) - 1) > 1e-6:
                     raise ValueError("invalid profile centroid")
@@ -206,7 +204,7 @@ def enroll_vectors(model, vectors, windows, config=DEFAULT_CONFIG):
         centroids[modality] = reference(usable).tolist()
     if centroids["keyboard"] is None:
         raise InsufficientEnrollment(counts)
-    return Profile(model.id, centroids, thresholds, consistency, windows)
+    return Profile(model.id, centroids, thresholds, consistency, windows, anchor=copy.deepcopy(centroids))
 
 
 def score_vectors(model, profile, evidence, vectors, config=DEFAULT_CONFIG):
@@ -243,7 +241,7 @@ def candidate(profile, window, config=DEFAULT_CONFIG):
     person who enrolled. Callers must also require a passing liveness check;
     ``commit`` then requires a passkey verification.
     """
-    if window.score is None or window.score < config.adapt_min_score:
+    if profile.anchor is None or window.score is None or window.score < config.adapt_min_score:
         return None
     vectors = {}
     for modality, vector in window.vectors.items():
@@ -278,6 +276,8 @@ def commit(profile, candidates, config=DEFAULT_CONFIG):
     ``max_drift_cosine`` of the enrollment anchor however many commits happen.
     Thresholds never change.
     """
+    if profile.anchor is None:
+        return profile, False
     candidates = [item for item in candidates if item][-config.adapt_max_candidates:]
     if len(candidates) < config.adapt_min_candidates:
         return profile, False
@@ -302,6 +302,8 @@ def commit(profile, candidates, config=DEFAULT_CONFIG):
 
 def drift(profile):
     """Cosine between each current centroid and its enrollment anchor."""
+    if profile.anchor is None:
+        return {}
     return {modality: float(torch.dot(torch.tensor(vector, dtype=torch.float64),
                                       torch.tensor(profile.anchor[modality], dtype=torch.float64)))
             for modality, vector in profile.centroids.items() if vector is not None}

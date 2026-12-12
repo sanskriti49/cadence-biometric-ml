@@ -4,10 +4,10 @@ A password proves who signed in, not who is using the session ten minutes later.
 
 - **Protected saves require your passkey.** Every changed note needs a one-time confirmation tied to its exact text. Rhythm monitoring runs while you edit.
 - **Spoofed input is checked, not trusted.** The server restricts on replayed windows (including shifted, rescaled, spliced or lightly jittered copies) and machine-regular timing, and only the passkey can commit changes to a learned rhythm, within a fixed bound. See [anti-spoofing](docs/ANTI_SPOOFING.md) for what this stops and what it does not.
-- **Fails closed.** Protection cannot be paused. An idle session is restricted. Saving needs a recent check or a passkey. Signing in again does not clear a restriction.
+- **Fails closed.** Protection cannot be paused. An idle session is restricted. Saving needs a recent check or a passkey. Restrictions stay with the affected session. A new login has its own checks.
 - **A copied token is useless elsewhere.** Every session is bound to a non-extractable key in the browser (DPoP, RFC 9449), and every request is signed with it. This stops token theft. It does not stop someone at the owner's own keyboard (that is what the behavioral check is for) or malicious code running inside the page.
 - **Private by design.** Only key-down/up times and pointer positions are used, never which keys or what was typed, and never anything from a password field.
-- **Measured honestly.** On 16 held-out people from a public dataset: 0 of 14 genuine sessions wrongly restricted, 74% of takeovers restricted, median 45 seconds. Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
+- **Measured honestly.** On a previously tested public cohort, 14 of 16 people enrolled. Cadence restricted 0 of 14 owner sessions and 148 of 182 simulated takeovers (81%, median 60 seconds among detections). Including the two people who could not enroll as possible intruders gives 160 of 210 (76%). Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
 
 Read [the threat model](docs/THREAT_MODEL.md) for what Cadence does and does not protect against, [anti-spoofing](docs/ANTI_SPOOFING.md) for the attack evaluation, and [the architecture](docs/ARCHITECTURE.md) for how the parts fit.
 
@@ -51,14 +51,19 @@ python scripts/e2e_smoke.py                                          # full jour
 python scripts/e2e_dpop.py                                           # stolen token in a second browser, app running
 ```
 
-`scripts/e2e_smoke.py` signs up, creates a passkey with a virtual authenticator, enrolls, works, hands the session to scripted "someone else" behavior, then checks the restriction survives a new sign-in and the passkey unlocks it. `scripts/e2e_dpop.py` copies the owner's token into a second, isolated browser and a plain HTTP client, checks every use of it is refused, and checks the owner's session keeps working through reloads, concurrent calls, a second tab, sign-out and key loss.
+`scripts/e2e_smoke.py` signs up, creates a passkey with a virtual authenticator, enrolls, works, hands the session to scripted "someone else" behavior, checks that a save without authorization fails, unlocks with a passkey if restricted, then signs out and back in. `scripts/e2e_dpop.py` copies the owner's token into a second, isolated browser and a plain HTTP client, checks every use of it is refused, and checks the owner's session keeps working through reloads, concurrent calls, a second tab, sign-out and key loss.
+
+## Evaluate on your own
+
+See the [solo check](docs/ML_EVALUATION.md#solo-check) to measure how often Cadence interrupts your own work across days.
 
 ## Reproduce the evaluation
 
 Download the 88 `raw_kmt_user_*.json` files of the [KMT dataset](https://doi.org/10.17632/fnf8b85kr6.1) into `data/raw/kmt/`, install `requirements-research.txt`, then:
 
 ```bash
-python -m research.evaluate_live_pipeline --output research/evidence/live-pipeline.json
+python -m research.compare_history --output history.json
+python -m research.evaluate_kmt_liveness --data data/raw/kmt --split test --output history-liveness.json
 ```
 
 Attack evaluation (simulated behavior; mechanics, not real-world accuracy) and the API attack matrix (real API and PostgreSQL, run from any checkout):

@@ -12,6 +12,7 @@ about accuracy (see docs/ML_EVALUATION.md). The script fails on broken flows,
 not on detection outcomes.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import random
@@ -60,13 +61,35 @@ def work(page, field, style, rng, seconds=16):
         move_like(page, style, rng, 12)
 
 
+def verify_solo(page, note, rng):
+    """Requires a launcher started with BBA_RESEARCH_MODE=true."""
+    page.locator(".cx-research > summary").click()
+    page.get_by_role("button", name="Start solo check").click()
+    finish = page.get_by_role("button", name="Finish run")
+    expect(finish).to_be_visible()
+    work(page, note, OWNER, rng, 36)
+    finish.click()
+    expect(page.locator(".solo-results li").first).to_be_visible()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download results").click()
+    export = json.loads(download.value.path().read_bytes())
+    assert export["solo"] == {"pace": "usual", "task": "writing"}
+    assert export["windows"] and export["control"]
+    page.set_viewport_size({"width": 375, "height": 840})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def main():
+    # Redirected Windows consoles may use a code page without the status icons.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--origin", default="http://localhost:5193")
     parser.add_argument("--api", default="http://localhost:5193/api/v1")
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--takeover-windows", type=int, default=6)
     parser.add_argument("--save-only", action="store_true", help="Stop after the signed protected save")
+    parser.add_argument("--solo", action="store_true", help="Check a solo study after enrollment in research mode")
     args = parser.parse_args()
     rng = random.Random(7)
     username = "e2e-" + uuid4().hex[:10]
@@ -115,6 +138,15 @@ def main():
 
         print("4. work in the note and save")
         note = page.locator("#cadence-note")
+        if args.solo:
+            page.get_by_role("button", name="Sign out").click()
+            page.locator("#lgn-username").fill(username)
+            page.locator("#lgn-password").fill(password)
+            page.get_by_role("button", name="Sign in").click()
+            verify_solo(page, note, rng)
+            assert not errors, errors
+            print("Solo study OK")
+            return
         work(page, note, OWNER, rng, 17)
         expect(page.locator(".cx-status-last .outcome-badge")).to_be_visible(timeout=20_000)
         print("   owner check:", page.locator(".cx-status-last").inner_text())

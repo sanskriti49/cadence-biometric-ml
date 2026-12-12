@@ -1,0 +1,416 @@
+{
+  "model_id": "e1bd0eb87711f20c39557d68713dd8c48538a6e6c6519fa13339fc71dc86908b",
+  "dataset_sha256": "152e34fbfad2a1b5b31b3a9e9c31fcce4a367ea19659e9b7d7bf3d448966dcc9",
+  "split_seed": 2026,
+  "theoretical_ceilings_at_personal_floor": {
+    "keyboard": 0.7913290288437667,
+    "pointer": 0.7478728200022864
+  },
+  "scope": "Fixed-profile counts, per-window liveness only; timing schedules are opportunity counts.",
+  "calibration": {
+    "actors": 12,
+    "enrolled": 12,
+    "failed_enrollment_count": 0,
+    "single_modality_score_ceilings": {
+      "keyboard": {
+        "scored": 12,
+        "quantiles": {
+          "min": 0.696979415014767,
+          "p10": 0.696979415014767,
+          "p50": 0.7802843376260945,
+          "p90": 0.7913290288437667,
+          "p99": 0.7913290288437667,
+          "max": 0.7913290288437667
+        },
+        "below_eligibility": 5
+      },
+      "pointer": {
+        "scored": 12,
+        "quantiles": {
+          "min": 0.6427452386991594,
+          "p10": 0.6427452386991594,
+          "p50": 0.7478728200022864,
+          "p90": 0.7478728200022864,
+          "p99": 0.7478728200022864,
+          "max": 0.7478728200022864
+        },
+        "below_eligibility": 12
+      }
+    },
+    "cohorts": {
+      "genuine": {
+        "windows": {
+          "exposure_6_to_8": {
+            "total": 114,
+            "liveness_verdict_pass": 114,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 28,
+            "score_reject": 105,
+            "eligible": 1,
+            "abstain": 8,
+            "scored": 106,
+            "quantiles": {
+              "min": 0.11914320621012042,
+              "p10": 0.41792480774969987,
+              "p50": 0.6460548152560107,
+              "p90": 0.7239404333437096,
+              "p99": 0.7438556598502394,
+              "max": 0.7615273022728256
+            }
+          },
+          "all_post_enrollment_6_to_10": {
+            "total": 178,
+            "liveness_verdict_pass": 178,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 44,
+            "score_reject": 166,
+            "eligible": 1,
+            "abstain": 11,
+            "scored": 167,
+            "quantiles": {
+              "min": 0.11914320621012042,
+              "p10": 0.4204894788469611,
+              "p50": 0.6399621861944185,
+              "p90": 0.7176147499549929,
+              "p99": 0.741965513596408,
+              "max": 0.7615273022728256
+            }
+          }
+        },
+        "schedules": {
+          "trial_end_6_to_8": {
+            "blocks": 36,
+            "eligible_seen": 1,
+            "discarded": 1,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "as_soon_as_ready_6_to_8": {
+            "blocks": 36,
+            "eligible_seen": 1,
+            "discarded": 1,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_8": {
+            "blocks": 12,
+            "eligible_seen": 1,
+            "discarded": 1,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_10": {
+            "blocks": 12,
+            "eligible_seen": 1,
+            "discarded": 1,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          }
+        }
+      },
+      "impostor": {
+        "windows": {
+          "exposure_6_to_8": {
+            "total": 1254,
+            "liveness_verdict_pass": 1254,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 1000,
+            "score_reject": 1166,
+            "abstain": 88,
+            "scored": 1166,
+            "quantiles": {
+              "min": 0.01562967864495418,
+              "p10": 0.044323342355284484,
+              "p50": 0.20192820838829717,
+              "p90": 0.5878724137855396,
+              "p99": 0.7120805532321065,
+              "max": 0.7401281635749266
+            }
+          },
+          "all_post_enrollment_6_to_10": {
+            "total": 1958,
+            "liveness_verdict_pass": 1958,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 1582,
+            "score_reject": 1837,
+            "abstain": 121,
+            "scored": 1837,
+            "quantiles": {
+              "min": 0.01562967864495418,
+              "p10": 0.04261401375090649,
+              "p50": 0.19549497680474487,
+              "p90": 0.579629471197263,
+              "p99": 0.7230866296453784,
+              "max": 0.7417246756662386
+            }
+          }
+        },
+        "schedules": {
+          "trial_end_6_to_8": {
+            "blocks": 396,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 132,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "as_soon_as_ready_6_to_8": {
+            "blocks": 396,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 132,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_8": {
+            "blocks": 132,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 96,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_10": {
+            "blocks": 132,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 101,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          }
+        }
+      }
+    }
+  },
+  "test": {
+    "actors": 16,
+    "enrolled": 14,
+    "failed_enrollment_count": 2,
+    "single_modality_score_ceilings": {
+      "keyboard": {
+        "scored": 14,
+        "quantiles": {
+          "min": 0.696979415014767,
+          "p10": 0.7070274446231638,
+          "p50": 0.7913290288437667,
+          "p90": 0.7913290288437667,
+          "p99": 0.7913290288437667,
+          "max": 0.7913290288437667
+        },
+        "below_eligibility": 3
+      },
+      "pointer": {
+        "scored": 14,
+        "quantiles": {
+          "min": 0.6427452386991594,
+          "p10": 0.6967328253295891,
+          "p50": 0.7478728200022864,
+          "p90": 0.7478728200022864,
+          "p99": 0.7478728200022864,
+          "max": 0.7478728200022864
+        },
+        "below_eligibility": 14
+      }
+    },
+    "cohorts": {
+      "genuine": {
+        "windows": {
+          "exposure_6_to_8": {
+            "total": 140,
+            "liveness_verdict_pass": 140,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 36,
+            "score_reject": 132,
+            "abstain": 7,
+            "eligible": 1,
+            "scored": 133,
+            "quantiles": {
+              "min": 0.3091017367521862,
+              "p10": 0.4188368944412285,
+              "p50": 0.622214621009374,
+              "p90": 0.7078687555806332,
+              "p99": 0.7463501548871136,
+              "max": 0.7530372407203001
+            }
+          },
+          "all_post_enrollment_6_to_10": {
+            "total": 249,
+            "liveness_verdict_pass": 249,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 60,
+            "score_reject": 229,
+            "abstain": 18,
+            "eligible": 2,
+            "scored": 231,
+            "quantiles": {
+              "min": 0.15682260279607135,
+              "p10": 0.42437500868366207,
+              "p50": 0.6229712680201963,
+              "p90": 0.7182339016344916,
+              "p99": 0.7468505277580093,
+              "max": 0.77075692857675
+            }
+          }
+        },
+        "schedules": {
+          "trial_end_6_to_8": {
+            "blocks": 42,
+            "eligible_seen": 1,
+            "discarded": 0,
+            "below_batch_minimum": 1,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "as_soon_as_ready_6_to_8": {
+            "blocks": 42,
+            "eligible_seen": 1,
+            "discarded": 0,
+            "below_batch_minimum": 1,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_8": {
+            "blocks": 14,
+            "eligible_seen": 1,
+            "discarded": 1,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_10": {
+            "blocks": 14,
+            "eligible_seen": 2,
+            "discarded": 1,
+            "below_batch_minimum": 1,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 0,
+            "max_pending": 1,
+            "pairs_with_opportunity": 0
+          }
+        }
+      },
+      "impostor": {
+        "windows": {
+          "exposure_6_to_8": {
+            "total": 2380,
+            "liveness_verdict_pass": 2380,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 1606,
+            "score_reject": 2009,
+            "abstain": 371,
+            "scored": 2009,
+            "quantiles": {
+              "min": 0.011050246750453185,
+              "p10": 0.06482384773771528,
+              "p50": 0.27640935009091594,
+              "p90": 0.6188301840408379,
+              "p99": 0.7290215673343868,
+              "max": 0.7459743771760593
+            }
+          },
+          "all_post_enrollment_6_to_10": {
+            "total": 4161,
+            "liveness_verdict_pass": 4161,
+            "liveness_reject_independent": 0,
+            "anchor_reject_independent_scored": 2817,
+            "score_reject": 3577,
+            "abstain": 584,
+            "scored": 3577,
+            "quantiles": {
+              "min": 0.011050246750453185,
+              "p10": 0.06591407460538219,
+              "p50": 0.276981263104762,
+              "p90": 0.6271467726194768,
+              "p99": 0.7302090927253103,
+              "max": 0.7497313930726066
+            }
+          }
+        },
+        "schedules": {
+          "trial_end_6_to_8": {
+            "blocks": 630,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 170,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "as_soon_as_ready_6_to_8": {
+            "blocks": 630,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 170,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_8": {
+            "blocks": 210,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 133,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          },
+          "carry_across_6_to_10": {
+            "blocks": 210,
+            "eligible_seen": 0,
+            "discarded": 0,
+            "below_batch_minimum": 0,
+            "commits_possible": 0,
+            "candidates_used": 0,
+            "restrictions": 146,
+            "max_pending": 0,
+            "pairs_with_opportunity": 0
+          }
+        }
+      }
+    }
+  }
+}

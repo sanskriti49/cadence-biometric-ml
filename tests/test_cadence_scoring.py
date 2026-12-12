@@ -1,5 +1,6 @@
 """Unit tests for the live scoring path (ml.cadence.scoring) with the shipped encoder."""
 import math
+from dataclasses import replace
 
 import pytest
 import torch
@@ -101,24 +102,46 @@ def test_commit_is_slow_needs_several_candidates_and_keeps_thresholds(model, pro
     after = torch.tensor(updated.centroids["keyboard"], dtype=torch.float64)
     assert abs(float(after.norm()) - 1) < 1e-9
     assert float(torch.dot(before, after)) > .97
+    assert not torch.allclose(before, after)
 
 
-def test_cumulative_drift_stays_bounded_by_the_enrollment_anchor(profile):
-    # An attacker who gets every candidate committed still cannot pull the centroid far away.
-    target = torch.zeros(len(profile.centroids["keyboard"]), dtype=torch.float64)
+@pytest.mark.parametrize("limit", [.95, .97, .99])
+def test_cumulative_drift_stays_bounded_by_the_enrollment_anchor(profile, limit):
+    # Drive the commit's geometry directly with a fixed orthogonal direction.
+    anchor = torch.tensor(profile.anchor["keyboard"], dtype=torch.float64)
+    target = torch.zeros_like(anchor)
     target[0] = 1.
-    hostile = {"keyboard": target.tolist()}
+    target = torch.nn.functional.normalize(target - torch.dot(target, anchor) * anchor, dim=0)
+    rows = [{"keyboard": target.tolist()}] * 6
+    config = replace(DEFAULT_CONFIG, max_drift_cosine=limit)
     current = profile
     for _ in range(200):
-        current, _ = commit(current, [hostile] * 6)
-    assert min(drift(current).values()) >= DEFAULT_CONFIG.max_drift_cosine - 1e-9
+        current, _ = commit(current, rows, config)
+        assert min(drift(current).values()) >= limit - 1e-9
+    assert drift(current)["keyboard"] == pytest.approx(limit, abs=1e-9)
     assert current.anchor == profile.anchor
 
 
-def test_v1_profiles_load_with_their_centroids_as_anchor(profile):
-    data = profile.to_dict() | {"schema": "cadence-profile-v1"}
-    data.pop("anchor")
-    loaded = Profile.from_dict(data)
-    assert loaded.anchor == loaded.centroids
+@pytest.mark.parametrize("schema", ["cadence-profile-v1", "cadence-profile-v2"])
+def test_legacy_adapted_profiles_keep_scoring_but_cannot_adapt(model, profile, schema):
+    data = profile.to_dict() | {"schema": schema}
+    if schema.endswith("v1"):
+        data.pop("anchor")
+    unadapted = Profile.from_dict(data)
+    assert unadapted.anchor == unadapted.centroids
+    assert unadapted.anchor["keyboard"] is not unadapted.centroids["keyboard"]
+
+    loaded = Profile.from_dict(data | {"adaptations": 3})
+    recording = window("owner", 60)
+    result = score(model, loaded, recording)
+    assert result.score == score(model, profile, recording).score
+    high = type(result)(.99, result.quality, result.modalities, result.vectors)
+    assert loaded.anchor is None and drift(loaded) == {}
+    assert Profile.from_dict(loaded.to_dict()).anchor is None
+    assert candidate(loaded, high) is None
+    assert commit(loaded, [candidate(profile, high)] * 6) == (loaded, False)
+
+
+def test_invalid_enrollment_anchor_is_rejected(profile):
     with pytest.raises(ValueError):
         Profile.from_dict(profile.to_dict() | {"anchor": {"keyboard": None, "pointer": None}})

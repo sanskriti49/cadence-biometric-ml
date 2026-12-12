@@ -26,6 +26,12 @@ class Assignment(StrictModel):
     split: Literal["calibration", "test"]
 
 
+class Solo(StrictModel):
+    consent: Literal[True]
+    pace: Literal["usual", "slow", "fast"]
+    task: Literal["writing", "editing", "mixed"]
+
+
 def install_study(api, settings, cadence):
     study = StudyRepository(cadence.store)
 
@@ -33,11 +39,25 @@ def install_study(api, settings, cadence):
     def get_run(user: Authenticated):
         return study.get(user)
 
+    @api.get("/study/solo")
+    def history(user: Authenticated):
+        return study.solo_history(user, cadence.policy)
+
+    @api.post("/study/solo")
+    def solo(body: Solo, user: Authenticated):
+        return begin(Assignment(consent=body.consent, owner="p-solo", split="test"), user,
+                     body.model_dump(exclude={"consent"}))
+
     @api.post("/study/start")
     def start(body: Assignment, user: Authenticated):
+        return begin(body, user)
+
+    def begin(body, user, context=None):
         if body.owner == body.takeover_actor:
             raise AppError("distinct_participants", "Use a different participant code for the takeover.", 422)
         assignment = body.model_dump(exclude={"consent"})
+        if context:
+            assignment["solo"] = context
         assignment["account_ref"] = hmac_digest(settings.profile_key.encode(),
                                                 b"cadence-study-account:" + UUID(user.id).bytes, "sha256").hex()
         return study.start(user, assignment, cadence.policy)

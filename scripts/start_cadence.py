@@ -126,13 +126,16 @@ def existing_backend():
 
 
 def frontend_reaches_backend():
-    for attempt in range(3):
+    # Vite can serve the page before its API proxy is ready on a cold start.
+    for attempt in range(10):
         try:
-            with urlopen("http://127.0.0.1:5193/api/v1/health/ready", timeout=10) as response:
-                return response.status == 200 and json.load(response).get("status") == "ok"
+            with urlopen("http://127.0.0.1:5193/api/v1/health/ready", timeout=3) as response:
+                body = json.load(response)
+                if response.status == 200 and isinstance(body, dict) and body.get("status") == "ok":
+                    return True
         except (OSError, ValueError):
-            if attempt == 2:
-                return False
+            pass
+        if attempt < 9:
             time.sleep(0.5)
     return False
 

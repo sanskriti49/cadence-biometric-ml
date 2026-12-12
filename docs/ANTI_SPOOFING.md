@@ -46,13 +46,13 @@ The exact-digest check (byte-identical recordings within 24 h) is unchanged and 
 
 **Privacy cost.** To recognize modified replays, the server now keeps timing sketches: hold times, press intervals, pointer turning angles and step ratios, never key identities or screen positions. They are Fernet-encrypted with the profile key, bound to the account, at most 240 live sketches per user, deleted after 24 h by `scripts/prune_expired.py`, and deleted with the profile. Enrollment sketches live as long as the profile.
 
-### 3. Profile adaptation cannot be steered (`ml/cadence/scoring.py`)
+### 3. Profile adaptation safeguards (`ml/cadence/scoring.py`)
 
 Before, every window scoring ≥ 0.75 moved the centroids 5%, with no passkey and no cumulative bound. Now:
 
-1. **Trusted anchor.** The enrollment centroids are stored in the profile (`cadence-profile-v2`) and never change. v1 profiles adopt their current centroids as the anchor on first load.
+1. **Enrollment anchor.** New enrollments store their original centroids separately from the adaptive centroids (`cadence-profile-v3`). Legacy profiles with an explicit zero-update count can keep their original centroids as anchors. Legacy profiles with prior or unknown updates keep scoring with their existing centroids and need passkey-backed re-enrollment to resume adaptation. A v2 anchor on a previously updated profile may have come from an adapted v1 centroid.
 2. **Staging, not learning.** A window becomes a *candidate* only if it scores ≥ 0.75, also clears the personal threshold against the **anchor** (no chaining), passes liveness, is `genuine_like`, and the session has already been verified with the passkey. Candidates are stored encrypted, not applied.
-3. **Passkey commits.** Candidates are applied only when the same session later verifies the passkey while unrestricted, and only those staged since the previous verification. A suspicious, suspect, doubtful or uncertain window discards the session's candidates. A restriction discards every candidate of the user, and restoring a restricted session commits nothing.
+3. **Passkey commits.** Candidates are applied only when the same session later verifies the passkey while unrestricted, and only to the matching enrollment revision. Suspicious or inconclusive windows, detected replay, restriction and sign-out discard that session's candidates. Pruning expired sessions removes any remaining staged data. Restoring a restricted session commits nothing.
 4. **Bounded.** At least 3 and at most 6 candidates per commit, 5% each. Every centroid stays within cosine 0.97 of its anchor (about 14°) however many commits happen. Thresholds never change.
 
 ### 4. Enrollment
@@ -60,6 +60,21 @@ Before, every window scoring ≥ 0.75 moved the centroids 5%, with no passkey an
 Enrollment windows go through the same scripted-timing checks and are compared with each other; a batch with a copied or scripted window is refused (`enrollment_rejected`). Their sketches seed the replay history.
 
 ## Evidence
+
+### Held-out human adaptation replay
+
+Run `python -m research.evaluate_profile_adaptation --data PATH_TO_RAW_KMT --output research/evidence/profile-adaptation.json` with the 88 public KMT JSON files and the shipped model. The script verifies the dataset fingerprint and uses the existing participant-disjoint split. Fourteen of 16 test actors enrolled. The comparison covers 210 ordered owner–impostor pairs. Each pair uses trials 6–8 for three sequential exposure blocks and trials 9–10 for fixed probes. The adaptation score cutoff is 0.75 and the probe acceptance cutoff is 0.48 in every arm. The [saved result](../research/evidence/profile-adaptation.json) includes each checkpoint, counts, and minimum and mean anchor cosine by modality.
+
+| Exposure | Variant | FAR before → after | FRR before → after | Lowest anchor cosine after |
+|---|---|---:|---:|---:|
+| Impostor, with or without assumed confirmation | All three | 28.51% → 28.51% | 12.24% → 12.24% | 1.00000 |
+| Genuine, with confirmation | Frozen | 28.51% → 28.51% | 12.24% → 12.24% | 1.00000 |
+| Genuine, with confirmation | Legacy immediate adaptation | 28.51% → 28.57% | 12.24% → 12.24% | 0.99956 |
+| Genuine, with confirmation | Hardened, 0.97 limit | 28.51% → 28.51% | 12.24% → 12.24% | 1.00000 |
+
+No impostor window cleared the shipped update threshold. Genuine input staged candidates but never supplied the three clean candidates needed in a block to commit. Sweeping the hardened limit over 0.95, 0.97 and 0.99 therefore produced identical results. A separate repeated-commit scoring regression exercises the 0.97 boundary directly. The human replay cannot select a drift limit or estimate the benefit of authorized adaptation over time.
+
+KMT actors entered fixed-form data in one sitting. The blocks are simulated sessions, the passkey outcomes are assigned, and the liveness checks omit replay history. Probe rates measure behavioral scores, and probe observations reuse actors across pairs. These results cannot establish longitudinal behavior or field poisoning resistance.
 
 ### API attack matrix (verified)
 
@@ -153,6 +168,8 @@ Imitation negatives did not help and hurt ordinary rejection, so the shipped enc
 
 
 ## Follow-up on recorded KMT data
+
+This section records the four-window baseline. The [six-window follow-up](ML_EVALUATION.md#current-session-policy) includes a new replay with liveness enabled.
 
 Each protected save now requires a user-verified WebAuthn confirmation bound to the exact note text. Its grant expires after 60 seconds and is consumed within the PostgreSQL write transaction. Typing, editing, and monitoring continue independently of the save ceremony. A save confirmation leaves the existing capture and session risk votes intact.
 

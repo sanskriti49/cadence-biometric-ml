@@ -111,3 +111,24 @@ def test_cli_freezes_policy_before_held_out_collection_and_rejects_actor_leakage
     leaked.unlink()
     main()
     assert '"roc_auc": 1.0' in report.read_text(encoding="utf-8")
+
+
+def test_solo_reads_browser_download_and_rejects_takeovers(tmp_path, monkeypatch):
+    import json
+
+    control = example_run(1, "test", True, RiskPolicy())
+    control.step_ups.append(StepUp(outcome="required", recorded_at=control.windows[-1].recorded_at))
+    source = tmp_path / "cadence-run-owner.json"
+    source.write_text(control.model_dump_json(by_alias=True), encoding="utf-8")
+    report = tmp_path / "solo.json"
+    monkeypatch.setattr("sys.argv", ["takeover", "solo", "--runs", str(tmp_path), "--output", str(report)])
+    main()
+    data = json.loads(report.read_text())
+    assert data["runs_with_restriction"] == data["runs"] == 1
+    assert data["scored"] == 2 and data["insufficient"] == 1 and data["coverage"] == 2 / 3
+    assert data["low_scores"] == 0 and data["active_seconds"] == 8
+    guest = example_run(1, "test", False, RiskPolicy())
+    source.write_text(guest.model_dump_json(by_alias=True), encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2

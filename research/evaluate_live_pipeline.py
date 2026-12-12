@@ -198,35 +198,36 @@ def binary_metrics(cache, prepared, policy):
     }
 
 
-def replay(scores, policy, handover=None):
+def replay(scores, policy, handover=None, *, spacing=WINDOW_SECONDS):
     """Run the live session tracker. Returns the window index of the first restriction, or None."""
     tracker = SessionTracker(policy)
     for position, value in enumerate(scores):
-        if tracker.observe(position * WINDOW_SECONDS, value) == "suspicious":
+        if tracker.observe(position * spacing, value) == "suspicious":
             return position
     return None
 
 
-def session_metrics(cache, prepared, by_actor, profiles, policy):
+def session_metrics(cache, prepared, by_actor, profiles, policy, *, spacing=WINDOW_SECONDS,
+                    all_intruders=False):
     genuine_locks, genuine_sessions, genuine_windows = 0, 0, 0
     detections, delays, takeovers, early_alarms = 0, [], 0, 0
     for owner in profiles:
         own = [cache[(i, owner)] for i in by_actor[owner]["probe"]]
         genuine_sessions += 1
         genuine_windows += len(own)
-        genuine_locks += replay(own, policy) is not None
+        genuine_locks += replay(own, policy, spacing=spacing) is not None
         prefix = [cache[(i, owner)] for i in by_actor[owner]["first_probe_trial"]]
-        for other in profiles:
+        for other in (by_actor if all_intruders else profiles):
             if other == owner:
                 continue
             intruder = [cache[(i, owner)] for i in by_actor[other]["probe"]]
-            lock = replay(prefix + intruder, policy)
+            lock = replay(prefix + intruder, policy, spacing=spacing)
             takeovers += 1
             if lock is not None and lock < len(prefix):
                 early_alarms += 1
             elif lock is not None:
                 detections += 1
-                delays.append((lock - len(prefix) + 1) * WINDOW_SECONDS)
+                delays.append((lock - len(prefix)) * spacing + WINDOW_SECONDS)
     hours = genuine_windows * WINDOW_SECONDS / 3600
     return {
         "genuine_sessions": genuine_sessions, "genuine_active_minutes": round(genuine_windows * WINDOW_SECONDS / 60, 1),
@@ -306,7 +307,8 @@ def main():
         config = replace(population if k is None else DEFAULT_CONFIG, personal_k=1e9 if k is None else k,
                          floor_spreads=0. if k is None else floor,
                          weights=(("keyboard", key_weight), ("pointer", 1.)))
-        policy = RiskPolicy(suspicious_below=low, genuine_at=round(low + .14, 2))
+        # Keep the original calibration experiment reproducible.
+        policy = RiskPolicy(history_size=4, suspicious_below=low, genuine_at=round(low + .14, 2))
         result = evaluate(model, calibration, config, policy)
         grid.append(({"personal_k": k, "floor_spreads": None if k is None else floor, "keyboard_weight": key_weight,
                       "suspicious_below": low}, config, policy, result))
@@ -328,7 +330,8 @@ def main():
             "population_threshold_pipeline": evaluate(model, test, best_population[1], best_population[2]),
             "shipped_defaults": evaluate(model, test, DEFAULT_CONFIG, default_policy),
             # Judged with the provisional cutoffs it shipped with, not the new defaults.
-            "previous_statistical_model": statistical_baseline(test, RiskPolicy(suspicious_below=.42, genuine_at=.56)),
+            "previous_statistical_model": statistical_baseline(
+                test, RiskPolicy(history_size=4, suspicious_below=.42, genuine_at=.56)),
         },
         "limitations": [
             "KMT owners were recorded in one sitting. Cross-day drift is not measured.",

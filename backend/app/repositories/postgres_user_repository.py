@@ -301,6 +301,10 @@ class PostgresUserRepository(UserRepository):
                     ON CONFLICT DO NOTHING
                     """, (user_id, session_id, expires_at),
                 )
+                connection.execute(
+                    "DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
+                    (user_id, session_id),
+                )
 
         self._run(revoke)
 

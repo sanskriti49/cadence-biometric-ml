@@ -18,6 +18,14 @@ def test_three_low_windows_out_of_four_restrict():
     assert replay([.1, .8, .1, .1])[-1] == "suspicious"
 
 
+def test_intermittent_lows_expire_by_time_even_when_history_has_room():
+    scores = [.1, .8, .8, .1, .8, .1]
+    assert replay(scores)[-1] == "suspicious"
+    assert replay(scores, gap=18)[-1] == "uncertain"  # exactly 90s
+    assert replay(scores, policy=RiskPolicy(history_size=4))[-1] == "uncertain"
+    assert replay([.1, .8, .1, None, .8, .8])[-1] == "genuine_like"
+
+
 def test_insufficient_windows_neither_reset_nor_count():
     states = replay([.1, None, .1, None, .1])
     assert states[1] == "insufficient"
