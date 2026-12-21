@@ -111,6 +111,10 @@ def _single_header(request: Request, name: str) -> Optional[str]:
     return values[0] if values else None
 
 
+def _metrics(request: Request):
+    return getattr(request.app.state, "metrics", None)
+
+
 def require_dpop_proof(request: Request, access_token: Optional[str] = None) -> VerifiedProof:
     """Verify the request's single ``DPoP`` header and burn its ``jti``.
 
@@ -121,6 +125,9 @@ def require_dpop_proof(request: Request, access_token: Optional[str] = None) -> 
     nonces = get_nonce_issuer(request)
     proof = _single_header(request, "dpop")
     if proof is None:
+        m = _metrics(request)
+        if m is not None:
+            m.record_dpop_failure()
         raise InvalidDPoPProofError(status)
     try:
         verified = verify_proof(proof, method=request.method, url=request_uri(request), nonces=nonces,
@@ -129,6 +136,9 @@ def require_dpop_proof(request: Request, access_token: Optional[str] = None) -> 
         raise UseDPoPNonceError(nonces.issue(), status) from None
     except DPoPProofError as exc:
         logger.info("dpop_proof_rejected reason=%s", exc)
+        m = _metrics(request)
+        if m is not None:
+            m.record_dpop_failure()
         raise InvalidDPoPProofError(status) from None
     return verified
 
@@ -136,6 +146,9 @@ def require_dpop_proof(request: Request, access_token: Optional[str] = None) -> 
 def _claim(request: Request, verified: VerifiedProof, status: int) -> None:
     if not get_user_repository(request).claim_dpop_proof(verified.replay_key, verified.replay_until):
         logger.info("dpop_proof_rejected reason=replayed jti")
+        m = _metrics(request)
+        if m is not None:
+            m.record_dpop_failure()
         raise InvalidDPoPProofError(status)
 
 
@@ -157,26 +170,46 @@ def _access_token(request: Request) -> str:
 
 def get_current_user(request: Request) -> CurrentUser:
     """Resolve the authenticated, key-bound user or raise a structured 401."""
-    token = _access_token(request)
+    metrics = _metrics(request)
     try:
-        claims = decode_access_token(get_settings(request), token)
-    except InvalidCredentialsError:
-        raise InvalidTokenError() from None
-    confirmation = claims.get("cnf")
-    bound = confirmation.get("jkt") if isinstance(confirmation, dict) else None
-    if not isinstance(bound, str) or not JKT_PATTERN.fullmatch(bound):
-        raise InvalidTokenError()  # issued before DPoP: never usable as a bearer token
-    verified = require_dpop_proof(request, token)
-    if not hmac.compare_digest(verified.jkt, bound):
-        logger.info("dpop_proof_rejected reason=key not bound to token")
-        raise InvalidDPoPProofError()
+        token = _access_token(request)
+        try:
+            claims = decode_access_token(get_settings(request), token)
+        except InvalidCredentialsError:
+            raise InvalidTokenError() from None
+        confirmation = claims.get("cnf")
+        bound = confirmation.get("jkt") if isinstance(confirmation, dict) else None
+        if not isinstance(bound, str) or not JKT_PATTERN.fullmatch(bound):
+            raise InvalidTokenError()  # issued before DPoP: never usable as a bearer token
+        verified = require_dpop_proof(request, token)
+        if not hmac.compare_digest(verified.jkt, bound):
+            logger.info("dpop_proof_rejected reason=key not bound to token")
+            if metrics is not None:
+                metrics.record_dpop_failure()
+            raise InvalidDPoPProofError()
 
-    session_id = _session_id_from_token(token)
-    user = get_user_repository(request).get_session_user(claims["sub"], session_id)
-    if user is None:
-        # Unknown subject or a signed-out session.
-        raise InvalidTokenError()
-    _claim(request, verified, 401)
+        session_id = _session_id_from_token(token)
+        repository = get_user_repository(request)
+        combined = getattr(repository, "get_session_user_and_claim_dpop", None)
+        if callable(combined):
+            user, claimed = combined(claims["sub"], session_id, verified.replay_key, verified.replay_until)
+            if user is None:
+                raise InvalidTokenError()
+            if not claimed:
+                logger.info("dpop_proof_rejected reason=replayed jti")
+                if metrics is not None:
+                    metrics.record_dpop_failure()
+                raise InvalidDPoPProofError(401)
+        else:
+            user = repository.get_session_user(claims["sub"], session_id)
+            if user is None:
+                # Unknown subject or a signed-out session.
+                raise InvalidTokenError()
+            _claim(request, verified, 401)
+    except (AuthenticationRequiredError, InvalidTokenError, InvalidDPoPProofError):
+        if metrics is not None:
+            metrics.record_auth_failure()
+        raise
 
     return CurrentUser(
         id=user.id,

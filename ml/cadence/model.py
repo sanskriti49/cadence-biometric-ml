@@ -184,6 +184,14 @@ def padded(sequences):
 def embed(model, evidence):
     indexes = [index for index, row in enumerate(evidence) if row is not None]
     output = [None] * len(evidence)
+    if len(indexes) == 1:
+        idx = indexes[0]
+        seq = evidence[idx].values
+        length = torch.tensor([len(seq)], dtype=torch.long)
+        vector = model(seq.unsqueeze(0), length)[0]
+        if vector.isfinite().all() and vector.norm() > 1e-8:
+            output[idx] = F.normalize(vector.double(), dim=0)
+        return output
     for offset in range(0, len(indexes), 64):
         batch = indexes[offset:offset + 64]
         vectors = model(*padded([evidence[index].values for index in batch]))

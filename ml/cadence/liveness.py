@@ -111,9 +111,8 @@ def pointer_series(recording):
     return turn, relative, distance
 
 
-def scripted_flags(recording, untrusted_events=0):
+def _series_flags(dwell, interval, turn, distance, untrusted_events=0):
     flags = []
-    dwell, interval = keyboard_series(recording)
     if len(dwell) >= MIN_KEYS:
         gaps = interval[1:]
         gaps = gaps[(gaps >= 1) & (gaps <= 1000)]
@@ -124,7 +123,6 @@ def scripted_flags(recording, untrusted_events=0):
                 flags.append("constant_key_rhythm")
             if float(np.median(gaps)) < SUPERHUMAN_MEDIAN_INTERVAL_MS:
                 flags.append("superhuman_typing")
-    turn, _, distance = pointer_series(recording)
     if len(distance) >= MIN_MOVES:
         straight = float(np.mean(np.abs(np.sin(turn)) < LINEAR_TURN))
         if straight >= LINEAR_SHARE and _cv(distance) < CONSTANT_CV:
@@ -134,7 +132,20 @@ def scripted_flags(recording, untrusted_events=0):
     return flags
 
 
+def scripted_flags(recording, untrusted_events=0):
+    dwell, interval = keyboard_series(recording)
+    turn, _, distance = pointer_series(recording)
+    return _series_flags(dwell, interval, turn, distance, untrusted_events)
+
+
 # -- replay sketches -----------------------------------------------------------
+
+def _sketch_from_series(dwell, interval, turn, relative):
+    keys = [[round(float(d), 2), None if math.isnan(g) else round(float(g), 2)]
+            for d, g in zip(dwell[:SKETCH_KEYS], interval[:SKETCH_KEYS])]
+    moves = [[round(float(t), 4), round(float(s), 4)] for t, s in zip(turn[:SKETCH_MOVES], relative[:SKETCH_MOVES])]
+    return {"v": SKETCH_VERSION, "k": keys, "p": moves}
+
 
 def sketch(recording):
     """A compact timing sketch kept (encrypted, short-lived) to recognize replays.
@@ -144,20 +155,28 @@ def sketch(recording):
     """
     dwell, interval = keyboard_series(recording)
     turn, relative, _ = pointer_series(recording)
-    keys = [[round(float(d), 2), None if math.isnan(g) else round(float(g), 2)]
-            for d, g in zip(dwell[:SKETCH_KEYS], interval[:SKETCH_KEYS])]
-    moves = [[round(float(t), 4), round(float(s), 4)] for t, s in zip(turn[:SKETCH_MOVES], relative[:SKETCH_MOVES])]
-    return {"v": SKETCH_VERSION, "k": keys, "p": moves}
+    return _sketch_from_series(dwell, interval, turn, relative)
 
 
 def _key_arrays(item):
+    cached = item.get("_ka")
+    if cached is not None:
+        return cached
     rows = item.get("k") or []
     if not rows:
         return None
-    dwell = np.log(np.maximum(np.asarray([row[0] for row in rows], dtype=np.float64), 1e-3))
-    interval = np.log(np.maximum(np.asarray([np.nan if row[1] is None else row[1] for row in rows],
-                                            dtype=np.float64), 1e-3))
+    raw = np.asarray([[row[0], np.nan if row[1] is None else row[1]] for row in rows], dtype=np.float64)
+    dwell = np.log(np.maximum(raw[:, 0], 1e-3))
+    interval = np.log(np.maximum(raw[:, 1], 1e-3))
     return dwell, interval
+
+
+def _pointer_arrays(item):
+    rows = item.get("p") or []
+    if not rows:
+        return None
+    arr = np.asarray(rows, dtype=np.float64).reshape(-1, 2)
+    return arr[:, 0], arr[:, 1]
 
 
 def _centered(values):
@@ -167,8 +186,76 @@ def _centered(values):
 
 def _stack(parts, gap):
     """Concatenate per-window columns with NaN separators so no run crosses two windows."""
-    pad = np.full(gap, np.nan)
-    return np.concatenate([np.concatenate((part, pad)) for part in parts]) if parts else np.zeros(0)
+    if not parts:
+        return np.zeros(0, dtype=np.float64)
+    total = sum(len(part) for part in parts) + gap * len(parts)
+    out = np.full(total, np.nan, dtype=np.float64)
+    pos = 0
+    for part in parts:
+        n = len(part)
+        out[pos:pos + n] = part
+        pos += n + gap
+    return out
+
+
+def _sorted_finite_index(values):
+    """Return ``(sorted_values, original_indices)`` for finite elements of ``values``."""
+    valid = np.flatnonzero(np.isfinite(values))
+    if not len(valid):
+        return np.zeros(0, dtype=np.float64), np.zeros(0, dtype=np.intp)
+    subset = values[valid]
+    order = np.argsort(subset, kind="mergesort")
+    return subset[order], valid[order]
+
+
+def _range_pairs(probe, sorted_values, orig_cols, raw_target, tolerance, batch_filter=None):
+    """Yield exact ``(row, col)`` pairs with ``|probe[row] - raw_target[col]| <= tolerance``.
+
+    Uses binary search on ``sorted_values`` with a tiny floating-point pad, then
+    re-checks the exact inequality on the candidate subset (plus optional
+    ``batch_filter(rows, cols)``) so peak memory stays bounded even for dense
+    matches and results remain bit-for-bit identical to dense broadcasting.
+    """
+    if not len(probe) or not len(sorted_values):
+        return np.zeros(0, dtype=np.intp), np.zeros(0, dtype=np.intp)
+    pad = tolerance * 1e-12 + 1e-15
+    los = np.searchsorted(sorted_values, probe - tolerance - pad, side="left")
+    his = np.searchsorted(sorted_values, probe + tolerance + pad, side="right")
+    out_rows = []
+    out_cols = []
+    step = 8
+    for start in range(0, len(probe), step):
+        stop = min(len(probe), start + step)
+        r_chunks = []
+        c_chunks = []
+        for row in range(start, stop):
+            if not np.isfinite(probe[row]):
+                continue
+            lo = int(los[row])
+            hi = int(his[row])
+            if hi > lo:
+                cols = orig_cols[lo:hi]
+                r_chunks.append(np.full(hi - lo, row, dtype=np.intp))
+                c_chunks.append(cols)
+        if not r_chunks:
+            continue
+        rows = np.concatenate(r_chunks)
+        cols = np.concatenate(c_chunks)
+        keep = np.abs(probe[rows] - raw_target[cols]) <= tolerance
+        if not keep.all():
+            rows = rows[keep]
+            cols = cols[keep]
+        if not len(rows):
+            continue
+        if batch_filter is not None:
+            rows, cols = batch_filter(rows, cols)
+            if not len(rows):
+                continue
+        out_rows.append(rows)
+        out_cols.append(cols)
+    if not out_rows:
+        return np.zeros(0, dtype=np.intp), np.zeros(0, dtype=np.intp)
+    return np.concatenate(out_rows), np.concatenate(out_cols)
 
 
 def _runs_sparse(rows, cols, count, length):
@@ -177,11 +264,23 @@ def _runs_sparse(rows, cols, count, length):
     if len(rows) < length:
         return covered
     diagonal = cols - rows
-    order = np.lexsort((rows, diagonal))
-    rows, diagonal = rows[order], diagonal[order]
-    starts = np.r_[True, (np.diff(diagonal) != 0) | (np.diff(rows) != 1)]
+    # Pack (diagonal, row) into a single int64 when rows fit in 16 bits: 1D np.sort is
+    # much faster than two-key np.lexsort with identical lexicographic order.
+    if count < 65_536:
+        offset = int(diagonal.min())
+        keys = ((diagonal - offset) << 16) | rows
+        keys.sort()
+        s_diag = keys >> 16
+        s_rows = keys & 0xFFFF
+    else:
+        order = np.lexsort((rows, diagonal))
+        s_diag = diagonal[order]
+        s_rows = rows[order]
+    starts = np.empty(len(s_rows), dtype=bool)
+    starts[0] = True
+    starts[1:] = (s_diag[1:] != s_diag[:-1]) | (s_rows[1:] != s_rows[:-1] + 1)
     run = np.cumsum(starts) - 1
-    covered[rows[np.bincount(run)[run] >= length]] = True
+    covered[s_rows[np.bincount(run)[run] >= length]] = True
     return covered
 
 
@@ -205,6 +304,115 @@ def _close(a, b, tolerance, missing=False):
     return difference <= tolerance
 
 
+def _preparse_history(history):
+    """Extract reusable numpy arrays once per sketch (accepts raw dicts or pre-parsed tuples)."""
+    if isinstance(history, PreparedHistory):
+        return history
+    key_raw = []
+    key_centered = []
+    ptr_raw = []
+    for item in history:
+        ka = _key_arrays(item)
+        if ka is not None:
+            key_raw.append(ka)
+            key_centered.append((_centered(ka[0]), _centered(ka[1])))
+        pa = _pointer_arrays(item)
+        if pa is not None and len(pa[0]) >= POINTER_RUN:
+            ptr_raw.append(pa)
+    return PreparedHistory(history, key_raw, key_centered, ptr_raw)
+
+
+def parse_sketch(item):
+    """Pre-parse one decrypted replay sketch dict into compact float64 numpy arrays.
+
+    Returns ``(key_raw, key_centered, ptr_raw, seq_entry)`` with zero Python
+    lists retained, so cached historical sketches are stacked in milliseconds
+    without re-parsing on every incoming window.
+    """
+    ka = _key_arrays(item)
+    kc = (_centered(ka[0]), _centered(ka[1])) if ka is not None else None
+    pa = _pointer_arrays(item)
+    rows = item.get("k") or []
+    seq = None
+    if len(rows) >= 25:
+        arr = np.asarray(rows[1:], dtype=np.float64)
+        csum = np.empty((len(arr) + 1, 2), dtype=np.float64)
+        csum[0] = 0.0
+        np.cumsum(arr, axis=0, out=csum[1:])
+        seq = (arr, csum)
+    return (ka, kc, pa, seq)
+
+
+def prepare_parsed_history(parsed_items, *, key_run=KEY_RUN, pointer_run=POINTER_RUN):
+    """Build a :class:`PreparedHistory` directly from cached :func:`parse_sketch` tuples."""
+    key_raw = []
+    key_centered = []
+    ptr_raw = []
+    seq_rows = []
+    for ka, kc, pa, seq in parsed_items:
+        if ka is not None:
+            key_raw.append(ka)
+            key_centered.append(kc)
+        if pa is not None and len(pa[0]) >= pointer_run:
+            ptr_raw.append(pa)
+        if seq is not None:
+            seq_rows.append(seq)
+    return PreparedHistory(bool(parsed_items), key_raw, key_centered, ptr_raw,
+                           key_run=key_run, pointer_run=pointer_run, seq_rows=seq_rows)
+
+
+class PreparedHistory:
+    """Pre-stacked, sorted replay-sketch indices for fast repeated comparisons.
+
+    Stores only timing/turning geometry already decoded for one request or
+    bounded in-memory cache; never holds key identities or positions.
+    """
+
+    def __init__(self, raw_history, key_raw, key_centered, ptr_raw, *, key_run=KEY_RUN, pointer_run=POINTER_RUN,
+                 seq_rows=None):
+        self.has_history = bool(raw_history)
+        self.key_run = key_run
+        self.pointer_run = pointer_run
+        # Keyboard stacks (raw and tempo-centered) with sorted dwell indices
+        self.key_indices = []
+        for parts in (key_raw, key_centered):
+            if parts:
+                dwell = _stack([item[0] for item in parts], key_run)
+                interval = _stack([item[1] for item in parts], key_run)
+                s_dwell, c_dwell = _sorted_finite_index(dwell)
+                self.key_indices.append((dwell, interval, s_dwell, c_dwell))
+            else:
+                self.key_indices.append(None)
+        # Pointer stack with sorted step index
+        if ptr_raw:
+            turn = _stack([item[0] for item in ptr_raw], pointer_run)
+            step = _stack([item[1] for item in ptr_raw], pointer_run)
+            s_step, c_step = _sorted_finite_index(step)
+            self.ptr_index = (turn, step, s_step, c_step)
+        else:
+            self.ptr_index = None
+        # Pre-parsed keyboard (dwell, interval) rows for aligned sequence matching
+        if seq_rows is not None:
+            self.seq_rows = seq_rows
+        else:
+            self.seq_rows = []
+            for item in raw_history:
+                rows = item.get("k") or []
+                if len(rows) >= 25:
+                    arr = np.asarray(rows[1:], dtype=np.float64)
+                    csum = np.empty((len(arr) + 1, 2), dtype=np.float64)
+                    csum[0] = 0.0
+                    np.cumsum(arr, axis=0, out=csum[1:])
+                    self.seq_rows.append((arr, csum))
+
+
+def prepare_history(history, *, key_run=KEY_RUN, pointer_run=POINTER_RUN):
+    """Build a :class:`PreparedHistory` once so many windows avoid re-parsing/sorting."""
+    if isinstance(history, PreparedHistory) and history.key_run == key_run and history.pointer_run == pointer_run:
+        return history
+    return prepare_parsed_history([parse_sketch(item) for item in history], key_run=key_run, pointer_run=pointer_run)
+
+
 def replay_coverage(probe, history, *, key_tolerance=KEY_TOLERANCE, turn_tolerance=TURN_TOLERANCE,
                     step_tolerance=STEP_TOLERANCE, key_run=KEY_RUN, pointer_run=POINTER_RUN):
     """Share of the probe's keys and pointer steps that repeat earlier windows.
@@ -217,33 +425,60 @@ def replay_coverage(probe, history, *, key_tolerance=KEY_TOLERANCE, turn_toleran
     hide it. Returns ``{modality: share}`` for modalities with enough events.
     """
     result = {}
+    prepared = prepare_history(history, key_run=key_run, pointer_run=pointer_run)
     keys = _key_arrays(probe)
-    stored = [arrays for arrays in map(_key_arrays, history) if arrays is not None]
-    if keys is not None and len(keys[0]) >= 2 * key_run and stored:
+    if keys is not None and len(keys[0]) >= 2 * key_run and prepared.key_indices[0] is not None:
         covered = np.zeros(len(keys[0]), dtype=bool)
         tolerances = [max(MIN_KEY_TOLERANCE, min(key_tolerance, KEY_TOLERANCE_SPREAD * _spread(column)))
                       for column in keys]
-        for transform in (lambda values: values, _centered):
-            dwell = _stack([transform(item[0]) for item in stored], key_run)
-            interval = _stack([transform(item[1]) for item in stored], key_run)
-            # Separators are NaN hold times, which never match.
-            match = _close(transform(keys[0]), dwell, tolerances[0]) & _close(
-                transform(keys[1]), interval, tolerances[1], missing=True)
-            covered |= _runs(match, key_run)
+        tol0, tol1 = tolerances
+        for transform, idx_entry in zip((lambda values: values, _centered), prepared.key_indices):
+            if idx_entry is None:
+                continue
+            dwell, interval, s_dwell, c_dwell = idx_entry
+            p_dwell = transform(keys[0])
+            p_interval = transform(keys[1])
+
+            def filter_interval(rows, cols, _p_int=p_interval, _h_int=interval, _tol=tol1):
+                diff = np.abs(_p_int[rows] - _h_int[cols])
+                keep = np.isnan(diff) | (diff <= _tol)
+                return rows[keep], cols[keep]
+
+            rows, cols = _range_pairs(p_dwell, s_dwell, c_dwell, dwell, tol0, batch_filter=filter_interval)
+            covered |= _runs_sparse(rows, cols, len(p_dwell), key_run)
         result["keyboard"] = float(covered.mean())
-    moves = probe.get("p") or []
-    others = [item.get("p") for item in history if len(item.get("p") or []) >= pointer_run]
-    if len(moves) >= 2 * pointer_run and others:
-        probe_turn, probe_step = (np.asarray(column, dtype=np.float64) for column in zip(*moves))
-        turn = _stack([np.asarray([row[0] for row in rows], dtype=np.float64) for rows in others], pointer_run)
-        step = _stack([np.asarray([row[1] for row in rows], dtype=np.float64) for rows in others], pointer_run)
-        rows, cols = np.nonzero(_close(probe_step, step, step_tolerance))
-        difference = probe_turn[rows] - turn[cols]
-        mirrored = probe_turn[rows] + turn[cols]
-        covered = np.zeros(len(moves), dtype=bool)
-        for value in (difference, mirrored):  # as recorded, and mirrored
-            keep = np.abs((value + np.pi) % (2 * np.pi) - np.pi) <= turn_tolerance
-            covered |= _runs_sparse(rows[keep], cols[keep], len(moves), pointer_run)
+    probe_ptr = _pointer_arrays(probe)
+    if probe_ptr is not None and len(probe_ptr[0]) >= 2 * pointer_run and prepared.ptr_index is not None:
+        probe_turn, probe_step = probe_ptr
+        turn, step, s_step, c_step = prepared.ptr_index
+        rows_exact_list, cols_exact_list = [], []
+        rows_mir_list, cols_mir_list = [], []
+
+        two_pi_minus_tol = 2 * np.pi - turn_tolerance
+
+        def filter_turn(rows, cols):
+            pt_r = probe_turn[rows]
+            ht_c = turn[cols]
+            ad = np.abs(pt_r - ht_c)
+            keep_e = (ad <= turn_tolerance) | (ad >= two_pi_minus_tol)
+            if keep_e.any():
+                rows_exact_list.append(rows[keep_e])
+                cols_exact_list.append(cols[keep_e])
+            am = np.abs(pt_r + ht_c)
+            keep_m = (am <= turn_tolerance) | (am >= two_pi_minus_tol)
+            if keep_m.any():
+                rows_mir_list.append(rows[keep_m])
+                cols_mir_list.append(cols[keep_m])
+            return np.zeros(0, dtype=np.intp), np.zeros(0, dtype=np.intp)
+
+        _range_pairs(probe_step, s_step, c_step, step, step_tolerance, batch_filter=filter_turn)
+        covered = np.zeros(len(probe_turn), dtype=bool)
+        if rows_exact_list:
+            covered |= _runs_sparse(np.concatenate(rows_exact_list), np.concatenate(cols_exact_list),
+                                    len(probe_turn), pointer_run)
+        if rows_mir_list:
+            covered |= _runs_sparse(np.concatenate(rows_mir_list), np.concatenate(cols_mir_list),
+                                    len(probe_turn), pointer_run)
         result["pointer"] = float(covered.mean())
     return result
 
@@ -254,36 +489,65 @@ def matches_keyboard_sequence(probe, history):
     if len(rows) < 25:
         return False
     # Skip the first press, which has no preceding interval in a sketch.
-    values = np.asarray(rows[1:], dtype=float)
+    values = np.asarray(rows[1:], dtype=np.float64)
     count = len(values)
-    center = values - values.mean(axis=0)
+    val_mean = values.mean(axis=0)
+    center = values - val_mean
     scale = np.linalg.norm(center, axis=0)
     if not np.all(scale > 0):
         return False
-    for previous in history:
-        rows = previous.get("k") or []
-        if len(rows) <= count:
+    rms_sq_limit = (24.0 * 24.0) * count
+    if isinstance(history, PreparedHistory):
+        candidates = history.seq_rows
+    else:
+        candidates = []
+        for previous in history:
+            prev_rows = previous.get("k") or []
+            if len(prev_rows) <= count:
+                continue
+            arr = np.asarray(prev_rows[1:], dtype=np.float64)
+            csum = np.vstack((np.zeros((1, 2), dtype=np.float64), np.cumsum(arr, axis=0)))
+            candidates.append((arr, csum))
+    for prior, csum in candidates:
+        if len(prior) < count:
             continue
-        prior = np.asarray(rows[1:], dtype=float)
-        segments = np.lib.stride_tricks.sliding_window_view(prior, count, axis=0).transpose(0, 2, 1)
-        centered = segments - segments.mean(axis=1, keepdims=True)
-        denom = np.linalg.norm(centered, axis=1) * scale
-        correlation = np.divide((centered * center).sum(axis=1), denom,
-                                out=np.zeros_like(denom), where=denom > 0)
-        rms_error = np.sqrt(np.mean((segments - values) ** 2, axis=1))
-        if np.any(np.all((correlation >= [.72, .92]) & (rms_error <= 24.), axis=1)):
+        # Necessary condition by Jensen's inequality: |mean(seg) - mean(val)| <= 24 on both columns.
+        seg_means = (csum[count:] - csum[:-count]) / count
+        keep = np.all(np.abs(seg_means - val_mean) <= 24.0 + 1e-9, axis=1)
+        if not keep.any():
+            continue
+        for idx in np.flatnonzero(keep):
+            seg = prior[idx:idx + count]
+            diff = seg - values
+            if float(np.sum(diff[:, 0] * diff[:, 0])) > rms_sq_limit:
+                continue
+            if float(np.sum(diff[:, 1] * diff[:, 1])) > rms_sq_limit:
+                continue
+            centered = seg - seg_means[idx]
+            d0 = float(np.linalg.norm(centered[:, 0])) * float(scale[0])
+            if d0 <= 0 or float(np.dot(centered[:, 0], center[:, 0])) / d0 < 0.72:
+                continue
+            d1 = float(np.linalg.norm(centered[:, 1])) * float(scale[1])
+            if d1 <= 0 or float(np.dot(centered[:, 1], center[:, 1])) / d1 < 0.92:
+                continue
             return True
     return False
 
 
-def assess(recording, history=(), untrusted_events=0):
+def assess(recording, history=(), untrusted_events=0, *, precomputed_sketch=None):
     """Combine scripted-timing flags with replay coverage into one verdict."""
-    flags = scripted_flags(recording, untrusted_events)
-    probe = sketch(recording) if history else None
-    replay = replay_coverage(probe, history) if history else {}
+    dwell, interval = keyboard_series(recording)
+    turn, relative, distance = pointer_series(recording)
+    flags = _series_flags(dwell, interval, turn, distance, untrusted_events)
+    has_history = history.has_history if isinstance(history, PreparedHistory) else bool(history)
+    probe = None
+    if has_history:
+        probe = precomputed_sketch if precomputed_sketch is not None else _sketch_from_series(
+            dwell, interval, turn, relative)
+    replay = replay_coverage(probe, history) if has_history else {}
     if max(replay.values(), default=0.) >= REPLAY_FAIL:
         flags.append("replay")
-    elif history and matches_keyboard_sequence(probe, history):
+    elif has_history and matches_keyboard_sequence(probe, history):
         flags.extend(("replay", "aligned_keyboard_replay"))
     elif replay.get("keyboard", 0.) >= REPLAY_SUSPECT:
         flags.append("partial_replay")

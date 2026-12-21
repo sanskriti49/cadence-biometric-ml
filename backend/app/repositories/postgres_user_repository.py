@@ -170,12 +170,14 @@ class PostgresUserRepository(UserRepository):
         self,
         database_url: str = "",
         *,
-        max_pool_size: int = 4,
+        max_pool_size: int = 8,
+        min_pool_size: int = 0,
         connect_timeout: float = 5.0,
         pool_timeout: float = 5.0,
     ) -> None:
         self._conninfo = database_url
         self._max_pool_size = max(1, int(max_pool_size))
+        self._min_pool_size = max(0, min(self._max_pool_size, int(min_pool_size)))
         self._connect_timeout = float(connect_timeout)
         self._pool_timeout = float(pool_timeout)
         self._pool: Any = None
@@ -184,7 +186,12 @@ class PostgresUserRepository(UserRepository):
 
     @classmethod
     def from_settings(cls, settings: Any) -> "PostgresUserRepository":
-        return cls(getattr(settings, "database_url", "") or "")
+        return cls(
+            getattr(settings, "database_url", "") or "",
+            max_pool_size=int(getattr(settings, "user_db_pool_max_size", 8)),
+            min_pool_size=min(int(getattr(settings, "db_pool_min_size", 0)), int(getattr(settings, "user_db_pool_max_size", 8))),
+            pool_timeout=float(getattr(settings, "db_pool_timeout_seconds", 5.0)),
+        )
 
     # -- pool lifecycle ------------------------------------------------------
 
@@ -200,17 +207,47 @@ class PostgresUserRepository(UserRepository):
 
             self._pool = ConnectionPool(
                 self._conninfo,
-                min_size=0,
+                min_size=self._min_pool_size,
                 max_size=self._max_pool_size,
                 open=False,
                 timeout=self._pool_timeout,
                 kwargs={
                     "connect_timeout": self._connect_timeout,
                     "autocommit": True,
+                    "options": "-c statement_timeout=3000 -c lock_timeout=2000 -c idle_in_transaction_session_timeout=5000",
                 },
             )
             self._pool.open()
         return self._pool
+
+    def ping(self) -> bool:
+        """Lightweight pool-reusing database connectivity probe (never leaks exceptions)."""
+        if not self._conninfo:
+            return False
+        try:
+            pool = self._ensure_pool()
+            with pool.connection(timeout=min(self._pool_timeout, 3.0)) as conn:
+                conn.execute("SELECT 1")
+            return True
+        except Exception:  # noqa: BLE001 - any failure means "not reachable"
+            return False
+
+    def pool_stats(self) -> dict[str, Any]:
+        """Return safe aggregate connection-pool statistics."""
+        pool = self._pool
+        if pool is None:
+            return {"initialized": False, "max_size": self._max_pool_size}
+        try:
+            stats = pool.get_stats()
+            return {
+                "initialized": True,
+                "max_size": self._max_pool_size,
+                "pool_size": stats.get("pool_size", 0),
+                "pool_available": stats.get("pool_available", 0),
+                "requests_waiting": stats.get("requests_waiting", 0),
+            }
+        except Exception:  # noqa: BLE001
+            return {"initialized": True, "max_size": self._max_pool_size}
 
     def close(self) -> None:
         """Close the pool (if created). Safe to call multiple times."""
@@ -312,10 +349,54 @@ class PostgresUserRepository(UserRepository):
         with self._lock:
             self._proof_claims += 1
             purge = self._proof_claims % PURGE_EVERY == 0
-        if purge:
-            self._run(lambda conn: conn.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,)))
-        row = self._run(lambda conn: conn.execute(CLAIM_DPOP_PROOF_SQL, (digest, expires_at)).fetchone())
+
+        def _claim_and_maybe_purge(conn):
+            row = conn.execute(CLAIM_DPOP_PROOF_SQL, (digest, expires_at)).fetchone()
+            if purge:
+                try:
+                    conn.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,))
+                except Exception:  # noqa: BLE001 - cleanup must not fail a valid auth claim
+                    pass
+            return row
+
+        row = self._run(_claim_and_maybe_purge)
         return row is not None
+
+    def get_session_user_and_claim_dpop(
+        self, user_id: str, session_id: str, digest: bytes, expires_at: int
+    ) -> tuple[Optional[UserRecord], bool]:
+        """Resolve an active session user and claim the DPoP proof in one pool checkout.
+
+        Returns ``(user, claimed)``. If the user does not exist or the session is
+        revoked, returns ``(None, False)`` without burning the proof.
+        """
+        with self._lock:
+            self._proof_claims += 1
+            purge = self._proof_claims % PURGE_EVERY == 0
+
+        def _op(conn):
+            user_row = conn.execute(
+                """
+                SELECT id, username, password_hash, created_at, updated_at
+                FROM users WHERE id = %s AND NOT EXISTS (
+                    SELECT 1 FROM revoked_auth_sessions AS revoked
+                    WHERE revoked.user_id = users.id AND revoked.session_id = %s
+                      AND revoked.expires_at > now()
+                )
+                """, (user_id, session_id),
+            ).fetchone()
+            if not user_row:
+                return None, False
+            claimed_row = conn.execute(CLAIM_DPOP_PROOF_SQL, (digest, expires_at)).fetchone()
+            if purge:
+                try:
+                    conn.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,))
+                except Exception:  # noqa: BLE001 - cleanup must not fail a valid auth claim
+                    pass
+            return user_row, claimed_row is not None
+
+        user_row, claimed = self._run(_op)
+        return (row_to_user(user_row), claimed) if user_row else (None, False)
 
     def contains_username(self, username: str) -> bool:
         row = self._run(

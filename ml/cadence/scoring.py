@@ -215,7 +215,8 @@ def score_vectors(model, profile, evidence, vectors, config=DEFAULT_CONFIG):
         vector = vectors.get(modality)
         if centroid is None or vector is None:
             continue
-        cosine = similarity(vector, torch.tensor(centroid, dtype=torch.float64))
+        centroid_tensor = centroid if isinstance(centroid, torch.Tensor) else torch.as_tensor(centroid, dtype=torch.float64)
+        cosine = similarity(vector, centroid_tensor)
         value = (cosine - profile.thresholds[modality]) / model.calibration[modality]["spread"]
         weight = config.weight(modality) * evidence[modality].reliability(modality)
         modalities[modality] = {"cosine": cosine, "margin": value}
@@ -247,7 +248,8 @@ def candidate(profile, window, config=DEFAULT_CONFIG):
     for modality, vector in window.vectors.items():
         if vector is None or profile.anchor.get(modality) is None or modality not in window.modalities:
             continue
-        anchor = torch.tensor(profile.anchor[modality], dtype=torch.float64)
+        anchor_val = profile.anchor[modality]
+        anchor = anchor_val if isinstance(anchor_val, torch.Tensor) else torch.as_tensor(anchor_val, dtype=torch.float64)
         if similarity(vector, anchor) < profile.thresholds[modality]:
             return None
         vectors[modality] = [round(float(value), 7) for value in vector.double()]

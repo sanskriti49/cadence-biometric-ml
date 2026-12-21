@@ -49,8 +49,30 @@ def digest(value):
 class CadenceRepository:
     def __init__(self, database_url, settings):
         self.settings = settings
-        self.pool = ConnectionPool(database_url, min_size=0, max_size=6, timeout=3, open=True,
-                                   kwargs={"options": "-c statement_timeout=3000 -c lock_timeout=2000"})
+        min_size = int(getattr(settings, "db_pool_min_size", 1))
+        max_size = int(getattr(settings, "db_pool_max_size", 12))
+        timeout = float(getattr(settings, "db_pool_timeout_seconds", 5))
+        self.pool = ConnectionPool(
+            database_url,
+            min_size=min(min_size, max_size),
+            max_size=max_size,
+            timeout=timeout,
+            open=True,
+            kwargs={"options": "-c statement_timeout=3000 -c lock_timeout=2000 -c idle_in_transaction_session_timeout=5000"},
+        )
+
+    def pool_stats(self):
+        try:
+            stats = self.pool.get_stats()
+            return {
+                "initialized": True,
+                "max_size": self.pool.max_size,
+                "pool_size": stats.get("pool_size", 0),
+                "pool_available": stats.get("pool_available", 0),
+                "requests_waiting": stats.get("requests_waiting", 0),
+            }
+        except Exception:  # noqa: BLE001
+            return {"initialized": True, "max_size": self.pool.max_size}
 
     def close(self):
         self.pool.close()
@@ -119,7 +141,7 @@ class CadenceRepository:
 
     def issue(self, user, purpose, seconds, challenge=None, expected_key=None, operation=None):
         with self._active(user) as connection:
-            if purpose == "webauthn:note_write":
+            if purpose.startswith("webauthn:") and purpose != "webauthn:session":
                 self._require_unrestricted(connection, user)
             self._require_current_key(connection, user, expected_key)
             return self._issue(connection, user, purpose, seconds, challenge, operation)
@@ -355,21 +377,23 @@ class CadenceRepository:
             profile = connection.execute(
                 "SELECT revision, sample_count FROM browser_profiles WHERE user_id = %s AND bundle_id = %s",
                 (user.id, self.model_id)).fetchone()
-            restriction = self._restriction(connection, user)
             session = self._session(connection, user)
-            now, = connection.execute("SELECT clock_timestamp()").fetchone()
+            restriction = self._restriction(connection, user, session)
+            if restriction and session["pending"] is None:
+                session = {**session, "state": "suspicious"}
+            now, codes, passkey = connection.execute(
+                """SELECT clock_timestamp(),
+                          (SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s),
+                          EXISTS (SELECT 1 FROM browser_passkeys WHERE user_id = %s)""",
+                (user.id, user.id)).fetchone()
             recent = (session["last_window"] is not None
                       and now - session["last_window"] < timedelta(seconds=policy.horizon_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
             fresh = profile is not None and not restriction and self._evidence_fresh(connection, user, session)
             idle_reference = max(value for value in (session["last_evidence"], session["verified"]) if value) \
                 if (session["last_evidence"] or session["verified"]) else None
-            codes, = connection.execute("SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s",
-                                        (user.id,)).fetchone()
-            passkey = connection.execute("SELECT 1 FROM browser_passkeys WHERE user_id = %s",
-                                         (user.id,)).fetchone() is not None
         return {
-            "has_passkey": passkey, "recovery_codes_left": codes,
+            "has_passkey": bool(passkey), "recovery_codes_left": codes,
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
             "restricted": restriction is not None, "restriction_reason": restriction,
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",
@@ -558,7 +582,7 @@ class CadenceRepository:
         effective = 0. if verdict == "suspect" else None if verdict == "doubt" else window.score
         with self._observe_transaction(user) as connection:
             current = connection.execute(
-                "SELECT revision FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR UPDATE",
+                "SELECT revision FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR SHARE",
                 (user.id, self.model_id)).fetchone()
             if current != (revision,):
                 raise AppError("profile_changed", "Your saved rhythm changed during the check.", 409)

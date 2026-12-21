@@ -13,7 +13,11 @@ FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    UVICORN_WORKERS=2
 
 WORKDIR /app
 
@@ -48,6 +52,7 @@ USER appuser
 
 EXPOSE 8000
 
-# Existing ASGI entrypoint; bind to 0.0.0.0 inside the container. Health is
-# provided by the Compose healthcheck against GET /health (no auth needed).
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Existing ASGI entrypoint; bind to 0.0.0.0 inside the container with bounded
+# concurrency, keep-alive and graceful shutdown. Structured JSON access logging
+# runs in RequestIdMiddleware, so uvicorn's default access log is disabled.
+CMD ["sh", "-c", "exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-2} --timeout-keep-alive 30 --timeout-graceful-shutdown 15 --limit-concurrency 200 --backlog 256 --no-access-log"]

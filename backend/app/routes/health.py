@@ -56,6 +56,9 @@ def default_database_probe(database_url: str) -> bool:
         return False
 
 
+_ORIGINAL_DATABASE_PROBE = default_database_probe
+
+
 def read_health() -> Dict[str, str]:
     """Return the deterministic health payload (status always ``"ok"``)."""
     return dict(HEALTH_BODY)
@@ -74,12 +77,37 @@ def read_health_ready(request: Request) -> Dict[str, str]:
     if not settings.database_url:
         database = "not_configured"
     else:
-        database = "ok" if default_database_probe(settings.database_url) else "unavailable"
+        user_repo = getattr(request.app.state, "user_repository", None)
+        if default_database_probe is _ORIGINAL_DATABASE_PROBE and user_repo is not None and hasattr(user_repo, "ping"):
+            ok = user_repo.ping()
+        else:
+            ok = default_database_probe(settings.database_url)
+        database = "ok" if ok else "unavailable"
     if database == "unavailable":
         raise DatabaseUnavailableError()
     cadence = getattr(request.app.state, "cadence", None)
     model = "not_configured" if cadence is None else "loaded" if cadence.scoring.loaded else "not_loaded"
     return {"status": "ok", "database": database, "model": model}
+
+
+def read_health_metrics(request: Request):
+    """Aggregate, zero-PII operational metrics (exposed only when ``BBA_METRICS_ENABLED=true``)."""
+    from fastapi import HTTPException
+
+    settings: Settings = get_settings(request)
+    if not getattr(settings, "metrics_enabled", False):
+        raise HTTPException(status_code=404, detail="Not Found")
+    metrics = getattr(request.app.state, "metrics", None)
+    if metrics is None:
+        return {}
+    pools: Dict[str, object] = {}
+    cadence = getattr(request.app.state, "cadence", None)
+    if cadence is not None and hasattr(cadence.store, "pool_stats"):
+        pools["cadence"] = cadence.store.pool_stats()
+    user_repo = getattr(request.app.state, "user_repository", None)
+    if user_repo is not None and hasattr(user_repo, "pool_stats"):
+        pools["users"] = user_repo.pool_stats()
+    return metrics.snapshot(db_pools=pools)
 
 
 @router.get("/health", summary="Health probe (canonical)", operation_id="read_health_canonical")
@@ -94,6 +122,15 @@ def _read_health() -> Dict[str, str]:
 )
 def _read_health_ready(request: Request) -> Dict[str, str]:
     return read_health_ready(request)
+
+
+@router.get(
+    "/health/metrics",
+    summary="Operational metrics (opt-in, zero PII)",
+    operation_id="read_health_metrics_canonical",
+)
+def _read_health_metrics(request: Request):
+    return read_health_metrics(request)
 
 
 def build_versioned_router(prefix: str) -> APIRouter:

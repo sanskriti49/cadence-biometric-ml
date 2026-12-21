@@ -96,8 +96,16 @@ class Settings:
     policy_path: str = ""
     idle_timeout_seconds: int = 600
     evidence_max_age_seconds: int = 180
-    inference_slots: int = 2
+    inference_slots: int = 4
+    inference_queue_size: int = 32
     inference_timeout_ms: int = 2000
+    eager_model_load: bool = True
+    metrics_enabled: bool = False
+    sketch_cache_size: int = 4096
+    db_pool_min_size: int = 1
+    db_pool_max_size: int = 12
+    db_pool_timeout_seconds: int = 5
+    user_db_pool_max_size: int = 8
     research_mode: bool = False
 
     @property
@@ -143,8 +151,18 @@ class Settings:
         _ranged("login_lockout_seconds", self.login_lockout_seconds, 10, 86_400)
         _ranged("idle_timeout_seconds", self.idle_timeout_seconds, 60, 7_200)
         _ranged("evidence_max_age_seconds", self.evidence_max_age_seconds, 30, 1_800)
-        _ranged("inference_slots", self.inference_slots, 1, 8)
+        _ranged("inference_slots", self.inference_slots, 1, 32)
+        _ranged("inference_queue_size", self.inference_queue_size, 0, 256)
         _ranged("inference_timeout_ms", self.inference_timeout_ms, 50, 10_000)
+        _ranged("sketch_cache_size", self.sketch_cache_size, 0, 65_536)
+        _ranged("db_pool_min_size", self.db_pool_min_size, 0, 20)
+        _ranged("db_pool_max_size", self.db_pool_max_size, 2, 100)
+        _ranged("db_pool_timeout_seconds", self.db_pool_timeout_seconds, 1, 30)
+        _ranged("user_db_pool_max_size", self.user_db_pool_max_size, 2, 100)
+        if self.db_pool_min_size > self.db_pool_max_size:
+            raise ValueError("db_pool_min_size must not exceed db_pool_max_size")
+        if self.environment == "production" and self.debug:
+            raise ValueError("debug mode must be disabled in production")
         if self.environment == "production" and not self.jwt_secret_key:
             raise ValueError("a production deployment must configure BBA_JWT_SECRET_KEY "
                              "(at least {} characters)".format(_MIN_JWT_SECRET_LENGTH))
@@ -201,7 +219,15 @@ class Settings:
             idle_timeout_seconds=number("BBA_IDLE_TIMEOUT_SECONDS", "idle_timeout_seconds"),
             evidence_max_age_seconds=number("BBA_EVIDENCE_MAX_AGE_SECONDS", "evidence_max_age_seconds"),
             inference_slots=number("BBA_INFERENCE_SLOTS", "inference_slots"),
+            inference_queue_size=number("BBA_INFERENCE_QUEUE_SIZE", "inference_queue_size"),
             inference_timeout_ms=number("BBA_INFERENCE_TIMEOUT_MS", "inference_timeout_ms"),
+            eager_model_load=_parse_bool(env("BBA_EAGER_MODEL_LOAD", "true")),
+            metrics_enabled=_parse_bool(env("BBA_METRICS_ENABLED", "false")),
+            sketch_cache_size=number("BBA_SKETCH_CACHE_SIZE", "sketch_cache_size"),
+            db_pool_min_size=number("BBA_DB_POOL_MIN_SIZE", "db_pool_min_size"),
+            db_pool_max_size=number("BBA_DB_POOL_MAX_SIZE", "db_pool_max_size"),
+            db_pool_timeout_seconds=number("BBA_DB_POOL_TIMEOUT_SECONDS", "db_pool_timeout_seconds"),
+            user_db_pool_max_size=number("BBA_USER_DB_POOL_MAX_SIZE", "user_db_pool_max_size"),
             research_mode=_parse_bool(env("BBA_RESEARCH_MODE", "false")),
         )
 

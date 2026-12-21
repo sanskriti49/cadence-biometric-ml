@@ -16,6 +16,17 @@ class TemporalEncoder(nn.Module):
         self.project = nn.Linear((4 if statistics_pooling else 2) * width, width)
 
     def forward(self, inputs, lengths):
+        # Fast path for the common single-sequence live inference case: no padding
+        # means pack/unpack and mask scatter add pure dispatch overhead.
+        if inputs.shape[0] == 1 and int(lengths[0]) == inputs.shape[1] and inputs.shape[1] > 0:
+            frames = self.conv(inputs.transpose(1, 2)).transpose(1, 2)
+            frames = self.dropout(F.relu(self.norm(frames)))
+            recurrent, _ = self.gru(frames)
+            pooled = recurrent.mean(dim=1)
+            if self.statistics_pooling:
+                variance = (recurrent - pooled[:, None]).square().mean(dim=1)
+                pooled = torch.cat((pooled, (variance + 1e-8).sqrt()), dim=1)
+            return F.relu(self.project(pooled))
         present = torch.where(lengths > 0)[0]
         output = inputs.new_zeros(inputs.shape[0], self.project.out_features)
         if present.numel() == 0:

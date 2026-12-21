@@ -61,8 +61,8 @@ def build_versioned_router(prefix: str) -> APIRouter:
     password_slots = BoundedSemaphore(4)
 
     def acquire_password_slot():
-        if not password_slots.acquire(blocking=False):
-            raise AppError("auth_busy", "Try the authentication request again.", 503)
+        if not password_slots.acquire(timeout=1.5):
+            raise AppError("auth_busy", "Try the authentication request again.", 503, headers={"Retry-After": "1"})
 
 
     @api.post(
