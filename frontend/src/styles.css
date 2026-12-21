@@ -1,13 +1,8 @@
 /* Cadence base styles */
 @font-face {
-  font-family: "Instrument Serif";
-  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2") format("woff2");
-  font-style: italic;
+  font-family: "Bricolage Grotesque";
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
@@ -30,7 +25,7 @@
   --match: #7FD6E6;
   --drift: #F2B84B;
   --rule: rgba(232,227,214,.14);
-  --cadence-display: "Instrument Serif", Georgia, serif;
+  --cadence-display: "Bricolage Grotesque", "Hanken Grotesk", sans-serif;
   --cadence-sans: "Hanken Grotesk", Arial, sans-serif;
   --cadence-mono: "JetBrains Mono", monospace;
   --cadence-canvas: var(--ink);
