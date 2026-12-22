@@ -1,5 +1,5 @@
 """
-Phase 11 — in-memory user repository.
+In-memory user repository.
 
 Thread-safe, non-persistent fallback used when no ``database_url`` is
 configured. It mirrors the real :class:`PostgresUserRepository` contract
@@ -12,8 +12,7 @@ closely enough for development and tests:
   behavioural data and secrets never touch this store.
 
 Like everything in-memory, data is lost on restart. Registration therefore
-only "persists" for the lifetime of the process — exactly like the Phase 9B
-:class:`InMemoryProfileStore`.
+only "persists" for the lifetime of the process.
 """
 
 from __future__ import annotations

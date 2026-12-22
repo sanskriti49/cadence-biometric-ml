@@ -1,5 +1,5 @@
 """
-Phase 11 — structured authentication/authorization errors.
+Structured authentication/authorization errors.
 
 All errors are :class:`~backend.app.errors.AppError` subclasses, so the
 centralized FastAPI handler renders them as the standard envelope:
@@ -87,7 +87,7 @@ class ForbiddenError(AppError):
 class ReverificationRequiredError(AppError):
     """The login session's behavioral state requires re-verification.
 
-    Raised (403, ``reverification_required``) by the Phase 14B fail-closed gate
+    Raised (403, ``reverification_required``) by the fail-closed gate
     on protected actions when the session is not currently VERIFIED by a
     continuous-verification window. The continuous-verification endpoint itself
     stays available so the user can re-verify and clear the gate — this is a

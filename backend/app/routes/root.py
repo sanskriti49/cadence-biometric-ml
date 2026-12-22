@@ -1,5 +1,5 @@
 """
-Phase 9A — root / API metadata routes.
+Root / API metadata routes.
 
 ``GET /`` returns minimal service information (service name, version, status)
 and ``GET <api_prefix>/`` (e.g. ``/api/v1/``) returns API-version metadata.

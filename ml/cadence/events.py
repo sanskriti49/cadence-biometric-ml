@@ -1,7 +1,3 @@
-"""Wire format for one behavioral capture window. Timestamps are milliseconds from the window start.
-
-Only timing and pointer geometry cross the wire. Key identities and typed characters never do.
-"""
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator

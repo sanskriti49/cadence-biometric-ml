@@ -1,16 +1,3 @@
-"""
-Phase 9A — centralized API error handling.
-
-Every error response uses the same JSON envelope:
-
-    {"error": {"code": "...", "message": "..."}}
-
-Partial validation errors additionally carry a ``details`` list.  Internal
-exceptions are logged server-side and replaced with a generic, safe 500
-response — stack traces, filesystem paths, environment variables and internal
-exception details are never included in API responses.
-"""
-
 from __future__ import annotations
 
 import logging

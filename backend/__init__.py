@@ -1,9 +1,7 @@
-"""Behavioral Biometric Authentication — backend package (Phase 9A).
+"""Behavioral Biometric Authentication — backend package.
 
-This package holds the FastAPI application skeleton. Phase 9A deliberately
-builds only the HTTP foundation (application factory, configuration, error
-handling, CORS, health/metadata routes). Enrollment, verification, database,
-authentication and frontend integration are later phases.
+This package holds the FastAPI application factory, configuration, error
+handling, CORS, authentication, Cadence routes, and health/metadata endpoints.
 """
 
 __version__ = "0.1.0"

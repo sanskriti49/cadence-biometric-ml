@@ -1,28 +1,3 @@
-"""
-Phase 15B — structured JSON logging and request correlation.
-
-* :class:`JsonFormatter` renders log records as single-line JSON with a fixed
-  whitelist of fields. It never includes free-form ``record.__dict__`` extras;
-  only the explicitly approved keys below are emitted, so credentials, request
-  bodies, headers, raw behavioural events and derived embeddings can never
-  appear in a log line.
-* :func:`configure_logging` installs process-wide logging (used by the
-  application factory so production logging does not depend on the old
-  development-only ``logging.basicConfig`` path). It is idempotent: it adds a
-  handler at most once and never removes handlers installed by the test
-  runner / tooling.
-* :class:`RequestIdMiddleware` accepts a caller-supplied ``X-Request-Id`` (when
-  safe), otherwise generates one, echoes it on the response, and emits a
-  structured access-log record with ``method`` / ``path`` / ``status`` /
-  ``duration_ms`` / ``request_id``. It never logs request or response bodies,
-  never reads ``Authorization`` and never logs query strings.
-
-All stack-trace text that a handler would normally write is kept out of the
-JSON body for records without ``exc_info``; coloured/sensitive exception detail
-appears only when an explicit ``exc_info`` is attached (e.g. the centralised
-unhandled-exception handler), still without request payloads.
-"""
-
 from __future__ import annotations
 
 from collections import Counter, deque

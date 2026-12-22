@@ -1,5 +1,5 @@
 """
-Phase 11 — authentication routes.
+Authentication routes.
 
 ``build_versioned_router(prefix)`` registers two endpoints under the API
 prefix (e.g. ``/api/v1/auth/...``):

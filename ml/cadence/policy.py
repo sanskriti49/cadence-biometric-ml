@@ -1,11 +1,3 @@
-"""Session-level decisions from a sequence of window scores.
-
-Window scores are calibrated: 0.5 sits on the user's personal threshold
-(``ml.cadence.scoring``). The policy restricts a session only after repeated
-low scores within a short horizon, so one odd window never locks the user out.
-``next_state`` is the single transition function used by the API repository
-and by the offline replay in ``research/evaluate_live_pipeline.py``.
-"""
 from pydantic import Field, model_validator
 
 from ml.cadence.events import StrictModel

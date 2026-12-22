@@ -1,3 +1,3 @@
-"""Backend API route modules (Phase 9A)."""
+"""Backend API application modules."""
 
 __all__: list = []

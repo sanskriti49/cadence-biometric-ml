@@ -1,5 +1,5 @@
 """
-Phase 11 — authentication request/response schemas.
+Authentication request/response schemas.
 
 The register and login endpoints share the same ``{username, password}`` shape
 but validate it differently:

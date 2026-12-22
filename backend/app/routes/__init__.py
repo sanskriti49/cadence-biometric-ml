@@ -1,3 +1,3 @@
-"""Route registries for the Phase 9A foundation API."""
+"""Route registries for the backend API."""
 
 __all__: list = []

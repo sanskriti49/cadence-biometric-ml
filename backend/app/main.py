@@ -1,5 +1,4 @@
-"""FastAPI application factory.
-
+"""
 ``create_app`` wires settings, CORS, request logging, structured errors,
 health, account routes and, when configured, the Cadence routes. Nothing
 here loads the model or opens a database connection eagerly.

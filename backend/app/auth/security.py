@@ -1,5 +1,5 @@
 """
-Phase 11 — password hashing (Argon2id) and JWT access tokens.
+Password hashing (Argon2id) and JWT access tokens.
 
 Password hashing
 ----------------

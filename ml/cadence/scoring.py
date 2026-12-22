@@ -1,7 +1,7 @@
 """Enrollment, per-window scoring and slow profile adaptation.
 
 This module is the single scoring path. The API server and the offline KMT
-evaluation (``research/evaluate_live_pipeline.py``) both call these functions,
+evaluation both call these functions,
 so the evaluated pipeline is the deployed pipeline.
 
 How a window is scored
@@ -29,7 +29,7 @@ population equal-error threshold, which protects consistent users from
 over-tight cutoffs fitted on a handful of samples. It can relax for
 inconsistent users only by a bounded amount, which protects impostor
 rejection. ``k`` and ``floor`` were selected on the KMT calibration actors
-only, never on the held-out test actors (see ``docs/ML_EVALUATION.md``).
+only, never on the held-out test actors.
 """
 import copy
 from dataclasses import dataclass, field

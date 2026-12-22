@@ -1,3 +1,3 @@
-"""Phase 11 — authentication & authorization (password hashing, JWT, deps)."""
+"""Authentication & authorization (password hashing, JWT, dependencies)."""
 
 __all__: list = []

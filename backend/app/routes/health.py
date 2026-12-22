@@ -1,14 +1,13 @@
 """
-Phase 9A / Phase 15B — health and readiness routes.
+Health and readiness routes.
 
 Two kinds of probes are exposed, each in a canonical (unversioned) and an
 ``<api_prefix>``-versioned form:
 
 * ``GET /health``  — liveness probe. Returns a constant ``{"status": "ok"}``
   and performs no I/O: it never loads the ML model, never touches a database
-  and never depends on an external service. This contract is unchanged by
-  Phase 15B.
-* ``GET /health/ready`` — readiness probe (Phase 15B). Checks the two things
+  and never depends on an external service.
+* ``GET /health/ready`` — readiness probe. Checks the two things
   a load-balanced / orchestrated deployment needs before routing traffic:
   PostgreSQL availability (a lightweight ``SELECT 1``) and whether the
   encoder is loaded. The database check decides the status: 200 when the

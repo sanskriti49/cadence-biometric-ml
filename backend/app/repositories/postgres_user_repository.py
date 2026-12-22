@@ -1,5 +1,5 @@
 """
-Phase 11 — PostgreSQL-backed user repository.
+PostgreSQL-backed user repository.
 
 Implements the :class:`~backend.app.repositories.user_repository.UserRepository`
 contract on PostgreSQL. It reuses the :class:`UserRecord` value object
@@ -17,7 +17,7 @@ events, embeddings, JWT secrets and tokens are never written here.
 
 Connection strategy
 -------------------
-Same as the Phase 10 profile repository: a small psycopg3 ``ConnectionPool``
+A small psycopg3 ``ConnectionPool``
 is created lazily on the first database operation — never at import time and
 never during ``create_app()`` or dependency resolution. Connections are
 borrowed with ``with pool.connection():`` and always returned. The pool runs

@@ -1,8 +1,7 @@
 """Cadence API: passkeys, enrollment, live behavioral checks and the protected note.
 
 Mounted at ``<api_prefix>/cadence``. Every route requires a signed-in session.
-Behavior only decides *when* to ask for the passkey. The passkey is the proof
-(see docs/THREAT_MODEL.md).
+Behavior only decides *when* to ask for the passkey. The passkey is the proof.
 """
 from collections import OrderedDict
 from hashlib import sha256

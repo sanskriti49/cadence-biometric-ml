@@ -1,5 +1,5 @@
 """
-Phase 11 — user repository abstraction.
+User repository abstraction.
 
 Route handlers depend on :class:`UserRepository` — an abstract contract, not on
 PostgreSQL SQL. FastAPI tests swap in the in-memory implementation or a fake,

@@ -23,8 +23,7 @@ and adaptation without adding a vote; ``pass`` lets the model score decide.
 
 A statistical generator that samples fresh timings from the owner's own
 distribution passes all of these checks. That attack is bounded by the
-authorization rules (the passkey), not by this module; see
-docs/THREAT_MODEL.md.
+authorization rules (the passkey), not by this module
 """
 from dataclasses import dataclass, field
 import math
