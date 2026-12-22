@@ -44,7 +44,7 @@ class TestHashPassword:
     def test_rejects_non_string_or_empty_password(self):
         for bad in ("", "   ", None, 1234, b"bytes"):
             try:
-                hash_password(bad)  # type: ignore[arg-type]
+                hash_password(bad)
             except (TypeError, ValueError):
                 pass
             else:
@@ -66,20 +66,18 @@ class TestVerifyPassword:
         assert verify_password(_PLAINTEXT, "$argon2id$v=19$m=1") is False
 
     def test_argon2_wrong_type_hash_fails_safely(self):
-        # A syntactically valid argon2i hash (not argon2id) must not verify.
         other_type = PasswordHasher(type=argon2.low_level.Type.I).hash(_PLAINTEXT)
         assert other_type.startswith("$argon2i$")
         assert verify_password(_PLAINTEXT, other_type) is False
 
     def test_non_string_inputs_fail_safely(self):
         hashed = hash_password(_PLAINTEXT)
-        assert verify_password(None, hashed) is False  # type: ignore[arg-type]
-        assert verify_password(b"bytes", hashed) is False  # type: ignore[arg-type]
-        assert verify_password(_PLAINTEXT, None) is False  # type: ignore[arg-type]
-        assert verify_password(_PLAINTEXT, b"hash") is False  # type: ignore[arg-type]
+        assert verify_password(None, hashed) is False
+        assert verify_password(b"bytes", hashed) is False
+        assert verify_password(_PLAINTEXT, None) is False
+        assert verify_password(_PLAINTEXT, b"hash") is False
 
     def test_repeated_verification_is_stable(self):
-        # Multiple logins against the same stored hash must keep working.
         hashed = hash_password(_PLAINTEXT)
         for _ in range(3):
             assert verify_password(_PLAINTEXT, hashed) is True

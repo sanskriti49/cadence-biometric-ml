@@ -35,9 +35,6 @@ SKETCH_VERSION = 1
 SKETCH_KEYS = 96
 SKETCH_MOVES = 96
 
-# Scripted-timing limits. Deliberately far outside observed human behavior, so
-# that a flag is strong evidence: human key-hold and press-interval
-# coefficients of variation are typically 0.2 to 0.6.
 MIN_KEYS = 12
 MIN_MOVES = 20
 CONSTANT_CV = 0.05
@@ -45,20 +42,15 @@ SUPERHUMAN_MEDIAN_INTERVAL_MS = 35
 LINEAR_TURN = 1e-3
 LINEAR_SHARE = 0.9
 
-# Replay matching. Selected on 12 calibration users of the attack simulation
-# (research/evaluate_attacks.py) for zero genuine false positives at both
-# levels, then checked once on held-out simulated users.
-KEY_TOLERANCE = 0.14       # largest log-ratio tolerance on hold time and press interval (about 15%)
-KEY_TOLERANCE_SPREAD = 0.45  # ... and at most this share of the window's own robust log spread,
-MIN_KEY_TOLERANCE = 0.04     # so very consistent typists do not match their own unrelated windows
+KEY_TOLERANCE = 0.14
+KEY_TOLERANCE_SPREAD = 0.45
+MIN_KEY_TOLERANCE = 0.04
 KEY_RUN = 6
-TURN_TOLERANCE = 0.03      # radians
-STEP_TOLERANCE = 0.08      # tolerance on the log ratio of consecutive pointer steps
+TURN_TOLERANCE = 0.03
+STEP_TOLERANCE = 0.08
 POINTER_RUN = 8
-REPLAY_FAIL = 0.8          # share of a window copied from earlier windows: a replay
-REPLAY_SUSPECT = 0.4       # partial copy (keyboard only): never genuine evidence, never adapts the profile
-# Smooth pointer strokes resemble each other in short stretches, so partial pointer
-# matches are too common in genuine use to act on. Only near-complete copies count.
+REPLAY_FAIL = 0.8
+REPLAY_SUSPECT = 0.4
 
 SCRIPTED_FLAGS = frozenset({"constant_key_hold", "constant_key_rhythm", "superhuman_typing",
                             "scripted_pointer_path"})
@@ -67,9 +59,9 @@ SUSPECT_FLAGS = SCRIPTED_FLAGS | {"untrusted_events"}
 
 @dataclass
 class Liveness:
-    verdict: str = "pass"                 # pass | doubt | suspect | fail
+    verdict: str = "pass"
     flags: list = field(default_factory=list)
-    replay: dict = field(default_factory=dict)  # modality -> share of the window copied from earlier windows
+    replay: dict = field(default_factory=dict)
 
     def public(self):
         return {"verdict": self.verdict, "flags": sorted(self.flags),
@@ -106,7 +98,6 @@ def pointer_series(recording):
         return np.zeros(0), np.zeros(0), np.zeros(0)
     heading = np.arctan2(steps[:, 2], steps[:, 1])
     turn = np.angle(np.exp(1j * np.diff(heading)))
-    # Ratio of consecutive step sizes: unchanged by moving, rescaling, cropping or splicing a path.
     relative = np.diff(np.log(distance))
     return turn, relative, distance
 
@@ -138,7 +129,6 @@ def scripted_flags(recording, untrusted_events=0):
     return _series_flags(dwell, interval, turn, distance, untrusted_events)
 
 
-# -- replay sketches -----------------------------------------------------------
 
 def _sketch_from_series(dwell, interval, turn, relative):
     keys = [[round(float(d), 2), None if math.isnan(g) else round(float(g), 2)]
@@ -264,8 +254,6 @@ def _runs_sparse(rows, cols, count, length):
     if len(rows) < length:
         return covered
     diagonal = cols - rows
-    # Pack (diagonal, row) into a single int64 when rows fit in 16 bits: 1D np.sort is
-    # much faster than two-key np.lexsort with identical lexicographic order.
     if count < 65_536:
         offset = int(diagonal.min())
         keys = ((diagonal - offset) << 16) | rows
@@ -299,7 +287,6 @@ def _spread(values):
 def _close(a, b, tolerance, missing=False):
     difference = np.abs(a[:, None] - b[None, :])
     if missing:
-        # The first press of a window has no interval: compare its hold time only.
         return np.where(np.isnan(difference), True, difference <= tolerance)
     return difference <= tolerance
 
@@ -373,7 +360,6 @@ class PreparedHistory:
         self.has_history = bool(raw_history)
         self.key_run = key_run
         self.pointer_run = pointer_run
-        # Keyboard stacks (raw and tempo-centered) with sorted dwell indices
         self.key_indices = []
         for parts in (key_raw, key_centered):
             if parts:
@@ -383,7 +369,6 @@ class PreparedHistory:
                 self.key_indices.append((dwell, interval, s_dwell, c_dwell))
             else:
                 self.key_indices.append(None)
-        # Pointer stack with sorted step index
         if ptr_raw:
             turn = _stack([item[0] for item in ptr_raw], pointer_run)
             step = _stack([item[1] for item in ptr_raw], pointer_run)
@@ -391,7 +376,6 @@ class PreparedHistory:
             self.ptr_index = (turn, step, s_step, c_step)
         else:
             self.ptr_index = None
-        # Pre-parsed keyboard (dwell, interval) rows for aligned sequence matching
         if seq_rows is not None:
             self.seq_rows = seq_rows
         else:
@@ -488,7 +472,6 @@ def matches_keyboard_sequence(probe, history):
     rows = probe["k"]
     if len(rows) < 25:
         return False
-    # Skip the first press, which has no preceding interval in a sketch.
     values = np.asarray(rows[1:], dtype=np.float64)
     count = len(values)
     val_mean = values.mean(axis=0)
@@ -511,7 +494,6 @@ def matches_keyboard_sequence(probe, history):
     for prior, csum in candidates:
         if len(prior) < count:
             continue
-        # Necessary condition by Jensen's inequality: |mean(seg) - mean(val)| <= 24 on both columns.
         seg_means = (csum[count:] - csum[:-count]) / count
         keep = np.all(np.abs(seg_means - val_mean) <= 24.0 + 1e-9, axis=1)
         if not keep.any():

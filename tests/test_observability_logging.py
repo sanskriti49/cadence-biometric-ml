@@ -211,7 +211,6 @@ class TestUnhandledExceptionLogging:
         body = response.json()
         assert body["error"]["code"] == "internal_error"
         assert "confidential-stack-detail" not in response.text
-        # Server-side logs keep the diagnostic but never request payload/secrets.
         assert "confidential-stack-detail" in caplog.text
         assert "Bearer" not in caplog.text
 

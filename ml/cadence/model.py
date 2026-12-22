@@ -49,14 +49,13 @@ class Evidence:
     frames_before_cap: int = 0
 
     def reliability(self, modality):
-        # Soft saturation and a temporal-spread term keep bursts from dominating fusion.
         target = 28 if modality == "keyboard" else 50
         return .55 + .45 * (min(1., len(self.values) / target) * min(1., self.duration / 2)
                              * min(1., self.density / .65)) ** (1 / 3)
 
 
 def keyboard_evidence(pairs, *, revised=False):
-    keys = np.asarray(pairs, dtype=np.float64).reshape(-1, 2)  # milliseconds
+    keys = np.asarray(pairs, dtype=np.float64).reshape(-1, 2)
     if not np.isfinite(keys).all() or np.any(np.diff(keys[:, 0]) <= 0):
         raise ValueError("keyboard starts must be finite and strictly increasing")
     dwell = np.diff(keys, axis=1).ravel()
@@ -82,8 +81,6 @@ def keyboard_evidence(pairs, *, revised=False):
 
 
 def pointer_evidence(points, *, revised=False, variant="relative"):
-    # KMT native coordinates and browser region fractions can differ by a translation
-    # and isotropic scale. Use the same relative geometry with real event times.
     chosen = []
     for at, x, y, press in points:
         if chosen:
@@ -104,8 +101,6 @@ def pointer_evidence(points, *, revised=False, variant="relative"):
         return None
     frames_before_cap = len(indexes)
     if revised:
-        # Derive transitions on the original trajectory, then retain frames across
-        # the window. Subsampling frames cannot create artificial transitions.
         selected = np.linspace(0, len(indexes) - 1, min(MAX_FRAMES, len(indexes)), dtype=int)
     else:
         indexes = indexes[:MAX_FRAMES]
@@ -115,7 +110,6 @@ def pointer_evidence(points, *, revised=False, variant="relative"):
     speed = np.log(step / scale / dt)
     adjacent = np.diff(indexes) == 1
     factor = 2 if revised else .2
-    # This is a derivative of log speed, in inverse seconds.
     limit = 80 if revised else 8
     accel = np.where(adjacent, np.clip(np.diff(speed) * factor / (dt[:-1] + dt[1:]), -limit, limit), 0)
     cos = np.where(adjacent, (unit[:-1] * unit[1:]).sum(axis=1), 0)
@@ -163,7 +157,7 @@ class ModalityEncoder(nn.Module):
                 raise ValueError("no valid transitions for normalization")
             bounds[:, self.conditional_columns] = torch.quantile(
                 valid[:, self.conditional_columns], torch.tensor([.25, .50, .75]), dim=0)
-            bounds[:, -1] = torch.tensor([-.6745, 0., .6745])  # Binary flag remains 0 or 1.
+            bounds[:, -1] = torch.tensor([-.6745, 0., .6745])
         self.center.copy_(bounds[1])
         self.scale.copy_(((bounds[2] - bounds[0]) / 1.349).clamp_min(.10))
 
@@ -246,7 +240,7 @@ def available_centroids(profile, *, allow_partial):
 class HumanCandidate:
     arm = "human-pretrained-late-fusion"
     evidence = "human-public-pretrained"
-    policy = None  # Promotion uses a separate, held-out browser evidence path.
+    policy = None
     scorer = None
     separate_evidence = True
 

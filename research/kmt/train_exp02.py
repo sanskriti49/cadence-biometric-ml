@@ -47,7 +47,7 @@ def sample_triplets(index, num_triplets: int):
         u = random.choice(users)
         a, p = random.sample(gen[u], 2)
         if random.random() < 0.5 and imp[u]:
-            n = random.choice(imp[u])  # targeted impostor
+            n = random.choice(imp[u])
         else:
             n = random.choice(gen[random.choice([x for x in users if x != u])])
         A.append(a); P.append(p); N.append(n)
@@ -155,7 +155,6 @@ def main():
     print(f"[*] Calibrated Validation Threshold: {best_val_thr:.4f}")
     print("=" * 70)
 
-    # Load BEST model for evaluation on strictly unseen test identities
     model.load_state_dict(torch.load(a.output_dir / CHECKPOINT_NAME, map_location=device, weights_only=True))
     model.eval()
 

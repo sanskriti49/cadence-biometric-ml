@@ -61,7 +61,7 @@ def main():
     fingerprint = sha256()
     for index, file in enumerate(files):
         if index in heldout:
-            continue  # Do not open test files, even to compute the data fingerprint.
+            continue
         payload = file.read_bytes()
         fingerprint.update(file.name.encode())
         fingerprint.update(sha256(payload).digest())

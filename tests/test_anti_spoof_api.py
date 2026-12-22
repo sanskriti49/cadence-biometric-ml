@@ -24,7 +24,7 @@ from webauthn import verify_authentication_response, verify_registration_respons
 import backend.app.routes.cadence as cadence_routes
 
 from ml.cadence.events import Recording
-from tests.test_cadence_api import (  # noqa: F401 - fixtures
+from tests.test_cadence_api import (
     PASSWORD, URL, account, app, client, create_passkey, grant, post, scores, session_check, sign_in, status,
 )
 
@@ -96,11 +96,10 @@ def profile_ciphertext(name):
                name)[0][0]
 
 
-# -- authorization: behavior is never enough -------------------------------------
 
 def test_good_behavior_alone_never_saves_the_note(client, scores):
     enrolled(client, "ann")
-    other = sign_in(client, "ann")  # a password sign-in: no passkey in this session
+    other = sign_in(client, "ann")
     scores.value = .95
     for seed in range(10, 13):
         assert submit(client, other, dense(seed))["observation"] == "genuine_like"
@@ -135,7 +134,6 @@ def test_note_grant_is_bound_to_text_session_and_single_use(client):
 
 
 def test_note_confirmation_checks_real_signature_and_user_verification(client, monkeypatch):
-    # Software authenticator fixture. Registration and assertions go through the production verifier.
     monkeypatch.setattr(cadence_routes, "verify_registration_response", verify_registration_response)
     monkeypatch.setattr(cadence_routes, "verify_authentication_response", verify_authentication_response)
     headers = account(client, "signed-note")
@@ -250,7 +248,6 @@ def test_restricted_session_cannot_use_a_grant(client, scores):
     assert response.status_code == 403 and response.json()["error"]["code"] == "fresh_proof_required"
 
 
-# -- liveness: replay, scripted and injected input ------------------------------------
 
 def test_exact_replay_is_refused_and_modified_replay_restricts(client, scores):
     headers = enrolled(client, "gus")
@@ -301,7 +298,6 @@ def test_enrollment_with_copied_windows_is_rejected(client):
     assert response.status_code == 422 and response.json()["error"]["code"] == "enrollment_rejected"
 
 
-# -- adaptation: staged, passkey-committed, never after a restriction -----------------
 
 def test_adaptation_waits_for_a_passkey_and_is_then_committed(client, scores):
     headers = enrolled(client, "lea")
@@ -309,7 +305,7 @@ def test_adaptation_waits_for_a_passkey_and_is_then_committed(client, scores):
     scores.value = .95
     for seed in range(70, 76):
         assert submit(client, headers, dense(seed))["observation"] == "genuine_like"
-    assert profile_ciphertext("lea") == before  # nothing changes on behavior alone
+    assert profile_ciphertext("lea") == before
     staged, = sql("SELECT count(*) FROM browser_adaptation_candidates")[0]
     assert staged >= 3
     assert session_check(client, headers, "lea") == {"verified": True, "restored": False}
@@ -360,7 +356,6 @@ def test_pruning_expired_session_discards_staged_candidates(client, scores):
 def test_old_enrollment_revision_cannot_be_updated_by_staged_candidates(client, scores):
     name = "revision-adaptation"
     headers = stage_candidates(client, scores, name, 340)
-    # Deliberately leave obsolete rows behind to exercise the commit-time revision guard.
     sql("UPDATE browser_profiles SET revision = nextval('browser_profile_revision')")
     before = profile_ciphertext(name)
     session_check(client, headers, name)
@@ -398,8 +393,6 @@ def test_concurrent_verified_sessions_preserve_both_updates(client, app, scores,
     for seed in range(360, 366):
         assert submit(client, second, dense(seed))["observation"] == "genuine_like"
 
-    # Model a supported authenticator with no signature counter, so both distinct
-    # challenges can succeed even if the verifications overlap.
     sql("UPDATE browser_passkeys SET sign_count = 0")
     monkeypatch.setattr(cadence_routes, "verify_authentication_response",
                         lambda credential, **_: SimpleNamespace(credential_id=credential["id"].encode(),

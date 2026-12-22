@@ -24,7 +24,6 @@ export default function ThemeToggle() {
     try {
       localStorage.setItem("cadence.theme", next);
     } catch {
-      // Switching still works for this visit when storage is blocked.
     }
   }
 
@@ -33,6 +32,8 @@ export default function ThemeToggle() {
     <button className="theme-toggle" type="button" onClick={toggle} aria-label={`Switch to ${next.toLowerCase()} theme`}>
       <span className="theme-icon" data-icon={next.toLowerCase()} aria-hidden="true" />
       <span>{next}</span>
+
     </button>
+
   );
 }

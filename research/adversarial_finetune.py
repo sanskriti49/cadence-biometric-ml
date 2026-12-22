@@ -67,7 +67,6 @@ def batch_loss(model, pool, rng, imitation, size=32, margin=.3):
             negatives.append(rng.choice(pool[other]["genuine"]).values)
     a, p, n = (model(*padded(rows)) for rows in (anchors, positives, negatives))
     positive = 1 - (a * p).sum(1)
-    # Batch-hard: the closest of the given negative and every other anchor's positive.
     cross = 1 - a @ p.T
     cross = cross.masked_fill(torch.eye(len(users), dtype=torch.bool), float("inf"))
     negative = torch.minimum(1 - (a * n).sum(1), cross.min(1).values)
@@ -97,7 +96,7 @@ def evaluate(model):
         enrolled = [v for v in embed(model, features(S.windows(person, range(user * 10_000, user * 10_000 + 8))))
                     if v is not None]
         centroid = reference(enrolled)
-        probe = lambda rows: [similarity(v, centroid) for v in embed(model, features(rows)) if v is not None]  # noqa
+        probe = lambda rows: [similarity(v, centroid) for v in embed(model, features(rows)) if v is not None]
         genuine += probe(S.windows(person, range(user * 10_000 + 500, user * 10_000 + 512))
                          + S.windows(S.drifted(person, user), range(user * 10_000 + 600, user * 10_000 + 612)))
         others = [p for u, p in people.items() if u != user]
@@ -108,7 +107,7 @@ def evaluate(model):
     labels = np.r_[np.ones(len(genuine)), np.zeros(len(impostor))]
     fpr, tpr, cut = roc_curve(labels, np.r_[genuine, impostor])
     index = int(np.argmin(np.abs(fpr - (1 - tpr))))
-    threshold = float(np.quantile(genuine, .05))  # 5% of genuine windows rejected
+    threshold = float(np.quantile(genuine, .05))
     return {"eer_ordinary": round(float((fpr[index] + 1 - tpr[index]) / 2), 4),
             "imitation_accepted_at_5pct_frr": round(float(np.mean(np.array(imitation) >= threshold)), 4),
             "ordinary_accepted_at_5pct_frr": round(float(np.mean(np.array(impostor) >= threshold)), 4),

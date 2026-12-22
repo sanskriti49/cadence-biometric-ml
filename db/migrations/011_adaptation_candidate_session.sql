@@ -1,4 +1,3 @@
--- Remove staged data as its session expires and is pruned.
 BEGIN;
 
 DO $$

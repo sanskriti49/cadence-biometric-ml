@@ -118,8 +118,6 @@ class Scorers:
             probe_value = branch[probe.attempt_id]
             values = [branch[row.attempt_id] for row in profile if branch[row.attempt_id] is not None]
             modalities.append(similarity(probe_value, reference(values)) if probe_value is not None and values else None)
-        # Use the multimodal reference only when every selected recording has
-        # the same modality availability as the probe. Otherwise compare like with like.
         combo = self.embeddings["both"]
         available = [value for value in modalities if value is not None]
         same = [combo[r.attempt_id] for r in profile
@@ -169,7 +167,6 @@ class Scorers:
 def comparisons(scorers, rows, k, draw, selected=None):
     output = {name: [] for name in ((selected,) if selected else (*ARMS, "early_stat_matched"))}
     for samples, probe in episodes(rows, k, draw):
-        # Every arm gets identical selected recordings and probes. A branch may abstain.
         result = scorers.score(samples, probe, selected) if len(samples) == k else {}
         for name, values in output.items():
             score = result.get(name)

@@ -17,8 +17,11 @@ function tempo(notes) {
 function Meter({ label, value, count, unit, kind }) {
   return <div className="cx-signal-meter" data-kind={kind}>
     <div><strong>{label}</strong><span>{count} {unit}{count === 1 ? "" : "s"}</span></div>
+
     <progress aria-label={`Local ${label.toLowerCase()} activity estimate`} max={100} value={value} />
+
   </div>;
+
 }
 
 function SignalStages({ phase, receipt, practice }) {
@@ -43,10 +46,14 @@ function SignalStages({ phase, receipt, practice }) {
             aria-current={index === progress && ["ready", "collecting", "checking"].includes(phase) ? "step" : undefined}>
             <span aria-hidden="true" />{step}
           </li>
+
         ))}
       </ol>
+
       <p role="status">{text}</p>
+
     </div>
+
   );
 }
 
@@ -99,20 +106,30 @@ export default function SignalBoard({ phase, signal, receipt, practice = false }
     <div className="cx-signal-board" data-phase={phase}>
       <div className="cx-signal-heading">
         <strong>{title}</strong>
+
         <span className="cx-signal-timer" role={countdown ? "timer" : undefined}>{countdown ?? labels[phase]}</span>
+
       </div>
+
       <RhythmPlot notes={snapshot?.notes} baton={snapshot?.baton} duration={snapshot?.durationMs}
         progress={collecting ? snapshot?.elapsedMs / snapshot?.durationMs : undefined} />
+
       <SignalStages phase={phase} receipt={receipt} practice={practice} />
+
       <div className="score-tempo">
         <i className="score-pendulum" aria-hidden="true" />
         <span>{ticking ? `Approx. ${bpm} keys/min` : "Tempo · waiting for a steady interval"}</span>
+
       </div>
+
       <div className="cx-signal-meters" aria-live="off">
         <Meter label="Typing" kind="keyboard" value={snapshot?.typing ?? 0} count={snapshot?.keyPairs ?? 0} unit="key pair" />
         <Meter label="Pointer" kind="pointer" value={snapshot?.movement ?? 0} count={snapshot?.pointerMoves ?? 0} unit="movement" />
       </div>
+
       <p className="signal-meter-caption">Activity estimates from this browser</p>
+
     </div>
+
   );
 }

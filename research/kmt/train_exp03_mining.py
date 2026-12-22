@@ -57,13 +57,11 @@ def sample_structured_batch(gen_pool, imp_pool, users: List[int], num_users: int
     is_gen_flags = []
 
     for u in chosen_users:
-        # Sample genuine trials
         g_samples = random.sample(gen_pool[u], min(gen_per_user, len(gen_pool[u])))
         for s in g_samples:
             batch_samples.append(s)
             user_ids.append(u)
             is_gen_flags.append(True)
-        # Sample targeted impostor trials
         i_samples = random.sample(imp_pool[u], min(imp_per_user, len(imp_pool[u])))
         for s in i_samples:
             batch_samples.append(s)
@@ -80,7 +78,6 @@ def mine_semi_hard_triplets(embeddings: torch.Tensor, user_ids: np.ndarray, is_g
     Given batch embeddings (N, D), mines semi-hard triplets:
     D(a, p) < D(a, n) < D(a, p) + margin
     """
-    # Pairwise Euclidean distance
     dist_matrix = torch.cdist(embeddings, embeddings, p=2.0)
     N = embeddings.size(0)
 
@@ -88,11 +85,10 @@ def mine_semi_hard_triplets(embeddings: torch.Tensor, user_ids: np.ndarray, is_g
 
     for i in range(N):
         if not is_gen[i]:
-            continue  # Anchors are genuine trials
+            continue
 
         u_i = user_ids[i]
 
-        # Positives: other genuine trials of same user
         pos_indices = [j for j in range(N) if j != i and user_ids[j] == u_i and is_gen[j]]
         if not pos_indices:
             continue
@@ -100,28 +96,23 @@ def mine_semi_hard_triplets(embeddings: torch.Tensor, user_ids: np.ndarray, is_g
         for p in pos_indices:
             d_ap = dist_matrix[i, p].item()
 
-            # Negatives: either targeted impostors of user u_i OR any trial of different user
             neg_candidates = []
             for k in range(N):
                 if k == i or k == p:
                     continue
-                # Valid negative conditions:
                 is_neg = (user_ids[k] != u_i) or (user_ids[k] == u_i and not is_gen[k])
                 if is_neg:
                     d_an = dist_matrix[i, k].item()
-                    # Semi-hard condition: d_ap < d_an < d_ap + margin
                     if d_ap < d_an < (d_ap + margin):
                         neg_candidates.append((k, d_an))
 
             if neg_candidates:
-                # Pick the hardest among semi-hard
                 neg_candidates.sort(key=lambda x: x[1])
                 n_best = neg_candidates[0][0]
                 anchors.append(i)
                 positives.append(p)
                 negatives.append(n_best)
             else:
-                # Fallback: hardest negative that produces non-zero loss (d_an < d_ap + margin)
                 loss_producing = []
                 for k in range(N):
                     if (user_ids[k] != u_i) or (user_ids[k] == u_i and not is_gen[k]):
@@ -246,7 +237,6 @@ def main():
     print(f"[*] Calibrated Validation Threshold: {best_val_thr:.4f}")
     print("=" * 70)
 
-    # Evaluate on strictly unseen test identities
     model.load_state_dict(torch.load(a.output_dir / CHECKPOINT_NAME, map_location=device, weights_only=True))
     model.eval()
 

@@ -39,7 +39,7 @@ def sample_triplets(index, num_triplets: int):
         u = random.choice(users)
         a, p = random.sample(gen[u], 2)
         if random.random() < 0.5 and imp[u]:
-            n = random.choice(imp[u])  # targeted impostor
+            n = random.choice(imp[u])
         else:
             n = random.choice(gen[random.choice([x for x in users if x != u])])
         A.append(a); P.append(p); N.append(n)
@@ -113,7 +113,6 @@ def main():
         for _ in range(a.steps):
             ak, am, pk, pm, nk, nm = [t.to(device) for t in sample_triplets(index, a.triplets)]
             B = ak.size(0)
-            # Concatenating into single forward pass guarantees unified BatchNorm statistics
             z = model(torch.cat([ak, pk, nk]), torch.cat([am, pm, nm]))
             loss = loss_fn(z[:B], z[B:2*B], z[2*B:])
             opt.zero_grad(); loss.backward(); opt.step()
@@ -127,7 +126,6 @@ def main():
             msg += f" | Val EER: {eer*100:5.2f}% | Val AUC: {auc:.3f}"
         print(msg + f" | {time.time()-te0:.1f}s", flush=True)
 
-    # Threshold tuned on Validation, tested on strictly Unseen Test identities
     yv, sv = evaluate_few_shot(model, val_s, a.K, device)
     _, thr_val, _ = compute_eer(yv, sv)
     yt, st = evaluate_few_shot(model, test_s, a.K, device)

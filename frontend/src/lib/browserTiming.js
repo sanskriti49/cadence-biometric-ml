@@ -1,8 +1,6 @@
 export const EVENT_SCHEMA = "browser-timing-v1";
 export const MAX_DURATION = 60_000;
 
-// Key codes live only in this in-memory map to pair down/up. No code or text
-// becomes part of the recording. Bind listeners to the practice region only.
 export function createTimingCapture(start, duration = MAX_DURATION) {
   const pressed = new Map();
   const keyboard = [];
@@ -101,7 +99,6 @@ export function capturePointer(capture, event, kind, area = event.currentTarget)
 }
 
 export function isTypingEvent(event) {
-  // Works for native DOM events and React synthetic events (which wrap the native one).
   return event.isTrusted && !event.repeat && !(event.nativeEvent ?? event).isComposing && !event.ctrlKey &&
     !event.metaKey && !event.altKey;
 }

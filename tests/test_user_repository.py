@@ -112,11 +112,11 @@ class _StoredUsers:
             return _FakeCursor([row] if row is not None else [])
         if statement == SELECT_USER_EXISTS_SQL:
             return _FakeCursor([(1,)] if params[0] in self._rows else [])
-        raise AssertionError("unexpected statement in fake users db: {!r}".format(statement))  # pragma: no cover
+        raise AssertionError("unexpected statement in fake users db: {!r}".format(statement))
 
     def make_connection(self) -> _RecordedConnection:
         conn = _RecordedConnection()
-        conn.execute = self.execute  # type: ignore[method-assign]
+        conn.execute = self.execute
         return conn
 
 
@@ -126,9 +126,6 @@ def _repo_with(pool: _FakePool, *, url: str = FAKE_DB_URL) -> PostgresUserReposi
     return repo
 
 
-# ---------------------------------------------------------------------------
-# Mapping helpers
-# ---------------------------------------------------------------------------
 
 
 class TestUserToValues:
@@ -147,7 +144,7 @@ class TestUserToValues:
 
     def test_rejects_non_user_record(self):
         with pytest.raises(TypeError):
-            user_to_values({"username": "nope"})  # type: ignore[arg-type]
+            user_to_values({"username": "nope"})
 
 
 class TestRowToUser:
@@ -179,9 +176,6 @@ class TestRowToUser:
             row_to_user(row)
 
 
-# ---------------------------------------------------------------------------
-# Error translation
-# ---------------------------------------------------------------------------
 
 
 class TestErrorTranslation:
@@ -225,9 +219,6 @@ class TestErrorTranslation:
                 assert secret not in error.code
 
 
-# ---------------------------------------------------------------------------
-# Duplicate protection (race-safe, no pre-check)
-# ---------------------------------------------------------------------------
 
 
 class TestDuplicateUsernameProtection:
@@ -237,7 +228,6 @@ class TestDuplicateUsernameProtection:
         repo.create(make_user("alice"))
         with pytest.raises(UsernameExistsError):
             repo.create(make_user("alice"))
-        # original row untouched
         assert repo.get_by_username("alice").password_hash == make_user("alice").password_hash
 
     def test_in_memory_repository_guards_duplicates(self):
@@ -248,9 +238,6 @@ class TestDuplicateUsernameProtection:
         assert repo.count() == 1
 
 
-# ---------------------------------------------------------------------------
-# Repository behavior over the in-memory + fake PostgreSQL implementations
-# ---------------------------------------------------------------------------
 
 
 class TestInMemoryUserRepository:
@@ -278,7 +265,7 @@ class TestInMemoryUserRepository:
     def test_rejects_non_user_record(self):
         repo = InMemoryUserRepository()
         with pytest.raises(TypeError):
-            repo.create({"username": "x"})  # type: ignore[arg-type]
+            repo.create({"username": "x"})
 
 
 class TestPostgresUserRepositoryOverFakes:
@@ -318,9 +305,6 @@ class TestPostgresUserRepositoryOverFakes:
         assert repo.pool is None
 
 
-# ---------------------------------------------------------------------------
-# Dependency wiring
-# ---------------------------------------------------------------------------
 
 
 class _FakeRequest:
@@ -333,11 +317,11 @@ class TestDependencyWiring:
         request = _FakeRequest(Settings(environment="test"))
         repo = get_user_repository(request)
         assert isinstance(repo, InMemoryUserRepository)
-        assert repo is get_user_repository(request)  # cached
+        assert repo is get_user_repository(request)
 
     def test_postgres_repository_when_database_url_configured(self):
         request = _FakeRequest(Settings(environment="test", database_url=FAKE_DB_URL))
         repo = get_user_repository(request)
         assert isinstance(repo, PostgresUserRepository)
-        assert repo.pool is None  # lazy: no connection on resolution
-        assert repo is get_user_repository(request)  # cached
+        assert repo.pool is None
+        assert repo is get_user_repository(request)

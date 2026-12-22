@@ -80,7 +80,6 @@ class NeuralCandidate:
         model = self.bundle.model
         fused = self.enroll(recordings)
         streams = [encode(model, recordings, modality=stream) for stream in LIVE_MODALITIES]
-        # Always preserve the fused profile if a single-stream projection is unavailable.
         if any(vector is None for stream in streams for vector in stream):
             return fused
         try:

@@ -43,7 +43,6 @@ def test_aligned_keyboard_match_handles_moderate_timing_noise(owner):
 
 
 def test_heavily_jittered_replay_is_not_detected(owner):
-    # Documented limit: 20 ms of noise per event turns a replay into fresh synthetic input.
     _, recordings, history = owner
     assert "replay" not in L.assess(S.jittered(recordings[4], 20), history).flags
 
@@ -69,7 +68,6 @@ def test_untrusted_events_are_suspect_and_zero_proves_nothing(owner):
 
 
 def test_very_consistent_typists_do_not_match_their_own_unrelated_windows():
-    # Regression: a fixed tolerance flagged unrelated windows of a low-variance typist as partial replays.
     history = [L.sketch(Recording.model_validate(dense(seed))) for seed in range(40)]
     for seed in range(100, 120):
         assert L.assess(Recording.model_validate(dense(seed)), history).verdict == "pass"
@@ -78,7 +76,7 @@ def test_very_consistent_typists_do_not_match_their_own_unrelated_windows():
 def test_enrollment_batch_rejects_a_copied_window(owner):
     _, recordings, _ = owner
     verdicts = [item.verdict for item in L.mutual_replay(recordings[:5] + [S.shifted(recordings[0], 40.)])]
-    assert verdicts.count("fail") == 2  # the original and its copy each match the other
+    assert verdicts.count("fail") == 2
 
 
 def test_sketches_hold_no_positions_or_key_identities(owner):

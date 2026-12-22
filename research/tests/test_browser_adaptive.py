@@ -25,7 +25,7 @@ def test_personal_model_fits_own_enrollment_and_abstains_without_both_streams():
     genuine, qualified = model.infer(recording(146, 73, .045), profile)
     changed, _ = model.infer(recording(400, 275, .1), profile)
     missing, partial = model.infer(recording(pointer=False), profile)
-    legacy = RiskPolicy(suspicious_below=.42, genuine_at=.56)  # cutoffs the retired statistical model used
+    legacy = RiskPolicy(suspicious_below=.42, genuine_at=.56)
     assert genuine > legacy.genuine_at and changed < legacy.suspicious_below
     assert qualified["pointer"] and qualified["key_pairs"] == 22
     assert missing is None and partial["keyboard"] and not partial["pointer"]

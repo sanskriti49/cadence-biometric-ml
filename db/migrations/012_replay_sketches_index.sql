@@ -1,4 +1,3 @@
--- Indexes for per-session/shared replay sketch lookups, pruning, and activity history pagination.
 BEGIN;
 
 CREATE INDEX IF NOT EXISTS browser_replay_sketches_session

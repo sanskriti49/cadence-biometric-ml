@@ -24,7 +24,7 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tests.dpop_testing import sign_in as dpop_sign_in  # noqa: E402
+from tests.dpop_testing import sign_in as dpop_sign_in
 
 OWNER = {"dwell": (90, 15), "gap": (150, 40), "pause": 60}
 OTHER = {"dwell": (45, 10), "gap": (320, 120), "pause": 15}
@@ -80,7 +80,6 @@ def verify_solo(page, note, rng):
 
 
 def main():
-    # Redirected Windows consoles may use a code page without the status icons.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -183,7 +182,6 @@ def main():
 
         print("6. fail-closed: a session that never sends behavior cannot save")
         with httpx.Client(base_url=args.api, timeout=10) as api:
-            # A second, scripted session with its own DPoP key: valid credentials, no behavior.
             session = dpop_sign_in(api, username, password, path="/auth/login")
             response = api.post("/cadence/note", json={"note": "no evidence"}, auth=session)
             print("   save without evidence ->", response.status_code, response.json()["error"]["code"])

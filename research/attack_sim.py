@@ -32,17 +32,17 @@ SCREEN = 1600.
 
 @dataclass(frozen=True)
 class Person:
-    dwell: float            # ms, median hold
-    dwell_sd: float         # log sd
-    interval: float         # ms, median press-to-press
-    interval_sd: float      # log sd
-    pause: float            # probability of a pause before a key
-    key_offsets: tuple      # per class, log hold offsets
-    pair_offsets: tuple     # CLASSES x CLASSES, log interval offsets
-    speed: float            # viewport fraction per second
-    curve: float            # stroke bow, fraction of stroke length
-    stroke_ms: float        # typical stroke duration
-    tremor: float           # px
+    dwell: float
+    dwell_sd: float
+    interval: float
+    interval_sd: float
+    pause: float
+    key_offsets: tuple
+    pair_offsets: tuple
+    speed: float
+    curve: float
+    stroke_ms: float
+    tremor: float
 
 
 def person(seed):
@@ -71,8 +71,8 @@ def drifted(base, seed, amount=.1):
 
 def imitator(attacker, target, strength=1.0, fine=.2):
     """An attacker who studied the target: matches aggregate tempo and spread, copies little fine rhythm."""
-    mix = lambda a, b, w: a + (b - a) * w  # noqa: E731
-    logmix = lambda a, b, w: math.exp(mix(math.log(a), math.log(b), w))  # noqa: E731
+    mix = lambda a, b, w: a + (b - a) * w
+    logmix = lambda a, b, w: math.exp(mix(math.log(a), math.log(b), w))
     return replace(
         attacker,
         dwell=logmix(attacker.dwell, target.dwell, strength), dwell_sd=mix(attacker.dwell_sd, target.dwell_sd, strength),
@@ -143,7 +143,6 @@ def pointer(p, rng, until=WINDOW_MS - 200):
             points.append((round(at, 1), round(min(1, max(0, px)) * SCREEN) / SCREEN,
                            round(min(1, max(0, py)) * SCREEN) / SCREEN))
         x, y, t = tx, ty, begin + duration + rng.uniform(150, 900)
-    # The browser capture keeps moves at least 24 ms apart.
     kept = []
     for point in points:
         if not kept or point[0] - kept[-1][0] >= 24:
@@ -167,7 +166,6 @@ def windows(p, seeds, **kwargs):
     return [window(p, seed, **kwargs) for seed in seeds]
 
 
-# -- replay modifications ------------------------------------------------------
 
 def _clean(keys, points):
     keys = sorted(keys)
@@ -228,7 +226,6 @@ def rotated(rec, angle=.7):
                           min(1, max(0, .3 + (x - .5) * s + (y - .3) * c))) for t, x, y in points])
 
 
-# -- synthetic bots ------------------------------------------------------------
 
 def bot(kind, seed, target=None):
     """Scripted input.

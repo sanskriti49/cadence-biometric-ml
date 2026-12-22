@@ -1,5 +1,5 @@
 "use strict";
-/* Page-wide monitor: privacy rules and window lifecycle. */
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createMonitor, isPrivateTarget, viewportPoint } = require("../frontend/src/lib/monitor.js");
@@ -13,7 +13,6 @@ class FakeDocument {
 }
 
 function key(type, target, code = "KeyA") {
-  // A native DOM event: no React `nativeEvent` wrapper.
   return { type, isTrusted: true, repeat: false, isComposing: false, code, ctrlKey: false, metaKey: false,
     altKey: false, target };
 }

@@ -46,13 +46,13 @@ def default_database_probe(database_url: str) -> bool:
     """
     if not database_url:
         return False
-    import psycopg  # lazy driver import, matching the repository convention
+    import psycopg
 
     try:
         with psycopg.connect(database_url, connect_timeout=3.0) as conn:
             conn.execute("SELECT 1")
         return True
-    except Exception:  # noqa: BLE001 - any failure means "not reachable"
+    except Exception:
         return False
 
 

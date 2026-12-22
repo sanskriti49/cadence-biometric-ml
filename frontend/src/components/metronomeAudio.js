@@ -12,7 +12,7 @@ export function unlockTick() {
   try {
     audio ??= new Context();
     audio.resume().catch(() => {});
-  } catch { /* Audio can be unavailable on managed devices. */ }
+  } catch {  }
 }
 
 export function setTickEnabled(enabled) {

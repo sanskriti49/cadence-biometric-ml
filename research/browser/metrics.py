@@ -132,10 +132,6 @@ def auc(roc: Dict[str, List]) -> float:
     tpr = tpr[order]
     area = 0.0
     for i in range(len(fpr) - 1):
-        # Trapezoid rule over the ROC points. When fpr and tpr both jump in
-        # the same threshold bin, the trapezoid is the average of the two
-        # possible staircase orderings, which is exactly the 0.5-tie-handling
-        # of the two-sample U-statistic AUC.
         area += (fpr[i + 1] - fpr[i]) * (tpr[i + 1] + tpr[i]) / 2.0
     return float(area)
 

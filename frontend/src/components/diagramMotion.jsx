@@ -43,7 +43,6 @@ export function TimingPlayback({ scope, onPosition, onFinish }) {
       let lastPosition = 0;
       gsap.to(cursor, { seconds: 15, duration: 4.5, ease: "none",
         onUpdate: () => {
-          // Reverting the tween resets its cursor. Keep the visible position on cleanup.
           if (cursor.seconds < lastPosition) return;
           lastPosition = cursor.seconds;
           onPosition(cursor.seconds);

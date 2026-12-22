@@ -34,11 +34,13 @@ export default function AuthenticatedHeader({ children }) {
 				<Link to="/app" className="site-nav-brand" aria-label="Cadence">
 					<CadenceWordmark />
 				</Link>
+
 				{children}
 				<div className="site-nav-actions">
 					<span className="auth-username" title={session?.user}>
 						{session?.user}
 					</span>
+
 					<ThemeToggle />
 					<button
 						type="button"
@@ -48,16 +50,22 @@ export default function AuthenticatedHeader({ children }) {
 					>
 						{signingOut ? "Signing out" : "Sign out"}
 					</button>
+
 				</div>
+
 			</div>
+
 			{signOutError && (
 				<div role="alert" className="auth-signout-error">
 					Signing out on the server failed. Try again so this session is fully closed.
 					<button type="button" onClick={() => logOut({ broadcast: false })}>
 						Clear this tab
 					</button>
+
 				</div>
+
 			)}
 		</header>
+
 	);
 }

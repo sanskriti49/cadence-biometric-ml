@@ -1,4 +1,4 @@
-/* Shared helpers for the frontend DPoP tests (Node's Web Crypto stands in for the browser's). */
+
 "use strict";
 
 const { createHash } = require("node:crypto");
@@ -17,7 +17,7 @@ function memoryKeyStore() {
 const b64url = (value) => Buffer.from(value).toString("base64url");
 const decodePart = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 
-/* An unsigned stand-in for the server's JWT: the client only reads cnf.jkt and exp. */
+
 function fakeToken(claims) {
   return [b64url(JSON.stringify({ alg: "HS256", nonce: "n" + Math.random() })),
     b64url(JSON.stringify(claims)), "signature"].join(".");
@@ -28,7 +28,7 @@ function thumbprint(jwk) {
     .digest("base64url");
 }
 
-/* Decode a proof and check its ES256 signature against the JWK in its own header. */
+
 async function verifyProof(proof) {
   const [header, payload, signature] = proof.split(".");
   const decoded = { header: decodePart(header), claims: decodePart(payload) };

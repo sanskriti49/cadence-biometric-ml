@@ -101,8 +101,6 @@ def mine_batch(model, index, P: int, G: int, margin: float,
     """
     gen, imp, users = index
     chosen = random.sample(users, min(P, len(users)))
-    # Collect G genuine trials per user, plus up to G impostor trials each.
-    # role 0 = genuine trial, role 1 = targeted impostor trial.
     items = []
     for u in chosen:
         gs = random.sample(gen[u], min(G, len(gen[u])))
@@ -120,36 +118,30 @@ def mine_batch(model, index, P: int, G: int, margin: float,
     RR = torch.tensor([r for _, _, r in items], device=device)
     with torch.no_grad():
         model.eval()
-        Z = model(K, M, KL, ML)  # embeddings are L2-normalized, so closer = more similar
-        D = torch.cdist(Z, Z, p=2)  # pairwise distances between every trial in the batch
+        Z = model(K, M, KL, ML)
+        D = torch.cdist(Z, Z, p=2)
     model.train()
     A, P_, N = [], [], []
     n_target = 0
     order = torch.randperm(len(items)).tolist()
     for i in order:
         if RR[i].item() != 0:
-            continue  # only genuine trials can be anchors
+            continue
         u = UU[i].item()
         pos = ((UU == u) & (RR == 0)).nonzero().flatten().tolist()
         pos = [j for j in pos if j != i]
         if not pos:
             continue
-        # Positive = the same-user trial furthest from the anchor (the one the model confuses most).
         p = max(pos, key=lambda j: D[i, j].item())
         d_ap = D[i, p].item()
-        # Negative candidates: targeted impostors first (same user, role 1),
-        # other users' genuine trials second.
         targ = ((UU == u) & (RR == 1)).nonzero().flatten().tolist()
         cross = ((UU != u) & (RR == 0)).nonzero().flatten().tolist()
         want_target = (random.random() < target_frac) and targ
         cand = targ if want_target else cross
-        if not cand:  # if the preferred pool is empty, use whichever pool has trials
+        if not cand:
             cand = cross if cross else targ
         if not cand:
             continue
-        # Semi-hard pick: a negative that is further than the positive but within
-        # one margin of it (confusing, yet learnable). If none qualifies, take the
-        # closest available negative so the anchor still teaches something.
         semi = [j for j in cand if d_ap < D[i, j].item() < d_ap + margin]
         n = min(semi, key=lambda j: D[i, j].item()) if semi else \
             min(cand, key=lambda j: D[i, j].item())
@@ -215,8 +207,6 @@ def main():
     all_samples, _ = load_kmt_dataset_v2(raw)
     output.mkdir(parents=True, exist_ok=False)
     best_path = output / "best.pth"
-    # This is account-owner-disjoint. The raw data does not identify actual
-    # typists for targeted impostor recordings.
     all_users = sorted({s.user_idx for s in all_samples})
     random.shuffle(all_users)
     n = len(all_users)

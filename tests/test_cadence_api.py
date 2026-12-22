@@ -37,7 +37,7 @@ def reset_database():
         connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
         for path in MIGRATIONS:
             connection.execute(path.read_text(encoding="utf-8"))
-        for path in MIGRATIONS:  # migrations re-run on every start and must stay idempotent
+        for path in MIGRATIONS:
             connection.execute(path.read_text(encoding="utf-8"))
 
 
@@ -111,7 +111,6 @@ def test_activity_history_is_account_scoped_filterable_and_paginated(client):
         ).fetchone()[0])
 
     with psycopg.connect(URL) as connection:
-        # Equal timestamps exercise the cursor tie-break between sessions.
         old_login_id = add_check(connection, first, now, "uncertain")
         current_id = add_check(connection, current, now, "genuine_like",
                                '{"modalities":{"keyboard":{"score":0.78}},"key_pairs":11}')
@@ -221,7 +220,6 @@ def test_real_scoring_window_round_trip(client):
     result = check(client, headers, 100)
     assert result["observation"] in {"genuine_like", "uncertain", "suspicious"}
     assert set(result["quality"]) >= {"keyboard", "pointer", "key_pairs", "pointer_moves"}
-    # No numeric score outside research mode: it would be an oracle for tuning synthetic input.
     assert "score" not in result and "modalities" not in result
     activity = client.get("/api/v1/cadence/activity", auth=headers).json()
     assert len(activity["checks"]) == 1 and "score" not in activity["checks"][0]

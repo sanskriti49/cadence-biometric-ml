@@ -50,7 +50,6 @@ from ml.cadence.scoring import (
 logger = logging.getLogger(__name__)
 Token = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_\-]{43}$")]
 Purpose = Literal["profile_write", "profile_delete", "passkey_rotate", "note_write"]
-# Purposes whose grant must be bound to the SHA-256 of the exact payload it authorizes.
 BOUND_PURPOSES = {"note_write"}
 Authenticated = Annotated[CurrentUser, Depends(get_current_user)]
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -80,7 +79,6 @@ class Ticket(StrictModel):
 
 
 class StepUp(StrictModel):
-    # base64url(SHA-256(payload)) of the one operation the grant will authorize.
     operation: Token | None = None
 
 
@@ -376,7 +374,6 @@ def build_router(settings, cadence):
         return verified
 
     def authentication_options(key, operation=None):
-        # For an operation-bound grant the signed challenge also commits to the payload digest.
         challenge = token_bytes(32) if operation is None else sha256(token_bytes(32) + operation).digest()
         return generate_authentication_options(
             rp_id=rp_id, user_verification=uv, timeout=60_000, challenge=challenge,
@@ -388,7 +385,6 @@ def build_router(settings, cadence):
             challenge=token_bytes(32), timeout=60_000,
             authenticator_selection=AuthenticatorSelectionCriteria(user_verification=uv, resident_key=resident))
 
-    # -- status ---------------------------------------------------------------
 
     @api.get("/status")
     def status(user: Authenticated):
@@ -425,7 +421,6 @@ def build_router(settings, cadence):
         return store.activity_history(user, {"7d": 7, "30d": 30, "all": None}[period],
                                       session == "current", outcome, before, limit)
 
-    # -- passkeys --------------------------------------------------------------
 
     @api.post("/passkey/options")
     def passkey_options(body: Password, user: Authenticated, users=Depends(get_user_repository)):
@@ -510,7 +505,6 @@ def build_router(settings, cadence):
         store.rotate_passkey(user, proof[32:], verified, codes)
         return {"rotated": True, "recovery_codes": codes}
 
-    # -- passkey session check: restore a restricted session, or confirm a save --
 
     @api.post("/session-check/options")
     def session_check_options(user: Authenticated):
@@ -543,7 +537,6 @@ def build_router(settings, cadence):
         store.consume_session_check(user, body.ticket, abandon=True)
         return {"abandoned": True}
 
-    # -- enrollment -------------------------------------------------------------
 
     @api.post("/enrollment/sample")
     def enrollment_sample(body: Sample, user: Authenticated):
@@ -556,8 +549,6 @@ def build_router(settings, cadence):
     def save_profile(body: Enrollment, user: Authenticated):
         key = store.consume_grant(user, "profile_write", body.grant)
         store.rate(user, "profile-write", 5, 600)
-        # Enrollment is the trusted reference, so it must pass the same anti-spoofing checks
-        # as live windows: no scripted timing, no window copied from another.
         if any(item.verdict in ("fail", "suspect") for item in mutual_replay(body.recordings)):
             raise AppError("enrollment_rejected",
                            "Some of that activity did not look like live typing. Write a little more and try again.",
@@ -580,7 +571,6 @@ def build_router(settings, cadence):
         cadence.evict_user_cache(user)
         return {"deleted": True}
 
-    # -- live checks -------------------------------------------------------------
 
     @api.post("/window/options")
     def window_options(user: Authenticated):
@@ -622,7 +612,6 @@ def build_router(settings, cadence):
             )
         return without_scores(response)
 
-    # -- the protected note ------------------------------------------------------
 
     @api.get("/note")
     def read_note(user: Authenticated):

@@ -42,7 +42,6 @@ def legacy_verdict(row, probe, history):
     flags = scripted_flags(row)
     if SCRIPTED_FLAGS.intersection(flags) or max(replay_coverage(probe, history).values(), default=0.) >= REPLAY_FAIL:
         return "fail"
-    # The shipped version still used the model vote for a partial match.
     return "pass"
 
 
@@ -122,8 +121,6 @@ def study(model, rows):
                     else:
                         m["takeovers_detected"] += 1
                         delays[mode].append((lock - len(prefix) + 1) * WINDOW_SECONDS)
-        # Fixed perturbation fixtures only. Compare each held-back recorded
-        # keyboard window against its original and the enrollment history.
         for j, record in enumerate(records):
             if len(sketch(record)["k"]) < 25:
                 continue

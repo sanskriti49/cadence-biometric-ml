@@ -7,7 +7,7 @@ import sys
 import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.repositories.postgres_user_repository import PURGE_BATCH, PURGE_DPOP_PROOFS_SQL  # noqa: E402
+from backend.app.repositories.postgres_user_repository import PURGE_BATCH, PURGE_DPOP_PROOFS_SQL
 
 DELETIONS = {
     "revoked_sessions": "DELETE FROM revoked_auth_sessions WHERE expires_at <= now()",

@@ -63,7 +63,7 @@ class TestBoundedScoringQueue:
                             inference_timeout_ms=timeout_ms)
         metrics = MetricsRegistry()
         svc = ScoringService(settings, metrics=metrics)
-        svc._model = SimpleNamespace()  # bypass disk load for queue mechanics tests
+        svc._model = SimpleNamespace()
         return svc, metrics
 
     def test_bounded_queue_smooths_bursts_and_sheds_excess(self):
@@ -81,7 +81,7 @@ class TestBoundedScoringQueue:
                 f1 = pool.submit(svc.run, slow_op)
                 assert started.wait(timeout=1)
                 f2 = pool.submit(svc.run, lambda _: "queued-ok")
-                time.sleep(0.05)  # f2 is now waiting in the 1-slot queue
+                time.sleep(0.05)
                 with pytest.raises(AppError) as exc_info:
                     svc.run(lambda _: "overflow")
                 assert exc_info.value.status_code == 503
@@ -169,7 +169,6 @@ class TestSketchCacheIsolation:
         assert calls["n"] == 1
         assert out1 == out2
 
-        # Different user scope or rotated key fingerprint MUST NOT hit cache.
         _, h3, m3 = cache.get_many("user-b:key1", [blob], opener)
         _, h4, m4 = cache.get_many("user-a:key2", [blob], opener)
         assert (h3, m3) == (0, 1)
@@ -231,7 +230,6 @@ class TestMLEquivalence:
             seq = ev[modality].values
             normed = ((seq - enc.center) / enc.scale).clamp(-8, 8).unsqueeze(0)
             lengths = torch.tensor([len(seq)], dtype=torch.long)
-            # Compare fast path (single sequence) vs batch=2 padded path row 0
             padded = torch.cat([normed, torch.zeros((1, 2, normed.shape[2]))], dim=1)
             padded_batch = torch.cat([padded, torch.zeros_like(padded)], dim=0)
             lens_batch = torch.tensor([len(seq), len(seq) - 2], dtype=torch.long)
@@ -263,7 +261,6 @@ class TestPostgresCombinedAuthAndConcurrency:
             repo.revoke_session(uid, sid, until)
             user, claimed = repo.get_session_user_and_claim_dpop(uid, sid, digest, until)
             assert user is None and claimed is False
-            # Proof must NOT have been burned by the revoked session attempt.
             assert repo.claim_dpop_proof(digest, until) is True
             assert repo.claim_dpop_proof(digest, until) is False
         finally:

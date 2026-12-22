@@ -15,20 +15,15 @@ from backend.app.auth.dependencies import CurrentUser, get_current_user
 from backend.app.config import Settings
 from tests.dpop_testing import DPoPAuth, DPoPKey
 
-# Deterministic test-only secret (>= 32 chars, not a known placeholder).
 TEST_JWT_SECRET = "phase11-test-secret-" + "X9" * 24
 
-# A password that satisfies the registration policy (>= 8 chars).
 VALID_PASSWORD = "CorrectHorseBatteryStaple!1"
 VALID_PASSWORD_2 = "Another.Completely-Different.Pass!42"
 
-# A complete, local-development Cadence configuration. No database connection is
-# opened until a route needs one.
 CADENCE = {
     "environment": "test", "jwt_secret_key": TEST_JWT_SECRET,
     "database_url": "postgresql://cadence:unused@127.0.0.1:1/cadence",
     "origin": "http://localhost:5173", "cors_origins": ("http://localhost:5173",),
-    # The TestClient addresses the API as http://testserver: that is the DPoP htu origin.
     "api_origin": "http://testserver",
     "profile_key": "fXqhzJZ4mBkm0bS-bN3pV3yJ2Sx7nK3QqD1o6lK2aQ8=",
 }

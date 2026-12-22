@@ -183,7 +183,6 @@ def evaluate(enrollment, probes, clipped, models, old, scripted, variant, frozen
     if keyboard_weight is None:
         targets = [labels[key] for key in parts]
         mixture = np.asarray(list(parts.values()))
-        # Fit one constrained weight on calibration only. Prefer equal weights on ties.
         keyboard_weight = max((.5, .625, .75, .875, 1.),
                               key=lambda w: roc_auc_score(targets, mixture @ np.array([w, 1 - w])))
     scores["keyboard_weighted"] = {key: keyboard_weight * parts[key][0] + (1 - keyboard_weight) * parts[key][1]

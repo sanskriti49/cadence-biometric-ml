@@ -13,8 +13,8 @@ def test_keyboard_keeps_original_adjacency_and_neutrally_imputes_missing_values(
     evidence = keyboard_evidence(keys, revised=True)
     values = evidence.values
     assert values[:4, -1].tolist() == [0, 1, 0, 1]
-    assert values[1, 2] == 0  # Real zero flight time.
-    assert values[3, 1] == 0  # Real 1000 ms press interval.
+    assert values[1, 2] == 0
+    assert values[3, 1] == 0
     assert 0 <= evidence.density <= 1
     with pytest.raises(ValueError, match="strictly increasing"):
         keyboard_evidence(keys[::-1], revised=True)

@@ -17,6 +17,7 @@ export function StaffRules({ top = 0 }) {
 
 export function ScoreNoteGlyph({ radius }) {
   return <><path d="M3 0v-13" /><ellipse rx={radius} ry="3" transform="rotate(-18)" /></>;
+
 }
 
 const ScoreMarks = memo(function ScoreMarks({ keyboard, pointer, notes, baton, duration }) {
@@ -33,12 +34,18 @@ const ScoreMarks = memo(function ScoreMarks({ keyboard, pointer, notes, baton, d
           const y = 59 - Math.min(38, dwell / 5.8);
           return <g key={start_ms} className="score-note" transform={`translate(${x} ${y})`}>
             <ScoreNoteGlyph radius={Math.min(5, 2.6 + dwell / 80)} />
+
             {notes && <path className="score-hold" d={`M0 6h${dwell / duration * WIDTH}`} />}
+
           </g>;
+
         })}
         {path && <path className="score-baton" pathLength="1" d={path} />}
+
       </g>
+
     </>
+
   );
 });
 const empty = [];
@@ -47,6 +54,7 @@ function TimingIntervals({ keys, live }) {
   const [first, next] = keys.slice(-2);
   if (!first) return (
     <p className="score-timing-empty">Release a key to see its hold time. Add another key to see the gap.</p>
+
   );
   const hold = first.end_ms - first.start_ms;
   const gap = next ? next.start_ms - first.end_ms : null;
@@ -56,16 +64,26 @@ function TimingIntervals({ keys, live }) {
     <div className="score-timing" role="group" aria-label={live ? "Recent key timing" : "Example key timing"}>
       <svg viewBox="0 0 240 31" width="240" height="31" aria-hidden="true">
         <path className="score-timing-guide" d={`M8 2v27 M${x(hold)} 2v27${next ? ` M${x(next.start_ms - first.start_ms)} 2v27` : ""}`} />
+
         <path className="score-timing-hold" d={`M8 8H${x(hold)}`} />
+
         {next && <path className="score-timing-gap" d={`M${x(hold)} 23H${x(next.start_ms - first.start_ms)}`} />}
+
       </svg>
+
       <dl>
         <div><dt>Hold time</dt><dd>{Math.round(hold)} ms from press to release</dd></div>
+
         <div><dt>{gap !== null && gap < 0 ? "Key overlap" : "Gap between keys"}</dt>
+
           <dd>{gap === null ? "Waiting for a second key" : `${Math.round(Math.abs(gap))} ms ${gap < 0 ? "before the first key released" : "from release to next press"}`}</dd>
+
         </div>
+
       </dl>
+
     </div>
+
   );
 }
 
@@ -84,12 +102,19 @@ export default function RhythmPlot({ keyboard = empty, pointer = empty, notes, b
         {playing && <defs><clipPath id={clip}><rect className="score-reveal" x="0" y="0" width="480" height="110" /></clipPath></defs>}
         <g clipPath={playing ? `url(#${clip})` : undefined}>
           <ScoreMarks keyboard={keyboard} pointer={pointer} notes={notes} baton={baton} duration={duration || 15000} />
+
         </g>
+
         {(replaying || cursor !== null) && <path className="score-cursor" d="M0 8V101"
           style={cursor === null ? undefined : { "--cursor": cursor }} />}
+
       </svg>
+
       <div className="score-legend" aria-hidden="true"><span>Keys · dwell</span><span>Pointer · baton</span></div>
+
       {showTiming && <TimingIntervals keys={notes ?? exampleNotes(keyboard)} live={Boolean(notes)} />}
+
     </div>
+
   );
 }

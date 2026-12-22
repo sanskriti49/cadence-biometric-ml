@@ -6,14 +6,7 @@ export function passkeysSupported() {
     globalThis.isSecureContext && globalThis.navigator?.credentials);
 }
 
-/*
- * One passkey ceremony: ask the server for options and a single-use ticket,
- * let the browser create or use the passkey, then send the result back.
- *   path "/passkey"                 create the first passkey (body: password)
- *   path "/passkey/rotate"          replace the passkey (body: grant)
- *   path "/step-up/<purpose>"       a grant for one sensitive action
- *   path "/session-check"           unlock a restricted session, or confirm a save
- */
+
 export async function passkeyCeremony(token, path, { body, create = false, signal, onCancel } = {}) {
   const type = globalThis.PublicKeyCredential;
   if (!passkeysSupported()) {
@@ -32,13 +25,13 @@ export async function passkeyCeremony(token, path, { body, create = false, signa
   return cadence(token, path + "/verify", { body: { ticket, credential: credential.toJSON() }, signal });
 }
 
-/* A single-use grant for one purpose. `operation` binds it to one exact payload (see operationDigest). */
+
 export async function grantFor(token, purpose, signal, operation) {
   return (await passkeyCeremony(token, "/step-up/" + purpose, { signal, body: operation ? { operation } : undefined }))
     .grant;
 }
 
-/* base64url(SHA-256(text)): what an operation-bound grant commits to. */
+
 export async function operationDigest(text) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

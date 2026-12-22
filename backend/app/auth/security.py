@@ -59,9 +59,6 @@ from backend.app.auth.dpop import JKT_PATTERN, MAX_TOKEN_LENGTH, b64url_decode
 from backend.app.auth.errors import AuthUnavailableError, InvalidCredentialsError
 from backend.app.config import Settings
 
-# A single, module-level hasher with the library's secure defaults. Password
-# hashing is expensive by design; the instance is reused because hashing
-# parameters (not per-hash state) are what matter.
 _PASSWORD_HASHER = PasswordHasher()
 
 
@@ -87,16 +84,13 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
     if not isinstance(password_hash, str) or not password_hash:
         return False
-    # Only Argon2id hashes are ever stored/verified here. A syntactically
-    # valid hash of a different type (e.g. argon2i) is rejected up front.
     if not password_hash.startswith("$argon2id$"):
         return False
     try:
-        # argon2-cffi signature is verify(hash, password).
         return bool(_PASSWORD_HASHER.verify(password_hash, password))
     except (VerificationError, InvalidHashError, ValueError):
         return False
-    except Exception:  # noqa: BLE001 - any failure means "not verified"
+    except Exception:
         return False
 
 
@@ -123,8 +117,6 @@ def create_access_token(settings: Settings, subject: str, *, jkt: str) -> str:
         "exp": issued_at + timedelta(minutes=settings.jwt_access_token_expire_minutes),
         "cnf": {"jkt": jkt},
     }
-    # A header nonce (NOT a payload claim) guarantees a distinct token string
-    # per issuance even for two logins in the same iat second.
     nonce = secrets.token_urlsafe(18)
     return jwt.encode(
         payload,
@@ -152,8 +144,6 @@ def decode_access_token(settings: Settings, token: str) -> Dict[str, Any]:
     if len(segments) != 3:
         raise InvalidCredentialsError()
     try:
-        # The session ID hashes the original JWT text. Require a unique
-        # representation even when the installed JWT library accepts more.
         for segment in segments:
             b64url_decode(segment)
     except ValueError:

@@ -1,4 +1,4 @@
-/* Cadence base styles */
+
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
@@ -158,10 +158,6 @@ body {
 	}
 }
 
-/* =========================================================
-   Authenticated Collector & Workspace Components (Preserved)
-   ========================================================= */
-
 .route-message {
 	max-width: 46rem;
 	margin: 3rem auto;
@@ -254,7 +250,6 @@ body {
 .dot-stopped {
 	background: var(--warn);
 }
-
 
 .status-label {
 	font-weight: 600;

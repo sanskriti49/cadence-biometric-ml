@@ -82,7 +82,7 @@ def get_nonce_issuer(request: Request) -> NonceIssuer:
         return issuer
     secret = get_settings(request).jwt_secret_key
     if not secret:
-        raise AuthUnavailableError()  # fail closed: proofs cannot be checked without a nonce key
+        raise AuthUnavailableError()
     return NonceIssuer(secret)
 
 
@@ -99,7 +99,7 @@ def request_uri(request: Request) -> str:
     base = settings.public_api_origin
     if not base:
         if settings.environment == "production":
-            raise InvalidDPoPProofError()  # unreachable: production settings require an origin
+            raise InvalidDPoPProofError()
         base = "{}://{}".format(request.url.scheme, request.url.netloc)
     return base + path
 
@@ -162,7 +162,6 @@ def _access_token(request: Request) -> str:
         raise AuthenticationRequiredError()
     scheme, _, token = authorization.partition(" ")
     token = token.strip()
-    # A DPoP-bound token presented as a bearer token MUST be refused (RFC 9449 section 7.2).
     if scheme.lower() != "dpop" or not token or len(token) > MAX_TOKEN_LENGTH or not TOKEN_PATTERN.fullmatch(token):
         raise InvalidTokenError()
     return token
@@ -180,7 +179,7 @@ def get_current_user(request: Request) -> CurrentUser:
         confirmation = claims.get("cnf")
         bound = confirmation.get("jkt") if isinstance(confirmation, dict) else None
         if not isinstance(bound, str) or not JKT_PATTERN.fullmatch(bound):
-            raise InvalidTokenError()  # issued before DPoP: never usable as a bearer token
+            raise InvalidTokenError()
         verified = require_dpop_proof(request, token)
         if not hmac.compare_digest(verified.jkt, bound):
             logger.info("dpop_proof_rejected reason=key not bound to token")
@@ -203,7 +202,6 @@ def get_current_user(request: Request) -> CurrentUser:
         else:
             user = repository.get_session_user(claims["sub"], session_id)
             if user is None:
-                # Unknown subject or a signed-out session.
                 raise InvalidTokenError()
             _claim(request, verified, 401)
     except (AuthenticationRequiredError, InvalidTokenError, InvalidDPoPProofError):

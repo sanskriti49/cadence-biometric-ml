@@ -63,14 +63,13 @@ class TestRocPoints:
         assert roc["roc_curve"][0] == {"threshold": None, "fpr": 0.0, "tpr": 0.0}
         assert roc["roc_curve"][-1] == {"threshold": None, "fpr": 1.0, "tpr": 1.0}
         assert len(roc["thresholds"]) == len(roc["fpr"]) == len(roc["tpr"]) == len(roc["roc_curve"])
-        assert len(roc["roc_curve"]) == 2 + 6  # endpoints + 6 unique candidate thresholds
+        assert len(roc["roc_curve"]) == 2 + 6
 
     def test_perfect_genuine_first(self):
         roc = roc_points(genuine_distances=[0, 1, 2], impostor_distances=[5, 6, 7])
         fpr, tpr = roc["fpr"], roc["tpr"]
         assert fpr == sorted(fpr)
         assert tpr == sorted(tpr)
-        # perfect separation: every interior point has fpr == 0 or tpr == 1
         for point in roc["roc_curve"][1:-1]:
             assert point["fpr"] == 0.0 or point["tpr"] == 1.0
         assert auc(roc) == pytest.approx(1.0)

@@ -50,8 +50,6 @@ from backend.app.repositories.user_repository import UserRecord, UserRepository
 from backend.app.repositories.errors import utc_now
 
 
-# Fixed dummy verifier, generated from random input. A login with no user
-# always fails even if password verification against this value succeeds.
 _DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$iQvErpbpTEqmAh2axv1bPg$oues9llxLbaX40KpLES0NDEavBj7QCcOgzpOVQCy8jI"
 
 
@@ -74,7 +72,7 @@ def build_versioned_router(prefix: str) -> APIRouter:
     )
     def _register(
         payload: RegisterRequest,
-        repository: UserRepository = Depends(get_user_repository),  # noqa: B008
+        repository: UserRepository = Depends(get_user_repository),
     ) -> UserResponse:
         acquire_password_slot()
         try:
@@ -89,8 +87,6 @@ def build_versioned_router(prefix: str) -> APIRouter:
             created_at=timestamp,
             updated_at=timestamp,
         )
-        # The repository's unique constraint is the duplicate guard; no
-        # pre-check is performed here.
         repository.create(user)
         return UserResponse(
             id=user.id,
@@ -107,8 +103,8 @@ def build_versioned_router(prefix: str) -> APIRouter:
     def _login(
         request: Request,
         payload: LoginRequest,
-        repository: UserRepository = Depends(get_user_repository),  # noqa: B008
-        settings=Depends(get_settings),  # noqa: B008
+        repository: UserRepository = Depends(get_user_repository),
+        settings=Depends(get_settings),
     ) -> TokenResponse:
         retry_after = repository.login_retry_after(payload.username)
         if retry_after:

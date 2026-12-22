@@ -1,24 +1,4 @@
 #!/usr/bin/env sh
-# =============================================================================
-# Phase 15B — idempotent local DEVELOPMENT TLS certificates.
-#
-# Generates a throwaway local CA + a server certificate (with SANs for
-# ``localhost`` and any configured host names) for the reverse proxy.
-#
-#   scripts/generate_dev_certs.sh            # generate if missing
-#   scripts/generate_dev_certs.sh -f         # regenerate (rotate) everything
-#
-# Environment:
-#   BBA_TLS_CERT_DIR   output directory (default: <repo>/proxy/certs)
-#   BBA_TLS_HOST_NAMES comma-separated extra SAN DNS names (default: none)
-#
-# The generated keys/certs are DEVELOPMENT-ONLY. They are gitignored and must
-# never be committed or shipped. For a real deployment, mount an
-# operator-provided trusted certificate/private key into the proxy (see
-# compose.yaml BBA_TLS_CERT_PATH / BBA_TLS_KEY_PATH) instead of these.
-#
-# Requires: openssl only. No other tooling.
-# =============================================================================
 
 set -eu
 
@@ -37,7 +17,7 @@ SERVER_CSR="$CERT_DIR/server.csr"
 SERVER_CRT="$CERT_DIR/server.crt"
 SAN_FILE="$CERT_DIR/dev-san.ext"
 
-DAYS=825 # ~2.25 years: a comfortable local-dev validity window.
+DAYS=825
 
 if [ -f "$SERVER_CRT" ] && [ -f "$SERVER_KEY" ] && [ -f "$CA_CRT" ] && [ "$FORCE" != "-f" ]; then
     echo ":: development certificates already present ($SERVER_CRT) — skipping"
@@ -51,7 +31,6 @@ if [ "$FORCE" = "-f" ]; then
     rm -f "$CA_KEY" "$CA_CRT" "$CA_SRL" "$SERVER_KEY" "$SERVER_CSR" "$SERVER_CRT" "$SAN_FILE"
 fi
 
-# ---- local CA ---------------------------------------------------------------
 if [ ! -f "$CA_KEY" ] || [ ! -f "$CA_CRT" ]; then
     echo ":: generating local development CA"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$CA_KEY"
@@ -59,7 +38,6 @@ if [ ! -f "$CA_KEY" ] || [ ! -f "$CA_CRT" ]; then
         -subj "//CN=Behavioral Biometric Authentication Dev CA" -out "$CA_CRT"
 fi
 
-# ---- server certificate -----------------------------------------------------
 echo ":: generating server certificate (SAN: DNS:localhost + host names)"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$SERVER_KEY"
 openssl req -new -key "$SERVER_KEY" -subj "//CN=localhost" -out "$SERVER_CSR"

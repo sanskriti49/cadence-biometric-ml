@@ -17,8 +17,6 @@ export function normalizeApiBaseUrl(raw) {
     return DEFAULT_API_BASE;
   }
   let cleaned = raw.trim();
-  // Detect and strip Git Bash / MSYS Windows path conversion on Windows:
-  // e.g. "C:/Program Files/Git/api/v1" or "C:\Program Files\Git\api\v1" -> "/api/v1"
   const msysMatch = cleaned.match(/^[a-zA-Z]:[\\/].*?[\\/](api(?:[\\/].*)?)$/i);
   if (msysMatch) {
     cleaned = "/" + msysMatch[1].replace(/\\/g, "/");
@@ -30,13 +28,7 @@ export function normalizeApiBaseUrl(raw) {
 
 export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
-/*
- * Every API call goes through here. A call with a token is signed with the
- * session's DPoP key (lib/dpop.js): "Authorization: DPoP <token>" plus a fresh
- * proof for this method and URL. A token is never sent without a proof: if the
- * key is missing, the session ends locally and nothing is sent. When the server
- * asks for a newer nonce (use_dpop_nonce), the call is re-signed and retried once.
- */
+
 async function request(path, { method = "GET", token = null, dpopKey = null, body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -110,12 +102,7 @@ export async function registerAccount({ username, password }, { signal } = {}) {
   return { ok: true, user: result.data };
 }
 
-/*
- * Sign in with a new, non-extractable key pair. The server binds the token to
- * that key (cnf.jkt). The key is stored only once the token is known to be bound
- * to it; if the browser cannot keep the key, the new session is signed out
- * again instead of being used as a bearer token.
- */
+
 export async function loginAccount({ username, password }, { signal } = {}) {
   let key;
   try {
@@ -146,7 +133,6 @@ export async function loginAccount({ username, password }, { signal } = {}) {
     const expires = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp;
     await saveSessionKey(key, Number.isFinite(expires) ? expires * 1000 : Date.now() + 8 * 3600 * 1000);
   } catch {
-    // Revoke the session that cannot be used, signing with the key still held in memory.
     await request("/auth/logout", { method: "POST", token, dpopKey: key, timeoutMs: 5000 }).catch(() => {});
     return { ok: false, status: 0, code: "dpop_unavailable", message: null };
   }
@@ -157,7 +143,7 @@ export function logoutAccount({ token }) {
   return request("/auth/logout", { method: "POST", token, timeoutMs: 5000 });
 }
 
-/* Cadence API call that resolves to data or throws an Error carrying the server's code and status. */
+
 export async function cadence(token, path, { body, method = body === undefined ? "GET" : "POST", signal, timeoutMs } = {}) {
   const response = await request("/cadence" + path, { method, token, body, signal, timeoutMs });
   if (response.ok) return response.data;

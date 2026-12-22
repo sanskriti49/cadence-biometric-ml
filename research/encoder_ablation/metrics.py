@@ -24,7 +24,6 @@ def calibrate(labels, scores, targets):
     points = {"eer_cutoff": float(thresholds[np.argmin(np.abs(far - (1 - tpr)))])}
     for target in targets:
         supported = np.flatnonzero(far <= target)
-        # Tied true-accept rates favor stricter (higher) similarity thresholds.
         best = supported[np.argmax(tpr[supported])]
         points[f"far_{target:g}"] = float(thresholds[best])
     return points

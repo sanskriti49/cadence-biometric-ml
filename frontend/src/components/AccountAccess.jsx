@@ -45,6 +45,7 @@ function AccountField({ id, name, label, value, onChange, error, help, autoCompl
   return (
     <div className="access-field">
       <label htmlFor={id}>{label}</label>
+
       <div className={masked ? "access-password" : undefined}>
         <input
           id={id}
@@ -71,11 +72,16 @@ function AccountField({ id, name, label, value, onChange, error, help, autoCompl
           >
             {visible ? "Hide" : "Show"}
           </button>
+
         )}
       </div>
+
       {error && <p className="access-field-error" id={id + "-error"}>{error}</p>}
+
       {help && <p className="access-field-help" id={id + "-help"}>{help}</p>}
+
     </div>
+
   );
 }
 
@@ -126,7 +132,6 @@ export default function AccountAccess({ registering = false, sessionNotice }) {
       if (controller.signal.aborted) return;
       if (!result.ok) setError(accountError(result, registering));
       else if (registering) {
-        // Sign straight in after creating the account; fall back to the sign-in page if that fails.
         const signIn = await loginAccount({ username, password: values.password }, { signal: controller.signal });
         setValues({ username: "", password: "", confirm: "" });
         if (signIn.ok) logIn({ token: signIn.token, username });
@@ -149,30 +154,44 @@ export default function AccountAccess({ registering = false, sessionNotice }) {
         <section className="access-panel" data-route-reveal aria-labelledby="access-title">
           <Link className="access-back" to="/">
             <span aria-hidden="true">←</span> Back to home
+
           </Link>
+
           {created ? (
             <div className="access-success">
               <span className="access-success-badge" aria-hidden="true">✓</span>
+
               <h1 id="access-title" ref={successHeading} tabIndex={-1}>Account created</h1>
+
               <p>Sign in as <strong>{created}</strong> to open your security workspace.</p>
               <div className="access-success-actions">
                 <Link className="public-button public-button-primary" to="/login">Continue to sign in</Link>
+
                 <Link className="public-button public-button-secondary" to="/">Back to home</Link>
+
               </div>
+
             </div>
+
           ) : (
             <>
               <h1 id="access-title">{registering ? "Create an account" : "Sign in"}</h1>
+
               <p>{registering ? "Choose a username and password. You’ll set up your passkey next." : "Welcome back."}</p>
+
               {sessionNotice && <p className="access-notice" role="status">{sessionNotice}</p>}
+
               {error && <p className="access-request-error" role="alert">{error}</p>}
+
               <form onSubmit={submit} noValidate aria-busy={loading}>
                 <AccountField id={prefix + "-username"} name="username" label="Username" value={values.username}
                   onChange={update} error={fieldErrors.username} autoComplete="username" disabled={loading}
                   help={registering ? "3 to 64 characters. Use letters, numbers, periods, underscores, or hyphens." : undefined} />
+
                 <AccountField id={prefix + "-password"} name="password" label="Password" value={values.password}
                   onChange={update} error={fieldErrors.password} autoComplete={registering ? "new-password" : "current-password"}
                   disabled={loading} masked help={registering ? "Use 8 to 128 characters and choose a password you don’t use elsewhere." : undefined} />
+
                 {registering && (
                   <AccountField id="reg-confirm" name="confirm" label="Confirm password" value={values.confirm}
                     onChange={update} error={fieldErrors.confirm} autoComplete="new-password" disabled={loading} masked />
@@ -180,32 +199,50 @@ export default function AccountAccess({ registering = false, sessionNotice }) {
                 <button type="submit" className="public-button public-button-primary" disabled={loading}>
                   {loading ? (registering ? "Creating account" : "Signing in") : (registering ? "Create account" : "Sign in")}
                 </button>
+
               </form>
+
               <p className="access-alternative">
                 {registering ? "Already have an account? " : "New to Cadence? "}
                 <Link className="public-text-link" to={registering ? "/login" : "/register"}>
                   {registering ? "Sign in" : "Create an account"}
                 </Link>
+
               </p>
+
             </>
+
           )}
         </section>
+
         <aside className="access-context" data-route-reveal aria-labelledby="access-context-title">
           <h2 id="access-context-title">What happens next</h2>
+
           <ul className="access-context-list">
             <li>
               <strong>Create a passkey</strong>
+
               <span>Your fingerprint, face, PIN or security key. It is how you prove it’s you if Cadence asks.</span>
+
             </li>
+
             <li>
               <strong>Write for two minutes</strong>
+
               <span>Cadence learns the timing of your typing and mouse. It never records what you write.</span>
+
             </li>
+
           </ul>
+
           {!registering && <p className="access-recovery">Forgot your password? Password reset isn’t available yet.</p>}
+
         </aside>
+
       </main>
+
       <CadenceFooter />
     </div>
+
   );
 }

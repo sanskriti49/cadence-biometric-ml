@@ -1,11 +1,4 @@
-/*
- * Frontend DPoP client: key handling, proofs on every request, nonce retry,
- * and that a token is never sent without a proof.
- *
- * Node's Web Crypto implements the same API as the browser's; IndexedDB is
- * replaced by an in-memory store here and exercised for real in
- * scripts/e2e_dpop.py.
- */
+
 "use strict";
 
 const { test, beforeEach } = require("node:test");
@@ -52,7 +45,7 @@ test("password confirmation preserves the session and a revoked session clears w
   assert.equal(await loadSessionKey(key.jkt), null);
 });
 
-/* A sign-in endpoint that binds the token to whatever key signed the proof. */
+
 function signInServer(calls, { tokenType = "DPoP", bindTo } = {}) {
   return async (url, init) => {
     calls.push({ url, init });
@@ -180,7 +173,7 @@ test("a persistent nonce challenge is not retried forever and does not end the s
 test("a missing key ends the session and never sends the token", async () => {
   const { key, token } = await session();
   store.map.delete(key.jkt);
-  setKeyStore(store); // a reload: the in-memory cache is gone
+  setKeyStore(store);
   let fetched = false;
   await withFetch(async () => { fetched = true; return jsonResponse(200, {}); },
     () => assert.rejects(cadence(token, "/note"), (error) => error.code === "dpop_key_missing"));
@@ -200,7 +193,7 @@ test("a token without a key binding is never sent", async () => {
 
 test("a reloaded page finds its key again", async () => {
   const { key, token } = await session();
-  setKeyStore(store); // new page: empty cache, same persistent store
+  setKeyStore(store);
   assert.equal((await loadSessionKey(key.jkt)).jkt, key.jkt);
   let seen;
   await withFetch(async (url, init) => { seen = init; return jsonResponse(200, {}); }, () => cadence(token, "/status"));

@@ -232,7 +232,6 @@ def main():
             raise ValueError("evaluation lock is incompatible with the input")
         args.evaluation_lock = lock
         args.steps, args.threads, args.seeds = lock["steps"], lock["threads"], [lock["seed"]]
-        # A local one-shot guard. The coordinator is responsible for access to the held-out file.
         marker = args.lock.with_suffix(args.lock.suffix + ".used")
         write_new(marker, {"output": str(args.output), "lock_sha256": sha256(args.lock.read_bytes()).hexdigest()})
     parts = browser_parts(rows, json.loads(plan), args.locked_browser_test)

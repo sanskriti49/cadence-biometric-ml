@@ -29,9 +29,12 @@ function Steps({ status }) {
         <li key={label} data-done={done || undefined}
           aria-current={!done && steps.slice(0, index).every(([, prior]) => prior) ? "step" : undefined}>
           <span className="cx-step-mark" aria-hidden="true">{done ? "✓" : index + 1}</span> {label}
+
         </li>
+
       ))}
     </ol>
+
   );
 }
 
@@ -104,7 +107,7 @@ export default function CadencePage({ view }) {
     },
   });
 
-  /* Run one user action at a time; show its error in plain language. Returns true on success. */
+  
   async function perform(operation, success) {
     if (action.current) return false;
     action.current = true;
@@ -176,39 +179,56 @@ export default function CadencePage({ view }) {
   let body;
   if (activity && !codes) {
     body = <Suspense fallback={<p role="status" className="cx-muted">Opening Activity…</p>}>
+
       <Activity token={token} />
+
     </Suspense>;
+
   } else if (!status) {
     body = loadError ? (
       <div className="cx-panel" role="alert">
         <p>{loadError}</p>
+
         <Button onClick={refresh}>Try again</Button>
+
       </div>
+
     ) : <p role="status" className="cx-muted">Opening Cadence…</p>;
+
   } else if (codes) {
     body = <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />;
+
   } else if (status.restricted) {
     body = <Locked status={status} busy={busy} onVerify={verify} onRecover={recover} onCreatePasskey={createPasskey} />;
+
   } else if (!status.has_passkey) {
     body = <><Steps status={status} /><CreatePasskey busy={busy} onCreate={createPasskey} /></>;
+
   } else if (!status.revision || view === "teach") {
     body = (
       <>
         {!status.revision && <Steps status={status} />}
+
         <Teach token={token} status={status} busy={busy} onSave={saveRhythm}
           onCancel={status.revision ? () => navigate("/app/settings", { replace: true }) : undefined} />
+
       </>
+
     );
   } else if (view === "settings") {
     body = <Settings status={status} busy={busy} onReplacePasskey={replacePasskey}
       onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} />;
+
   } else {
     body = (
       <>
         <Workspace token={token} pendingNote={pendingNote} monitor={monitor} lastCheck={lastCheck} busy={busy} onSave={saveNote}
           onRestricted={refresh} />
+
         {status.research_mode && <Research token={token} lastCheck={lastCheck} />}
+
       </>
+
     );
   }
 
@@ -225,32 +245,45 @@ export default function CadencePage({ view }) {
             <Link to="/app" aria-current={view === "session" ? "page" : undefined}>
               <span className="site-nav-symbol" data-symbol="session" aria-hidden="true" />Session
             </Link>
+
             <Link to="/activity" aria-current={activity ? "page" : undefined}>
               <span className="site-nav-symbol" data-symbol="activity" aria-hidden="true" />Activity
             </Link>
+
             {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>
               <span className="site-nav-symbol" data-symbol="settings" aria-hidden="true" />Settings
             </Link>}
+
           </nav>
+
         )}
       </AuthenticatedHeader>
+
       <main id="main-content" tabIndex={-1} className={activity ? "cx-app cx-app--activity" : wide ? "cx-app cx-app--session" : "cx-app"}>
         {status && !activity && (
           <header className="cx-head">
             <h1>{title}</h1>
+
             {sessionDesk && <p>Write a note as you normally would. The rhythm trace follows your typing and pointer activity in this tab.</p>}
+
             {!status.revision && !status.restricted && <p>Create a passkey, then give Cadence a few samples of how you type and move.</p>}
+
             {tabs && view === "settings" && <p>Manage your passkey, saved rhythm, and session data.</p>}
+
           </header>
+
         )}
 
         {notice && !activity && (
           <p className={notice.kind === "ok" ? "cx-nice" : "cx-notice cx-notice--warn"}
             role={notice.kind === "ok" ? "status" : "alert"}>{notice.text}</p>
+
         )}
         {body}
       </main>
+
       {(status || activity) && <CadenceFooter workspace />}
     </>
+
   );
 }

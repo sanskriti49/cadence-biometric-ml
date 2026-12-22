@@ -37,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ml.cadence.events import Recording  # noqa: E402
-from tests.dpop_testing import DPoPKey  # noqa: E402
+from ml.cadence.events import Recording
+from tests.dpop_testing import DPoPKey
 
 
 def _b64(data: bytes) -> str:
@@ -70,7 +70,7 @@ class SoftwareAuthenticator:
         cdj = self._client_data("webauthn.create", challenge)
         auth_data = (
             self.rp_hash
-            + bytes([0x45])  # UP | UV | AT
+            + bytes([0x45])
             + self.sign_count.to_bytes(4, "big")
             + bytes(16)
             + len(self.credential_id).to_bytes(2, "big")
@@ -110,13 +110,11 @@ def synthetic_window(user_idx: int, seed: int, *, style: str = "owner", seconds:
     """Generate a unique synthetic behavioral window with human-like timing variance."""
     rng = random.Random(f"load:{user_idx}:{style}:{seed}")
     if style == "owner":
-        # Stable per-user timing distribution with natural variance
         base_dwell = 82.0 + (user_idx % 7) * 5.0
         base_gap = 78.0 + (user_idx % 5) * 6.0
         dwell_sd, gap_sd = 15.0, 16.0
         turn_sd, base_step = 0.32, 0.0045
     else:
-        # Distinct mismatched timing pattern (high variance & different speed/rhythm)
         base_dwell, dwell_sd = 38.0, 14.0
         base_gap, gap_sd = 195.0, 55.0
         turn_sd, base_step = 1.45, 0.022
@@ -261,20 +259,17 @@ class UserSession:
         raise RuntimeError("unreachable")
 
     def setup(self) -> None:
-        # 1. Register
         r, _ = self.call("POST", "/auth/register", json_body={"username": self.username, "password": self.password},
                          use_token=False, use_dpop=False)
         if r.status_code != 201:
             raise RuntimeError(f"register failed for {self.username}: {r.status_code} {r.text}")
 
-        # 2. Fetch nonce via /health, then login with DPoP
         r, _ = self.call("POST", "/auth/login", json_body={"username": self.username, "password": self.password},
                          use_token=False, use_dpop=True)
         if r.status_code != 200:
             raise RuntimeError(f"login failed for {self.username}: {r.status_code} {r.text}")
         self.token = r.json()["access_token"]
 
-        # 3. Register real ECDSA P-256 passkey (retry transient 503 auth_busy with backoff)
         for attempt in range(5):
             r, _ = self.call("POST", "/cadence/passkey/options", json_body={"password": self.password})
             if r.status_code == 503 and attempt < 4:
@@ -287,7 +282,6 @@ class UserSession:
         r, _ = self.call("POST", "/cadence/passkey/verify", json_body={"ticket": opts["ticket"], "credential": cred})
         r.raise_for_status()
 
-        # 4. Step-up grant & enroll profile (6 realistic windows)
         r, _ = self.call("POST", "/cadence/step-up/profile_write/options")
         r.raise_for_status()
         opts = r.json()
@@ -438,17 +432,13 @@ def run_sustained_load(sessions: list[UserSession], duration_s: float, window_in
     deadline = time.monotonic() + duration_s
 
     def worker(s: UserSession) -> None:
-        # Stagger start slightly so real sessions aren't artificially locked to millisecond 0
-        # (separate burst phase tests exact simultaneous spikes).
         stagger = (s.idx % max(1, len(sessions))) * min(0.15, window_interval_s / max(1, len(sessions)))
         time.sleep(stagger)
         while time.monotonic() < deadline:
-            # Authenticated read
             r, ms = s.call("GET", "/cadence/status")
             code = _error_code(r) if r.status_code != 200 else None
             metrics.record("status", ms, r.status_code, code, failed=r.status_code != 200)
 
-            # Behavioral window cycle: ticket -> wait -> submit
             r, ms = s.call("POST", "/cadence/window/options")
             code = _error_code(r) if r.status_code != 200 else None
             metrics.record("window_options", ms, r.status_code, code, failed=r.status_code != 200)
@@ -469,7 +459,6 @@ def run_sustained_load(sessions: list[UserSession], duration_s: float, window_in
             else:
                 time.sleep(0.5)
 
-            # Occasional activity check
             if s.seed % 3 == 0 and time.monotonic() < deadline:
                 r, ms = s.call("GET", "/cadence/activity")
                 code = _error_code(r) if r.status_code != 200 else None
@@ -488,7 +477,6 @@ def run_security_checks(sessions: list[UserSession], wait_seconds: float, metric
         return results
     s = sessions[0]
 
-    # 1. Concurrent DPoP proof replay
     proof = s.dpop_key.proof("GET", s._dpop_url("/cadence/status"), s.token)
     headers = {"Authorization": f"DPoP {s.token}", "DPoP": proof}
     barrier = threading.Barrier(6, timeout=10)
@@ -503,7 +491,6 @@ def run_security_checks(sessions: list[UserSession], wait_seconds: float, metric
     results["dpop_concurrent_replay_codes"] = codes
     results["dpop_replay_blocked"] = (codes == [200] + [401] * 5)
 
-    # 2. Suspicious scripted-timing session gets restricted & recovered via real WebAuthn passkey
     sus = sessions[-1]
     restricted = False
     reason = None
@@ -513,8 +500,6 @@ def run_security_checks(sessions: list[UserSession], wait_seconds: float, metric
             break
         ticket = r.json()["ticket"]
         time.sleep(wait_seconds)
-        # Constant scripted timing triggers liveness suspect (low vote) even if score were high.
-        # Vary key count slightly per step so each window is unique (not an exact-digest duplicate).
         keys = [{"start_ms": round(20.0 + i * 70.0, 2), "end_ms": round(110.0 + i * 70.0, 2)}
                 for i in range(18 + step)]
         pts = [{"at_ms": round(10.0 + i * 30.0, 2), "x": round(0.2 + i * 0.005, 5), "y": 0.4, "kind": "move"}
@@ -536,7 +521,6 @@ def run_security_checks(sessions: list[UserSession], wait_seconds: float, metric
     else:
         results["passkey_recovery_ok"] = False
 
-    # 3. Verify note write is still refused without an operation-bound passkey grant
     r, _ = s.call("POST", "/cadence/note", json_body={"note": "unauthorized"})
     results["note_blocked_without_grant"] = (r.status_code == 403 and _error_code(r) == "fresh_passkey_required")
     return results
@@ -581,7 +565,6 @@ def main() -> None:
         print(f"Setting up {args.sessions} synthetic authenticated sessions with passkeys + enrolled profiles...",
               flush=True)
         setup_t0 = time.perf_counter()
-        # Enroll in small batches to avoid tripping auth_busy (Argon2id concurrency cap)
         with ThreadPoolExecutor(max_workers=min(3, args.sessions)) as pool:
             futs = [pool.submit(s.setup) for s in sessions]
             for fut in as_completed(futs):

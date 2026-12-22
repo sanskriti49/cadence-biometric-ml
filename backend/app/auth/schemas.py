@@ -25,9 +25,6 @@ MAX_USERNAME_LENGTH = 64
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 
-# Account identity is also the behavioral ``user_ref``. Restricting it to a
-# safe, whitespace-free charset keeps it usable in SQL, URLs and logs and
-# avoids Unicode confusable/whitespace normalization issues.
 USERNAME_PATTERN = r"^[A-Za-z0-9._-]+$"
 
 

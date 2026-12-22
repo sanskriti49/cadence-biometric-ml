@@ -1,10 +1,4 @@
-/*
- * Behavioral Biometric Authentication — Phase 12
- * Frontend integration tests (auth store, API client, payloads, privacy,
- * enrollment session limit).
- *
- * Run with: npm test
- */
+
 "use strict";
 
 const { test } = require("node:test");
@@ -22,7 +16,7 @@ const { decodePart, fakeToken, memoryKeyStore, thumbprint } = require("./dpopTes
 
 setKeyStore(memoryKeyStore());
 
-/* A signed-in session whose key is stored, as after a real sign-in. */
+
 async function boundSession() {
   const key = await createSessionKey();
   await saveSessionKey(key, Date.now() + 3600_000);
@@ -65,7 +59,7 @@ async function withFetch(fetchImpl, fn) {
   }
 }
 
-/* --------------------------- auth store ----------------------------- */
+
 
 test("20. auth store login exposes token, username and flags", () => {
   const store = createSessionStore(null);
@@ -121,7 +115,7 @@ test("25. auth store emits to subscribers on change", () => {
   assert.deepEqual(seen, { accessToken: "tok", username: "eve" });
 });
 
-/* --------------------------- API client ----------------------------- */
+
 
 test("25b. normalizeApiBaseUrl strips Git Bash / MSYS Windows drive mangling", () => {
   assert.equal(

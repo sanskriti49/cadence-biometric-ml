@@ -61,9 +61,6 @@ from backend.app.repositories.user_repository import (
     login_key,
 )
 
-# ---------------------------------------------------------------------------
-# SQL (module-level constants; deterministic, non-destructive, inspectable)
-# ---------------------------------------------------------------------------
 
 USER_COLUMNS: Tuple[str, ...] = (
     "id",
@@ -93,9 +90,6 @@ WHERE id = %s
 
 SELECT_USER_EXISTS_SQL = "SELECT 1 FROM users WHERE username = %s"
 
-# DPoP replay protection. The primary key makes the claim atomic: of two
-# concurrent inserts of one digest, the second waits for the first to commit,
-# then conflicts. An expired row (its proof's nonce has expired) may be reused.
 CLAIM_DPOP_PROOF_SQL = """
 INSERT INTO dpop_proof_jtis (digest, expires_at) VALUES (%s, to_timestamp(%s))
 ON CONFLICT (digest) DO UPDATE SET expires_at = excluded.expires_at
@@ -103,8 +97,6 @@ WHERE dpop_proof_jtis.expires_at <= clock_timestamp()
 RETURNING 1
 """
 
-# Lock candidates before deletion so a concurrent renewal cannot change their
-# expiry. Skip rows locked by claims or other sweeps rather than delaying requests.
 PURGE_DPOP_PROOFS_SQL = """
 WITH expired AS (
     SELECT digest FROM dpop_proof_jtis
@@ -121,9 +113,6 @@ PURGE_EVERY = 256
 PURGE_BATCH = 2000
 
 
-# ---------------------------------------------------------------------------
-# Pure mapping helpers (fully unit-testable without a database)
-# ---------------------------------------------------------------------------
 
 
 def user_to_values(user: UserRecord) -> Tuple[Any, ...]:
@@ -158,9 +147,6 @@ def row_to_user(row: Tuple[Any, ...]) -> UserRecord:
     )
 
 
-# ---------------------------------------------------------------------------
-# Repository
-# ---------------------------------------------------------------------------
 
 
 class PostgresUserRepository(UserRepository):
@@ -193,7 +179,6 @@ class PostgresUserRepository(UserRepository):
             pool_timeout=float(getattr(settings, "db_pool_timeout_seconds", 5.0)),
         )
 
-    # -- pool lifecycle ------------------------------------------------------
 
     def _ensure_pool(self) -> Any:
         if not self._conninfo:
@@ -203,7 +188,7 @@ class PostgresUserRepository(UserRepository):
         with self._lock:
             if self._pool is not None:
                 return self._pool
-            from psycopg_pool import ConnectionPool  # lazy
+            from psycopg_pool import ConnectionPool
 
             self._pool = ConnectionPool(
                 self._conninfo,
@@ -229,7 +214,7 @@ class PostgresUserRepository(UserRepository):
             with pool.connection(timeout=min(self._pool_timeout, 3.0)) as conn:
                 conn.execute("SELECT 1")
             return True
-        except Exception:  # noqa: BLE001 - any failure means "not reachable"
+        except Exception:
             return False
 
     def pool_stats(self) -> dict[str, Any]:
@@ -246,7 +231,7 @@ class PostgresUserRepository(UserRepository):
                 "pool_available": stats.get("pool_available", 0),
                 "requests_waiting": stats.get("requests_waiting", 0),
             }
-        except Exception:  # noqa: BLE001
+        except Exception:
             return {"initialized": True, "max_size": self._max_pool_size}
 
     def close(self) -> None:
@@ -255,7 +240,7 @@ class PostgresUserRepository(UserRepository):
             if self._pool is not None:
                 try:
                     self._pool.close()
-                except Exception:  # noqa: BLE001 - nothing to leak to callers
+                except Exception:
                     pass
                 self._pool = None
 
@@ -264,7 +249,6 @@ class PostgresUserRepository(UserRepository):
         """The underlying connection pool (created lazily); tests inspect it."""
         return self._pool
 
-    # -- shared execution ----------------------------------------------------
 
     def _run(
         self,
@@ -276,15 +260,14 @@ class PostgresUserRepository(UserRepository):
         try:
             with pool.connection() as conn:
                 return operation(conn)
-        except Exception as exc:  # noqa: BLE001 - translated to domain errors
+        except Exception as exc:
             if is_unique_violation(exc):
                 if unique_username is not None:
                     raise UsernameExistsError(unique_username) from None
                 raise DatabaseOperationError() from None
-            raise_for_database_error(exc)  # noqa: B904 - already inside except
-        raise AssertionError("raise_for_database_error must always raise")  # pragma: no cover
+            raise_for_database_error(exc)
+        raise AssertionError("raise_for_database_error must always raise")
 
-    # -- repository contract -------------------------------------------------
 
     def create(self, user: UserRecord) -> UserRecord:
         """Insert ``user``; the DB unique constraint guards duplicates.
@@ -355,7 +338,7 @@ class PostgresUserRepository(UserRepository):
             if purge:
                 try:
                     conn.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,))
-                except Exception:  # noqa: BLE001 - cleanup must not fail a valid auth claim
+                except Exception:
                     pass
             return row
 
@@ -391,7 +374,7 @@ class PostgresUserRepository(UserRepository):
             if purge:
                 try:
                     conn.execute(PURGE_DPOP_PROOFS_SQL, (PURGE_BATCH,))
-                except Exception:  # noqa: BLE001 - cleanup must not fail a valid auth claim
+                except Exception:
                     pass
             return user_row, claimed_row is not None
 

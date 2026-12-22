@@ -33,9 +33,9 @@ from ml.cadence.policy import WINDOW_SECONDS
 CAPTURE_TICKET_SECONDS = 90
 MIN_WINDOW_SECONDS = 2
 GRANT_SECONDS = 60
-SKETCH_HISTORY = 120          # recent live windows compared against each new one
-SKETCH_RETENTION = 240        # live sketches kept per user (24 hours at most)
-MAX_CANDIDATES = 12           # staged adaptation windows per session
+SKETCH_HISTORY = 120
+SKETCH_RETENTION = 240
+MAX_CANDIDATES = 12
 
 
 def iso(value):
@@ -71,7 +71,7 @@ class CadenceRepository:
                 "pool_available": stats.get("pool_available", 0),
                 "requests_waiting": stats.get("requests_waiting", 0),
             }
-        except Exception:  # noqa: BLE001
+        except Exception:
             return {"initialized": True, "max_size": self.pool.max_size}
 
     def close(self):
@@ -83,7 +83,6 @@ class CadenceRepository:
             assert_active(connection, user)
             yield connection
 
-    # -- rate limits and single-use tickets ---------------------------------
 
     def rate(self, user, scope, count, seconds, *, per_session=False):
         if per_session:
@@ -154,7 +153,6 @@ class CadenceRepository:
     def _consume_grant(self, connection, user, purpose, token, operation=None):
         self._require_unrestricted(connection, user)
         key, _, bound = self._consume(connection, user, "grant:" + purpose, token, with_operation=True)
-        # An operation-bound grant authorizes exactly one payload.
         if (bound is None) != (operation is None) or (
                 bound is not None and not compare_digest(bound, operation)):
             raise AppError("grant_mismatch", "That confirmation was for a different change. Please try again.", 403)
@@ -166,7 +164,6 @@ class CadenceRepository:
         with self._active(user) as connection:
             return self._consume_grant(connection, user, purpose, token, operation)
 
-    # -- passkeys and recovery codes ----------------------------------------
 
     def passkey(self, user):
         with self.pool.connection() as connection:
@@ -246,8 +243,6 @@ class CadenceRepository:
     def _commit_candidates(self, connection, user, since, adapt):
         """Apply this session's candidates staged since its previous passkey verification, then drop them."""
         if since is not None and adapt is not None:
-            # Lock before selecting candidates so a concurrent re-enrollment cannot
-            # swap in a new profile between those two reads.
             profile = connection.execute(
                 """SELECT revision, ciphertext FROM browser_profiles p
                    WHERE p.user_id = %s AND p.bundle_id = %s AND EXISTS (
@@ -287,7 +282,6 @@ class CadenceRepository:
         except UniqueViolation:
             raise AppError("passkey_exists", "This passkey is already registered.", 409) from None
 
-    # -- session restriction --------------------------------------------------
 
     def _session(self, connection, user):
         row = connection.execute(
@@ -328,8 +322,6 @@ class CadenceRepository:
             """DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s
                AND purpose IN ('grant:note_write', 'webauthn:note_write')""", (user.id, user.session_id))
         self._event(connection, user, "required", at)
-        # The lock screen replaces the study controls. End an active run at
-        # this verdict so the owner can export it after verifying the passkey.
         connection.execute(
             """UPDATE browser_takeover_runs SET ended_at = %s,
                    assignment = assignment || jsonb_build_object('restriction', %s::text)
@@ -370,7 +362,6 @@ class CadenceRepository:
             (user.id, user.session_id, self.model_id, self.settings.evidence_max_age_seconds, session["verified"])).fetchone()
         return bool(fresh)
 
-    # -- status and activity --------------------------------------------------
 
     def status(self, user, policy):
         with self._active(user) as connection:
@@ -455,7 +446,6 @@ class CadenceRepository:
             "next_cursor": str(records[limit - 1][0]) if len(records) > limit else None,
         }
 
-    # -- profiles --------------------------------------------------------------
 
     def profile(self, user):
         with self.pool.connection() as connection:
@@ -488,7 +478,6 @@ class CadenceRepository:
             for sealed in sketches:
                 connection.execute("INSERT INTO browser_replay_sketches (user_id, source, ciphertext) "
                                    "VALUES (%s, 'enrollment', %s)", (user.id, sealed))
-            # A fresh enrollment counts as evidence, so the idle clock starts now.
             self._save_session(connection, user, last_evidence_at=connection.execute(
                 "SELECT clock_timestamp()").fetchone()[0])
             return row[0]
@@ -516,7 +505,6 @@ class CadenceRepository:
             if row is None:
                 raise AppError("duplicate_recording", "This recording was already submitted.", 409)
 
-    # -- live windows ----------------------------------------------------------
 
     @contextmanager
     def _observe_transaction(self, user):
@@ -551,8 +539,6 @@ class CadenceRepository:
             started = expires - timedelta(seconds=CAPTURE_TICKET_SECONDS)
             finished, = connection.execute("SELECT clock_timestamp()").fetchone()
             elapsed = (finished - started).total_seconds()
-            # The client asks for the ticket after its first event, so the window
-            # can be a little longer than the server-measured span.
             if not MIN_WINDOW_SECONDS <= elapsed <= WINDOW_SECONDS + 10 or span_ms / 1000 > elapsed + 2:
                 raise AppError("capture_timing", "That check did not match its time window. It will try again.", 409)
             profile = connection.execute(
@@ -593,8 +579,6 @@ class CadenceRepository:
             restriction = self._restriction(connection, user, session)
             self._claim_recordings(connection, user, digests)
             if sketch is not None and verdict == "pass" and not restriction:
-                # Password-only sessions can recognize their own past windows. Only clean
-                # windows from a verified session enter the shared replay history.
                 partition = None if session["verified"] and observation == "genuine_like" else user.session_id
                 connection.execute(
                     """INSERT INTO browser_replay_sketches (user_id, source, ciphertext, session_id)
@@ -641,7 +625,6 @@ class CadenceRepository:
                     self._restrict(connection, user, "behavior", at)
                     restriction = "behavior"
                 elif observation != "genuine_like" or verdict != "pass":
-                    # Anything less than clean evidence discards what this session staged.
                     connection.execute(
                         "DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
                         (user.id, user.session_id))
@@ -663,7 +646,6 @@ class CadenceRepository:
                 "modalities": window.public()["modalities"], "risk": state, "active_seconds": active_seconds,
                 "restricted": restriction is not None, "restriction_reason": restriction, "recorded_at": iso(at)}
 
-    # -- passkey session checks (restore a restricted session, or confirm a save) ----
 
     def issue_session_check(self, user, challenge, key):
         with self._active(user) as connection:
@@ -690,8 +672,6 @@ class CadenceRepository:
             self._update_sign_count(connection, user, *verified_key)
             restricted = pending or self._restriction(connection, user, session) is not None
             if restricted:
-                # Restoring a restricted session proves the owner is back, not that the
-                # windows before the restriction were theirs: nothing staged is used.
                 connection.execute("DELETE FROM browser_adaptation_candidates WHERE user_id = %s AND session_id = %s",
                                    (user.id, user.session_id))
                 verified_at = connection.execute("SELECT clock_timestamp()").fetchone()[0]
@@ -705,7 +685,6 @@ class CadenceRepository:
             self._event(connection, user, "verified")
         return pending
 
-    # -- the protected resource -----------------------------------------------
 
     def note(self, user, text=None, grant=None):
         """Read the note, or atomically consume its confirmation and save it."""

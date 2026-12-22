@@ -102,7 +102,6 @@ def replay_scores(runs, models):
             try:
                 center = enroll_embeddings(vectors[:5])
             except ValueError:
-                # Include neural enrollment failures in coverage and detection metrics.
                 scores[name] = [None] * len(rows)
             else:
                 scores[name] = [cosine01(vector, center) for vector in vectors[5:]]

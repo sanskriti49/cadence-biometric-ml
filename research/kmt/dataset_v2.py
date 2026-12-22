@@ -17,9 +17,8 @@ import torch
 
 from research.kmt.dataset import process_key_events, process_mouse_events
 
-KEY_MAX = 96    # raised from 64: presses/trial median ~45, p90 ~62
-MOUSE_MAX = 256  # raised from 128: median length 316; still truncates the
-                 # extreme tail (p90 ~680) but keeps 2x more trajectory
+KEY_MAX = 96
+MOUSE_MAX = 256
 
 
 class KMTSampleV2:

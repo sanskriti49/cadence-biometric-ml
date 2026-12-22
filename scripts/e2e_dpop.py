@@ -29,7 +29,7 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tests.dpop_testing import DPoPAuth, DPoPKey  # noqa: E402
+from tests.dpop_testing import DPoPAuth, DPoPKey
 
 SESSION_KEY = "bba.session.v1"
 KEY_RECORDS = """async () => {
@@ -98,7 +98,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=not args.headed, executable_path=executable or None)
         owner_context = browser.new_context()
-        thief_context = browser.new_context()  # separate storage: another computer
+        thief_context = browser.new_context()
         owner_requests = watch(owner_context, args.api)
         thief_requests = watch(thief_context, args.api)
         owner = owner_context.new_page()
@@ -197,7 +197,7 @@ def main():
         assert len(jtis) == len(statuses)
         step(f"   after reload: {len(statuses)} signed calls incl. 8 concurrent, {len(jtis)} distinct proofs")
 
-        second = owner_context.new_page()  # a new tab has its own sessionStorage, so it signs in itself
+        second = owner_context.new_page()
         sign_in(second, args.origin, username, password)
         keys = owner.evaluate(KEY_RECORDS)
         assert len(keys) == 2 and all(not record["extractable"] for record in keys)

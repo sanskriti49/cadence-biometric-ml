@@ -21,7 +21,6 @@ def process_key_events(events: List[dict], max_len: int = 64) -> np.ndarray:
     if not events:
         return matrix
 
-    # Fix: Store (press_time, row_index) to correctly assign dwell times on overlapping keys
     press_dict: Dict[str, Tuple[float, int]] = {}
     last_press_time = -1.0
     last_release_time = -1.0
@@ -37,7 +36,7 @@ def process_key_events(events: List[dict], max_len: int = 64) -> np.ndarray:
 
         if event_type == "pressed":
             if row_idx >= max_len:
-                continue  # keep scanning so late releases don't break
+                continue
             press_dict[key] = (epoch, row_idx)
             flight_pp = (epoch - last_press_time) if last_press_time > 0 else 0.0
             flight_rp = (epoch - last_release_time) if last_release_time > 0 else 0.0
@@ -58,7 +57,6 @@ def process_key_events(events: List[dict], max_len: int = 64) -> np.ndarray:
 
 def process_mouse_events(events: List[dict], max_len: int = 128) -> np.ndarray:
     matrix = np.zeros((max_len, 5), dtype=np.float32)
-    # Filter out non-event objects such as {'false_enters': 0}
     valid = [e for e in events if isinstance(e, dict) and "Coordinates" in e and "Epoch" in e]
     if len(valid) < 2:
         return matrix

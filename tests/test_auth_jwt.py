@@ -17,14 +17,14 @@ import datetime
 import jwt
 import pytest
 
-from backend.app.auth.dependencies import CurrentUser  # noqa: F401 - re-export
+from backend.app.auth.dependencies import CurrentUser
 from backend.app.auth.errors import AuthUnavailableError, InvalidCredentialsError
 from backend.app.auth.security import create_access_token, decode_access_token
 from backend.app.config import Settings
 from tests.auth_testing import TEST_JWT_SECRET, settings
 
 _SUBJECT_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
-_JKT = "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"  # RFC 7638 example thumbprint
+_JKT = "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
 
 _BANNED_CLAIMS = {
     "password",
@@ -62,7 +62,6 @@ class TestValidTokens:
     def test_payload_contains_only_sub_iat_exp_and_key_binding(self):
         s = _settings()
         token = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
-        # Inspect without verifying to assert on the encoded claims directly.
         raw = jwt.decode(
             token,
             s.jwt_secret_key,
@@ -92,9 +91,6 @@ class TestValidTokens:
         assert decode_access_token(s, a)["sub"] == decode_access_token(s, b)["sub"]
 
     def test_fresh_issuance_produces_distinct_tokens_with_identical_claims(self):
-        # Phase 14B: every issuance must be a distinct token STRING (header
-        # nonce) while the claims stay exactly {sub, iat, exp} — this is what
-        # lets two same-second logins carry two independent session ids.
         s = _settings()
         a = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
         b = create_access_token(s, _SUBJECT_ID, jkt=_JKT)
@@ -105,9 +101,6 @@ class TestValidTokens:
         assert set(decode_access_token(s, b)) == {"sub", "iat", "exp", "cnf"}
 
     def test_identical_claims_encode_to_distinct_tokens(self):
-        # The strongest unit-level version: two tokens signed from ONE payload
-        # dict (same user, same iat, same exp) still differ as byte strings
-        # because of the header nonce — and verify to identical claims only.
         s = _settings()
         now = datetime.datetime.now(datetime.timezone.utc)
         payload = {
@@ -137,7 +130,7 @@ class TestKeyBinding:
             with pytest.raises((ValueError, TypeError)):
                 create_access_token(s, _SUBJECT_ID, jkt=bad)
         with pytest.raises(TypeError):
-            create_access_token(s, _SUBJECT_ID)  # pylint: disable=missing-kwoa
+            create_access_token(s, _SUBJECT_ID)
 
 
 class TestExpiration:
@@ -237,7 +230,6 @@ class TestSettingsValidation:
             Settings(environment="test", jwt_secret_key="short")
 
     def test_known_placeholder_secret_rejected(self):
-        # The weak dependency-smoke-test value must never be accepted.
         for weak in ("s3cret", "secret", "changeme", "jwtsecret"):
             with pytest.raises(ValueError, match="jwt_secret_key"):
                 Settings(environment="test", jwt_secret_key=weak)
@@ -245,7 +237,6 @@ class TestSettingsValidation:
     def test_production_requires_secret(self):
         with pytest.raises(ValueError, match="BBA_JWT_SECRET_KEY"):
             Settings(environment="production")
-        # A strong secret plus the full HTTPS Cadence configuration satisfies production validation.
         with pytest.raises(ValueError, match="BBA_ORIGIN"):
             Settings(environment="production", jwt_secret_key=TEST_JWT_SECRET)
         assert Settings(environment="production", jwt_secret_key=TEST_JWT_SECRET,

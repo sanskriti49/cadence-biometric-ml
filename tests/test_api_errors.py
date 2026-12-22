@@ -44,9 +44,6 @@ def client():
         yield test_client
 
 
-# ---------------------------------------------------------------------------
-# UNKNOWN ROUTE
-# ---------------------------------------------------------------------------
 
 
 def test_unknown_route_is_structured_404(client):
@@ -62,9 +59,6 @@ def test_unknown_route_envelope_shape(client):
     assert set(body["error"]) == {"code", "message"}
 
 
-# ---------------------------------------------------------------------------
-# VALIDATION ERRORS
-# ---------------------------------------------------------------------------
 
 
 def test_validation_error_is_structured_422(client):
@@ -86,9 +80,6 @@ def test_validation_error_details_are_plain(client):
     assert isinstance(entry["type"], str)
 
 
-# ---------------------------------------------------------------------------
-# HTTP EXCEPTIONS
-# ---------------------------------------------------------------------------
 
 
 def test_http_exception_structured(client):
@@ -98,9 +89,6 @@ def test_http_exception_structured(client):
     assert body == {"error": {"code": "forbidden", "message": "forbidden by test"}}
 
 
-# ---------------------------------------------------------------------------
-# INTERNAL ERRORS
-# ---------------------------------------------------------------------------
 
 
 def test_internal_error_is_safe_generic_500(client):
@@ -125,9 +113,6 @@ def test_internal_details_never_leaked(client):
     assert "line " not in text.lower()
 
 
-# ---------------------------------------------------------------------------
-# POST error paths (foundation only)
-# ---------------------------------------------------------------------------
 
 
 def test_method_not_allowed_is_structured(client):
@@ -139,9 +124,6 @@ def test_method_not_allowed_is_structured(client):
 
 
 def test_protected_post_routes_exist(client):
-    # The Cadence routes exist; authentication is evaluated before request-body
-    # validation, so an unauthenticated empty-body POST is a structured 401
-    # (never a 404). No database connection is made for a missing token.
     auth_app = create_app(auth_settings(**CADENCE))
     with TestClient(auth_app) as auth_client:
         for endpoint in ("/api/v1/cadence/window", "/api/v1/cadence/profile", "/api/v1/cadence/note"):

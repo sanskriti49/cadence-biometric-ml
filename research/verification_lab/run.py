@@ -97,14 +97,12 @@ def compare(cal, dev, arms, directory, *, uncertainty=False):
             entry["matched"] = outcome(dev.labels, dev_scores, paired, common[1])
         result[name] = entry
     if uncertainty and common[1].any():
-        # Re-use the ablation's two-sided cluster weighting with matched cells.
         probes = np.broadcast_to(dev.actor[:, None], dev.labels.shape)[common[1]]
         claims = np.broadcast_to(np.arange(len(dev.actors)), dev.labels.shape)[common[1]]
         labels = dev.labels[common[1]][:, None]
         draws = np.random.default_rng(51628).multinomial(len(dev.actors), np.full(len(dev.actors), 1 / len(dev.actors)), 500)
         baseline = None
         for name, (_, scores) in arms.items():
-            # Each retained pair is a one-column row, so pass the corresponding claim IDs explicitly.
             roc = ClusterROC(labels, scores[common[1]][:, None], probes, np.zeros(1, dtype=int))
             roc.claims = claims[roc.order]
             values = np.array([roc.evaluate(draw) or (np.nan, np.nan) for draw in draws])
@@ -126,7 +124,6 @@ def accumulate(fold, scores, windows):
         if None in indexes:
             continue
         block = scores[indexes]
-        # Ineligible slots advance the causal clock; remaining observations can contribute.
         counts = np.isfinite(block).sum(axis=0)
         output[row] = np.divide(np.nansum(block, axis=0), counts, out=np.full(scores.shape[1], np.nan), where=counts > 0)
     return output
@@ -265,7 +262,6 @@ def main():
         arms = {str(w * 15): tuple(accumulate(fold, scores, w) for fold, scores in zip((cal, dev), fused[modality]))
                 for w in (1, 2, 3, 4)}
         results = compare(cal, dev, arms, args.output / f"{modality}-accumulation.json", uncertainty=True)
-        # Exploratory follow-up: keep every current-window decision opportunity.
         adaptive = tuple(np.where(np.isfinite(current), np.where(np.isfinite(prior), prior, current), np.nan)
                          for current, prior in zip(arms["15"], arms["30"]))
         compare(cal, dev, {"15": arms["15"], "available_30": adaptive},

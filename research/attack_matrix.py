@@ -21,19 +21,18 @@ import random
 import sys
 from types import SimpleNamespace
 
-# Import the checkout being evaluated (the current directory), never this script's folder.
 sys.path[:] = [os.getcwd()] + [entry for entry in sys.path if Path(entry or ".").resolve() != Path(__file__).parent]
 
-import psycopg  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+import psycopg
+from fastapi.testclient import TestClient
 
-from backend.app.config import Settings  # noqa: E402
-from backend.app.main import create_app  # noqa: E402
-import backend.app.repositories.cadence as repository  # noqa: E402
-import backend.app.routes.cadence as routes  # noqa: E402
-from ml.cadence.scoring import WindowScore  # noqa: E402
-from tests.auth_testing import CADENCE  # noqa: E402
-from tests.dpop_testing import sign_in  # noqa: E402
+from backend.app.config import Settings
+from backend.app.main import create_app
+import backend.app.repositories.cadence as repository
+import backend.app.routes.cadence as routes
+from ml.cadence.scoring import WindowScore
+from tests.auth_testing import CADENCE
+from tests.dpop_testing import sign_in
 
 URL = os.environ["TEST_DATABASE_URL"]
 PASSWORD = "correct horse battery staple"
@@ -126,7 +125,6 @@ def restricted(world, auth):
     return world.client.get("/api/v1/cadence/status", auth=auth).json()["restricted"]
 
 
-# Each attack returns True when it SUCCEEDED (a security failure).
 
 def behavior_only_save(world):
     """Walk-up with the password: sign in, spoof rhythm perfectly, save the note. No passkey."""

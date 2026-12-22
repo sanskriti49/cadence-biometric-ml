@@ -89,7 +89,6 @@ def audit(model, rows):
                         result = window_score(model, prepared, profile, index)
                         verdict = verdicts[index]
                         score = result.score
-                        # Isolate the anchor check for diagnostics even when the score is too low.
                         anchor_ok = bool(candidate(profile, result, replace(DEFAULT_CONFIG, adapt_min_score=0)))
                         eligible = bool(candidate(profile, result)) and verdict == "pass"
                         for name in ("exposure_6_to_8", "all_post_enrollment_6_to_10") if trial <= 8 else (

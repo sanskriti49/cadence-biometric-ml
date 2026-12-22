@@ -23,7 +23,7 @@ function createSessionStore(storage) {
       }
       storage.removeItem(STORAGE_KEY);
     } catch {
-      /* corrupt storage is treated as no session */
+      
     }
     return null;
   }
@@ -39,7 +39,7 @@ function createSessionStore(storage) {
         storage.removeItem(STORAGE_KEY);
       }
     } catch {
-      /* storage unavailable: keep in-memory state only */
+      
     }
   }
 
@@ -121,7 +121,6 @@ if (typeof window !== "undefined") {
   const unsubscribe = sessionStore.subscribe(checkExpiry);
   window.addEventListener("focus", checkExpiry);
   checkExpiry();
-  // Drop signing keys of sessions that have expired (closed tabs never signed out).
   pruneExpiredKeys();
   import.meta.hot?.dispose(() => {
     unsubscribe();
@@ -141,7 +140,6 @@ export function logOut({ reason = "", broadcast = true } = {}) {
   const nonce = token && tokenField(token, 0, "nonce");
   sessionNotice = reason;
   sessionStore.logOut();
-  // The session's signing key is useless after sign-out; remove it from this browser.
   if (token) deleteSessionKey(boundKeyId(token));
   if (broadcast && typeof nonce === "string") syncChannel?.postMessage({ kind: "logout", nonce });
 }

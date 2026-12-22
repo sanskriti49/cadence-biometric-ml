@@ -77,7 +77,6 @@ def judge(model, target, recording, history=None):
     observation = POLICY.observation(result.score)
     return {"score": result.score, "observation": observation, "liveness": live.verdict, "flags": live.flags,
             "baseline_flagged": observation == "suspicious",
-            # "doubt" withholds evidence and adaptation but is not a flag against the user.
             "hardened_flagged": observation == "suspicious" or live.verdict in ("fail", "suspect"),
             "baseline_evidence": observation in ("genuine_like", "uncertain"),
             "hardened_evidence": observation in ("genuine_like", "uncertain") and live.verdict == "pass"}
@@ -309,7 +308,7 @@ def latency(model, targets):
         start = perf_counter()
         L.assess(recording, history)
         live_ms.append((perf_counter() - start) * 1000)
-    q = lambda values, p: round(float(np.quantile(values, p)), 1)  # noqa: E731
+    q = lambda values, p: round(float(np.quantile(values, p)), 1)
     return {"history_sketches": len(history), "score_ms_p50": q(score_ms, .5), "score_ms_p95": q(score_ms, .95),
             "liveness_ms_p50": q(live_ms, .5), "liveness_ms_p95": q(live_ms, .95)}
 
@@ -332,8 +331,6 @@ def main():
         "sessions": session_level(model, targets),
         "poisoning": poisoning(model, targets),
         "genuine_drift": genuine_drift(model, targets),
-        # With the shipped 0.75 adaptation threshold almost no simulated window qualifies, so the
-        # adaptation paths are also exercised with the threshold lowered to 0.6 for BOTH pipelines.
         "stress_adapt_min_score_0_6": {
             "poisoning": poisoning(model, targets, config=STRESS),
             "genuine_drift": genuine_drift(model, targets, config=STRESS),

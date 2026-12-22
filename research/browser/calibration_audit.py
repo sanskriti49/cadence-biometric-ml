@@ -105,8 +105,6 @@ def figure(report, output):
         for axis, name in zip(row, ("train", "validation", "test")):
             data = arm["partitions"][name]["class_scores"]
             pooled = [v for part in arm["partitions"].values() for scores in part["class_scores"].values() for v in scores]
-            # Plot 1-cosine on a log axis to resolve scores near 1. High scores
-            # are on the left. Dashed line is the same unchanged cutoff.
             floor = 1e-12
             last = max(floor * 10, max(1 - value for value in pooled) * 1.1)
             first = min(1e-9, max(floor, min(1 - value for value in pooled) / 1.5))

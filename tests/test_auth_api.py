@@ -100,9 +100,6 @@ class TestRegistration:
         assert response.json()["error"]["code"] == "validation_error"
 
     def test_username_is_normalized_to_safe_charset(self, client):
-        # The charset is already whitespace-free, so no normalization drift is
-        # possible and two visually-different-but-equivalent names cannot
-        # collide after trimming.
         assert register(client, "user_a").status_code == 201
         assert register(client, "user_a").status_code == 409
 

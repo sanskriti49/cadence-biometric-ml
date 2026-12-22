@@ -2,7 +2,7 @@
 
 import torch
 
-from ml.cadence.events import (  # noqa: F401  (re-exported for research code)
+from ml.cadence.events import (
     EVENT_SCHEMA, MAX_DURATION, KeyTiming, Pointer, Recording, StrictModel,
 )
 

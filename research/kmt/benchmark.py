@@ -35,8 +35,6 @@ def scores(embeddings, accounts, shot, draw, probe_seed):
     output = []
     for account in sorted(accounts):
         genuine, impostors = embeddings[account]
-        # Fix probes across K and enrollment repeats. The same enrollment order
-        # prefixes a shared 7-trial pool so earlier shots are nested in later shots.
         order = random.Random(f"{probe_seed}:{account}").sample(range(len(genuine)), len(genuine))
         pool, probes = order[3:], order[:3]
         enrolled = random.Random(f"{draw}:{account}").sample(pool, len(pool))[:shot]

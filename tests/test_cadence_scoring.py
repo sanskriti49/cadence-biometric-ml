@@ -86,7 +86,6 @@ def test_adaptation_candidates_need_a_high_score_and_the_enrollment_anchor(model
     high = type(result)(.99, result.quality, result.modalities, result.vectors)
     staged = candidate(profile, high)
     assert staged and set(staged) <= {"keyboard", "pointer"}
-    # A window far from the enrollment anchor never qualifies, whatever score it was given.
     other = score(model, profile, window("other", 61))
     assert candidate(profile, type(other)(.99, other.quality, other.modalities, other.vectors)) is None
 
@@ -107,7 +106,6 @@ def test_commit_is_slow_needs_several_candidates_and_keeps_thresholds(model, pro
 
 @pytest.mark.parametrize("limit", [.95, .97, .99])
 def test_cumulative_drift_stays_bounded_by_the_enrollment_anchor(profile, limit):
-    # Drive the commit's geometry directly with a fixed orthogonal direction.
     anchor = torch.tensor(profile.anchor["keyboard"], dtype=torch.float64)
     target = torch.zeros_like(anchor)
     target[0] = 1.

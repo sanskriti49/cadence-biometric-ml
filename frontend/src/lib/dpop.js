@@ -1,22 +1,4 @@
-/*
- * DPoP proof of possession for Cadence sessions (after RFC 9449).
- *
- * At sign-in the browser generates an ECDSA P-256 key pair with Web Crypto. The
- * private key is created non-extractable: page scripts can ask the browser to
- * sign with it, but cannot read its bytes. The server binds the access token to
- * the public key's RFC 7638 thumbprint (cnf.jkt). Every authenticated request
- * then carries a fresh proof signed by that key, so a copied token is useless
- * on another device.
- *
- * Keys are kept as CryptoKey objects in IndexedDB, one record per session,
- * keyed by thumbprint. The access token in sessionStorage carries its own
- * cnf.jkt, so a reloaded or duplicated tab finds its key, while two tabs signed
- * in separately never overwrite each other's keys. A record is deleted at
- * sign-out and pruned once its token has expired.
- *
- * Nothing here ever falls back to sending a bearer token. If the key is
- * missing or Web Crypto/IndexedDB is unavailable, the request is not sent.
- */
+
 
 const DB_NAME = "cadence-dpop";
 const STORE = "keys";
@@ -49,7 +31,7 @@ export async function sha256Base64url(text) {
   return base64url(new Uint8Array(await subtle().digest("SHA-256", encoder.encode(text))));
 }
 
-/* -------------------------- key storage --------------------------- */
+
 
 function request(operation) {
   return new Promise((resolve, reject) => {
@@ -65,7 +47,6 @@ function indexedDbStore() {
     operation.onupgradeneeded = () => operation.result.createObjectStore(STORE, { keyPath: "jkt" });
     operation.onsuccess = () => {
       const db = operation.result;
-      // Let another tab (or a "clear site data") delete or upgrade the database.
       db.onversionchange = () => { db.close(); opening = null; };
       db.onclose = () => { opening = null; };
       resolve(db);
@@ -97,7 +78,7 @@ function indexedDbStore() {
 let store = null;
 const cache = new Map();
 
-/* Tests inject an in-memory store; the app always uses IndexedDB. */
+
 export function setKeyStore(next) {
   store = next;
   cache.clear();
@@ -117,15 +98,15 @@ function validRecord(record, jkt) {
     && typeof record.jwk.x === "string" && typeof record.jwk.y === "string");
 }
 
-/* A fresh, non-extractable P-256 key for a new sign-in. Not stored until the sign-in succeeds. */
+
 export async function createSessionKey() {
   const pair = await subtle().generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const { crv, kty, x, y } = await subtle().exportKey("jwk", pair.publicKey);
-  const jwk = { crv, kty, x, y }; // RFC 7638 member order, used for the thumbprint
+  const jwk = { crv, kty, x, y };
   return { jkt: await sha256Base64url(JSON.stringify(jwk)), jwk, privateKey: pair.privateKey };
 }
 
-/* Persist the key for this session, then read it back so a silently failing store is caught now. */
+
 export async function saveSessionKey(key, expiresAt) {
   const target = keyStore();
   await target.put({ jkt: key.jkt, jwk: key.jwk, privateKey: key.privateKey, expiresAt });
@@ -135,7 +116,7 @@ export async function saveSessionKey(key, expiresAt) {
   cache.set(key.jkt, Promise.resolve(key));
 }
 
-/* The key for a session, or null when it is missing (cleared storage, another browser). */
+
 export function loadSessionKey(jkt) {
   if (typeof jkt !== "string" || !JKT.test(jkt)) return Promise.resolve(null);
   if (!cache.has(jkt)) {
@@ -154,7 +135,7 @@ export async function deleteSessionKey(jkt) {
   try {
     await keyStore().delete(jkt);
   } catch {
-    /* the key expires with its token anyway */
+    
   }
 }
 
@@ -162,15 +143,15 @@ export async function pruneExpiredKeys(now = Date.now()) {
   try {
     await keyStore().prune(now);
   } catch {
-    /* best effort */
+    
   }
 }
 
-/* ----------------------------- proofs ------------------------------ */
+
 
 let serverNonce = null;
 
-/* Remember the latest DPoP-Nonce the server sent; proofs must carry a current one. */
+
 export function rememberNonce(value) {
   if (typeof value === "string" && NONCE.test(value)) serverNonce = value;
 }
@@ -179,11 +160,7 @@ export function currentNonce() {
   return serverNonce;
 }
 
-/*
- * One proof for one request: typ dpop+jwt, ES256, the public JWK, a random jti,
- * the method and URL (without query or fragment), iat, the server nonce, and
- * ath = base64url(SHA-256(access token)) when a token is sent.
- */
+
 export async function createProof(key, { method, url, accessToken } = {}) {
   const target = new URL(url, globalThis.location?.href);
   target.search = "";
@@ -197,12 +174,11 @@ export async function createProof(key, { method, url, accessToken } = {}) {
   if (accessToken) claims.ath = await sha256Base64url(accessToken);
   if (serverNonce) claims.nonce = serverNonce;
   const input = jsonPart({ typ: "dpop+jwt", alg: "ES256", jwk: key.jwk }) + "." + jsonPart(claims);
-  // Web Crypto ECDSA signatures are raw r||s, exactly the JWS ES256 encoding.
   const signature = await subtle().sign({ name: "ECDSA", hash: "SHA-256" }, key.privateKey, encoder.encode(input));
   return input + "." + base64url(new Uint8Array(signature));
 }
 
-/* The key thumbprint a token is bound to (its cnf.jkt claim), or null. */
+
 export function boundKeyId(token) {
   try {
     const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");

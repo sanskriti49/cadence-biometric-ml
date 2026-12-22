@@ -88,7 +88,7 @@ def database():
         try:
             with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
                 conn.execute("DROP TABLE IF EXISTS users CASCADE")
-        except Exception:  # noqa: BLE001 - teardown best-effort only
+        except Exception:
             pass
 
 
@@ -118,7 +118,6 @@ class TestSchemaCreation:
             ("updated_at", "timestamp with time zone", "NO"),
         }
         assert expected.issubset(columns)
-        # Private/behavioural columns must never exist.
         names = {col[0] for col in columns}
         assert not {"keyboard_events", "mouse_events", "centroid", "jwt"}.intersection(names)
 
@@ -164,7 +163,7 @@ class TestRepositoryOperations:
             assert error.code == "username_exists"
             assert error.status_code == 409
             assert "carol" in error.message
-            assert repo.get_by_username("carol").id == user.id  # never overwritten
+            assert repo.get_by_username("carol").id == user.id
         finally:
             repo.close()
 
@@ -214,7 +213,6 @@ class TestTransactionBehaviour:
             repo.create(make_user("grace", user_id=_unique_user_id("grace")))
             with pytest.raises(UsernameExistsError):
                 repo.create(make_user("grace", user_id=_unique_user_id("grace2")))
-            # The same repository must still be able to write fresh rows.
             repo.create(make_user("ida", user_id=_unique_user_id("ida")))
             assert repo.get_by_username("ida") is not None
         finally:

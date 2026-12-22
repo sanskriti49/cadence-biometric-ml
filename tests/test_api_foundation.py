@@ -33,9 +33,6 @@ def client(app):
         yield test_client
 
 
-# ---------------------------------------------------------------------------
-# APPLICATION
-# ---------------------------------------------------------------------------
 
 
 def test_create_app_succeeds():
@@ -54,7 +51,6 @@ def test_create_app_can_be_instantiated_more_than_once():
 
 
 def test_create_app_requires_no_database():
-    # Creating and serving the app must not touch any database driver.
     before = set(sys.modules)
     app = create_app(Settings(environment="test"))
     with TestClient(app) as test_client:
@@ -71,9 +67,6 @@ def test_create_app_requires_no_ml_checkpoint():
     app = create_app(Settings(environment="test"))
     with TestClient(app) as test_client:
         assert test_client.get("/health").status_code == 200
-    # create_app / health requests must not import the ML package (model never
-    # loaded in Phase 9A). Uses a before/after diff so the test is robust when
-    # the full suite has already imported the ML modules.
     imported = set(sys.modules) - before
     assert not any(name == "ml" or name.startswith("ml.") for name in imported)
 
@@ -84,9 +77,6 @@ def test_create_app_requires_no_frontend():
         assert test_client.get("/").status_code == 200
 
 
-# ---------------------------------------------------------------------------
-# HEALTH
-# ---------------------------------------------------------------------------
 
 
 def test_health_returns_200(client):
@@ -114,13 +104,9 @@ def test_health_does_not_access_database(client):
 
 
 def test_health_is_lightweight_no_model_no_db_no_services(client):
-    # The handler body contains only the fixed payload.
     assert client.get("/health").json() == {"status": "ok"}
 
 
-# ---------------------------------------------------------------------------
-# ROOT
-# ---------------------------------------------------------------------------
 
 
 def test_root_returns_200(app, client):
@@ -145,9 +131,6 @@ def test_root_discloses_no_internal_paths_or_secrets(app, client, monkeypatch):
         assert needle not in text
 
 
-# ---------------------------------------------------------------------------
-# OPENAPI
-# ---------------------------------------------------------------------------
 
 
 def test_openapi_json_available(client):
@@ -170,9 +153,6 @@ def test_openapi_metadata(app, client):
     assert "/" in spec["paths"]
 
 
-# ---------------------------------------------------------------------------
-# VERSIONING
-# ---------------------------------------------------------------------------
 
 
 def test_versioned_health_available(client):
@@ -205,9 +185,6 @@ def test_api_prefix_configurable():
         assert test_client.get("/api/v1/health").status_code == 404
 
 
-# ---------------------------------------------------------------------------
-# CORS
-# ---------------------------------------------------------------------------
 
 
 def test_cors_allows_configured_origin(client):

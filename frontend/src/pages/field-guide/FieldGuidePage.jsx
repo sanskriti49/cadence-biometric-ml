@@ -79,35 +79,47 @@ function ModelPlate({ kind }) {
       {kind === "capture" && <>
         <path className="plate-strong plate-dash" d="M20 15v82m200-82v82" />
         <HoldMarks marks={[[23, 44, 15], [48, 29, 24], [85, 56, 18], [116, 39, 16], [156, 51, 12], [181, 33, 20]]} />
+
         <path className="plate-match plate-stroke" d="M23 81c29-19 55 15 86 6s34-14 54-8 33 8 54-5" />
       </>}
+
       {kind === "compare" && <>
         <HoldMarks tone="ink" marks={[[24, 31, 24], [63, 41, 15], [90, 29, 18], [124, 44, 24], [159, 32, 12], [184, 37, 29]]} />
+
         <HoldMarks tone="match" marks={[[28, 65, 18], [65, 76, 18], [90, 63, 16], [131, 77, 14], [160, 67, 12], [183, 70, 29]]} />
+
         <path className="plate-strong plate-dash" d="M37 39v24m38-10v21m23-38v25m39-9v24m26-35v24m37-20v23" />
       </>}
+
       {kind === "decide" && <>
         <path className="plate-strong plate-dash" d="M29 20v72m44-72v72m44-72v72m44-72v72m50-72v72" />
         <path className="plate-match plate-stroke" d="m44 53 6 6 10-13" />
         <path className="plate-drift plate-stroke" d="m95 45 8 14H87Zm43 0 8 14h-16Zm43 0 8 14h-16Z" />
         <path className="plate-drift plate-stroke" d="M83 69v7h111v-7" />
       </>}
+
     </ScorePlate>
+
   );
 }
 
 function ReplayRate({ label, total, count }) {
   return <div>
     <dt>{label}</dt>
+
     <dd>
       {count} <small>of {total}</small>
+
       <ScorePlate viewBox="0 0 240 24" className="guide-replay-meter">
         <path className="plate-strong" d="M1 12h238" />
         {count > 0 && <rect className="plate-marks plate-accent" x="1" y="8" width={238 * count / total} height="8" />}
         <path className="plate-ink plate-stroke" d="M1 5v14m238-14v14" />
       </ScorePlate>
+
     </dd>
+
   </div>;
+
 }
 
 const controls = [
@@ -143,12 +155,16 @@ function ChapterIndex({ view }) {
   return (
     <nav className="field-guide-index" aria-label="On this page">
       <p>On this page</p>
+
       <ul role="list">
         {navigation[view].map(([id, label]) => (
           <li key={id}><Link to={path + "#" + id}>{label}<span aria-hidden="true">↘</span></Link></li>
+
         ))}
       </ul>
+
     </nav>
+
   );
 }
 
@@ -164,21 +180,30 @@ function ExampleReader() {
     <div className="field-guide-reader" ref={scope}>
       <fieldset className="field-guide-selector">
         <legend>Choose an example window</legend>
+
         <div>
           {examples.map(({ observation: value }) => (
             <label key={value}>
               <input className="sr-only" type="radio" name="cadence-example" value={value}
                 checked={observation === value} onChange={() => { setObservation(value); setPosition(15); setPlaying(false); }} />
+
               <span>{OUTCOMES[value].label}</span>
+
             </label>
+
           ))}
         </div>
+
       </fieldset>
+
       <div className="field-guide-example">
         <figure className="field-guide-figure">
           <figcaption>Illustrative timing trace · one window</figcaption>
+
           <RhythmPlot keyboard={active.keyboard} pointer={active.pointer} revealed={position / 15} progress={position / 15} />
+
           <div className="field-guide-axis" aria-hidden="true"><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span></div>
+
           <div className="recording-controls">
             <button type="button" className="guide-play" disabled={played && !playing} onClick={() => {
               if (playing) { setPlaying(false); return; }
@@ -186,6 +211,7 @@ function ExampleReader() {
               setPosition(0);
               setPlaying(true);
             }}>{playing ? "Stop example" : "Play example"}</button>
+
             <label>Position <input type="range" min="0" max="15" step=".1" value={position}
               aria-valuetext={position.toFixed(1) + " seconds"} onChange={(event) => {
                 setPlaying(false);
@@ -193,24 +219,35 @@ function ExampleReader() {
               }} /></label>
             <span aria-hidden="true">{position.toFixed(1)} / 15 s</span>
           </div>
+
           <div className="guide-window-marker" data-closed={closed}>
             <span aria-hidden="true" />
             <p>{closed ? "Window closed. See which inputs contributed." : "Window open. Input accumulates before a result is available."}</p>
+
           </div>
+
         </figure>
+
         <div className="field-guide-reading" aria-live="polite">
           <div className="guide-reading-result" aria-hidden={closed ? undefined : true}>
             <h3><OutcomeBadge observation={observation} /></h3>
             <p><strong>{observation === "insufficient" ? "Comparison skipped" : "Signals compared"}</strong> {active.signals}</p>
             <p><strong>What follows</strong> {active.consequence}</p>
           </div>
+
           {!closed && <p className="guide-reading-pending">Move to the end of the example to read its result.</p>}
+
         </div>
+
       </div>
+
       {playing && <Suspense fallback={null}>
         <TimingPlayback scope={scope} onPosition={setPosition} onFinish={() => setPlaying(false)} />
+
       </Suspense>}
+
     </div>
+
   );
 }
 
@@ -218,7 +255,9 @@ function EntryList({ entries }) {
   return (
     <ul className="field-guide-list" role="list">
       {entries.map(({ title, text }) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
+
     </ul>
+
   );
 }
 
@@ -228,39 +267,62 @@ function GuideContent() {
       <section id="read-a-check" className="field-guide-section" aria-labelledby="reader-title">
         <div className="field-guide-heading">
           <h2 id="reader-title">Read a check</h2>
+
           <p>Compare four examples of what you might see while you work.</p>
+
         </div>
+
         <ExampleReader />
       </section>
+
       <section id="the-model" className="field-guide-section" aria-labelledby="model-title">
         <div className="field-guide-heading">
           <h2 id="model-title">From movement to a decision</h2>
+
           <p>Your reference is built from samples of your own typing and pointer rhythm during setup.</p>
+
         </div>
+
         <ol className="guide-model-steps" role="list">
           {stages.map(([title, text, kind]) => <li key={kind}>
             <ModelPlate kind={kind} />
+
             <h3>{title}</h3>
+
             <p>{text}</p>
+
           </li>)}
+
         </ol>
+
       </section>
+
       <section id="the-evidence" className="field-guide-section field-guide-evidence" aria-labelledby="evidence-title">
         <div className="field-guide-heading">
           <h2 id="evidence-title">What we measured</h2>
+
           <p>A replay of the scoring and session logic on public KMT typing and mouse data. The study used held-out people and constructed handovers.</p>
+
         </div>
+
         <dl className="field-guide-metrics">
           <ReplayRate label="Takeover replays restricted" count={134} total={182} />
+
           <ReplayRate label="Genuine sessions restricted" count={0} total={14} />
+
           <div><dt>Median time among detected replays</dt><dd>45 <small>sec</small></dd></div>
         </dl>
+
         <p className="field-guide-method">
           The genuine sample was small and participants worked on a card-entry task. Accuracy during everyday browser use still needs a separate study.
           {" "}<a href={source + "ML_EVALUATION.md"}>Read the evaluation methods</a>
+
         </p>
+
       </section>
+
     </>
+
   );
 }
 
@@ -270,27 +332,43 @@ function PrivacyContent() {
       <section id="data-and-storage" className="field-guide-section" aria-labelledby="data-title">
         <div className="field-guide-heading">
           <h2 id="data-title">What gets used and stored</h2>
+
         </div>
+
         <PrivacyFlow />
       </section>
+
       <section id="your-controls" className="field-guide-section field-guide-split" aria-labelledby="controls-title">
         <div className="field-guide-heading">
           <h2 id="controls-title">Your data controls</h2>
+
           <p>Use Settings to teach Cadence again or remove your saved rhythm.</p>
+
         </div>
+
         <EntryList entries={controls} />
+
       </section>
+
       <section id="the-boundary" className="field-guide-section field-guide-split field-guide-evidence" aria-labelledby="protection-title">
         <div className="field-guide-heading">
           <h2 id="protection-title">What protection covers</h2>
+
         </div>
+
         <div className="field-guide-boundary">
           <p>Cadence is designed for a handover at an unlocked, signed-in browser. Sustained changes in rhythm or a long idle period can restrict the session. A passkey confirms that you can resume.</p>
+
           <p>Browser monitoring has limited visibility once a device is compromised or a session token is stolen. The threat model covers those limits and how the app handles them.</p>
+
           <a href={source + "THREAT_MODEL.md"}>Read the threat model</a>
+
         </div>
+
       </section>
+
     </>
+
   );
 }
 
@@ -306,26 +384,39 @@ export default function FieldGuidePage({ view = "guide" }) {
         <header className="field-guide-hero">
           <div>
             <p className="field-guide-topic">{privacy ? "Privacy & security" : "How it works"}</p>
+
             <h1>{privacy ? <>What stays <em>yours.</em></> : <>A session has a <em>rhythm.</em></>}</h1>
+
             <p className="field-guide-lede">
               {privacy
                 ? "See what Cadence uses for a rhythm check, what it keeps, and how to remove your data."
                 : "Cadence learns the timing of your typing and pointer movement, then checks for changes after sign-in."}
             </p>
+
           </div>
+
           <ChapterIndex view={privacy ? "privacy" : "guide"} />
+
         </header>
+
         {privacy ? <PrivacyContent /> : <GuideContent />}
         <nav className="field-guide-next" aria-label="Continue">
           <Link to={privacy ? "/guide" : "/privacy"} className="public-button public-button-secondary">
             {privacy ? "Read the rhythm guide" : "Explore privacy and security"}<span aria-hidden="true">↗</span>
+
           </Link>
+
           <Link to={destination} className="public-button public-button-primary">
             {action}<span aria-hidden="true">→</span>
+
           </Link>
+
         </nav>
+
       </main>
+
       <CadenceFooter />
     </div>
+
   );
 }

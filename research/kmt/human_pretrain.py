@@ -66,8 +66,6 @@ def kmt_attempt(actor, trial, record):
                   for bucket, (keys, points) in windows.items()]
     keys, streams, points, bucket = max(candidates, key=evidence_rank) if candidates else (
         [], dict.fromkeys(MODALITIES), [], 0)
-    # Only the unchanged browser baseline and legacy bundle need the absolute
-    # region-normalized wire format. KMT has no capture-region dimensions.
     x0 = min((p[1] for p in points), default=0.)
     y0 = min((p[2] for p in points), default=0.)
     mapped = []
@@ -98,8 +96,6 @@ def groups_from_kmt(directory, seed, prepare=kmt_attempt):
             true = source["true_data"]
             if len(true) != 10:
                 raise ValueError("expected ten owner trials per KMT identity")
-            # The file ID is the actor for true_data only. In false_data it
-            # identifies the claimed card holder, so those rows stay excluded.
             fingerprint.update(path.name.encode() + sha256(canonical(true)).digest())
             rows.extend(prepare(path.stem[-4:], trial, true[f"test_{trial}"]) for trial in range(1, 11))
         splits[name] = rows
@@ -163,7 +159,6 @@ def labels_for(rows):
 def triplet_batch(model, groups, rng):
     num_actors = min(10, len(groups))
     actors = rng.sample(list(groups), num_actors)
-    # Sample distinct trials first so positives never reuse the same trial.
     samples = [[rng.choice(trial) for trial in rng.sample(groups[actor], 3)] for actor in actors]
     vectors = model(*padded([sample for group in samples for sample in group]))
     label = torch.arange(num_actors).repeat_interleave(3)
@@ -181,8 +176,6 @@ def triplet_loss(distances, label, margin_width=.25):
     selected = distances.masked_fill(~semi_hard, float("inf")).min(dim=1).values
     has_semi_hard = torch.isfinite(selected)
     losses = (positives - torch.where(has_semi_hard, selected, regular_negative) + margin_width).relu()
-    # Keep the reduction comparable across batches and measure how many
-    # anchors contribute before deciding whether to change gradient scaling.
     easy_exists = (outside & (distances >= lower + margin_width)).any(dim=1)
     return (losses.mean(), float((losses > 0).float().mean()), float(has_semi_hard.float().mean()),
             float((~has_semi_hard & easy_exists & (losses > 0)).float().mean()))

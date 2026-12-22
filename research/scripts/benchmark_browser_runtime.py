@@ -152,7 +152,7 @@ def load(args, bundle_path, port, *, legacy_bundle=False):
             token = create_access_token(settings, owner.id)
             with httpx.Client(headers={"Authorization": "Bearer " + token}, timeout=15, trust_env=False) as client:
                 ready = client.get(origin + "/status")
-                ready.raise_for_status()  # establish each connection and load the model outside the timed loop
+                ready.raise_for_status()
                 if ready.json()["revision"] is None or ready.json()["evidence"] != "synthetic-smoke":
                     raise RuntimeError("fixture bundle and live server do not match")
                 for index in range(args.per_account):

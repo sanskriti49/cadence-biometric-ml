@@ -54,7 +54,7 @@ class ScoringService:
                 dummy = Evidence(torch.zeros((8, cols), dtype=torch.float32), 1.0, 1.0)
                 embed(enc, [dummy])
             return True
-        except Exception as exc:  # noqa: BLE001 - logged without crashing startup
+        except Exception as exc:
             logger.warning("cadence_model_warmup_failed error_type=%s", type(exc).__name__)
             return False
 
@@ -71,9 +71,9 @@ class ScoringService:
                     try:
                         torch.set_num_interop_threads(1)
                     except RuntimeError:
-                        pass  # already configured or parallel work started
+                        pass
                     self._model = load_model(self.settings.model_path)
-                except Exception as exc:  # noqa: BLE001 - reported as a structured 503
+                except Exception as exc:
                     self._retry_after = monotonic() + 30
                     logger.warning("cadence_model_unavailable error_type=%s", type(exc).__name__)
         if self._model is None:

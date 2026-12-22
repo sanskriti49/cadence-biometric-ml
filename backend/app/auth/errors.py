@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from backend.app.errors import AppError
 
-# RFC 9449 section 7.1: resource responses advertise the DPoP scheme and the accepted algorithm.
 DPOP_CHALLENGE = 'DPoP algs="ES256"'
 
 

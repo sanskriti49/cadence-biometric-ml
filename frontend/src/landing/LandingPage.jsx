@@ -91,6 +91,7 @@ function TimingDemo({ canReplay, onReplay }) {
 		>
 			<header className="capture-header">
 				<h2 id="capture-heading">Try a rhythm trace</h2>
+
 				<span className="capture-status" aria-live="polite">
 					{trace
 						? "Live in this browser"
@@ -98,7 +99,9 @@ function TimingDemo({ canReplay, onReplay }) {
 							? "Playing example"
 							: "Example trace"}
 				</span>
+
 			</header>
+
 			<div
 				className="capture-display"
 				onPointerMove={handlePointer}
@@ -109,6 +112,7 @@ function TimingDemo({ canReplay, onReplay }) {
 				<RhythmPlot {...(trace ? { notes, pointer: trace.pointer, duration } : example)}
 					replaying={replaying} showTiming />
 			</div>
+
 			<div className="capture-controls">
 				<button
 					type="button"
@@ -122,12 +126,16 @@ function TimingDemo({ canReplay, onReplay }) {
 					<span data-playing={replaying} aria-hidden="true" />
 					{replaying ? "Stop example" : "Play example"}
 				</button>
+
 				<span>This demo stays in your browser.</span>
+
 			</div>
+
 			<div className="capture-body">
 				<label htmlFor="hero-cadence-test">
 					Type here or move your pointer across the trace.
 				</label>
+
 				<input
 					id="hero-cadence-test"
 					type="text"
@@ -152,8 +160,11 @@ function TimingDemo({ canReplay, onReplay }) {
 					}}
 					onBlur={() => keyStarts.current.clear()}
 				/>
+
 			</div>
+
 		</aside>
+
 	);
 }
 
@@ -165,6 +176,7 @@ const workflow = [
 
 function WorkflowPlate({ kind }) {
   return <EditorialArt className="landing-workflow-plate" scene={"home-" + kind} />;
+
 }
 
 export default function LandingPage() {
@@ -181,11 +193,14 @@ export default function LandingPage() {
 								Type as you
 								<br />
 								<em>always</em> do.
+
 							</h1>
+
 							<p className="landing-lede" data-route-reveal>
 								Cadence checks your typing and pointer rhythm after sign-in.
 								Your passkey confirms it’s you when the session needs a closer look.
 							</p>
+
 							<div className="public-actions" data-route-reveal>
 								<Link
 									className="public-button public-button-primary"
@@ -193,17 +208,24 @@ export default function LandingPage() {
 								>
 									{session ? "Open Cadence" : "Get started"}
 								</Link>
+
 								<Link
 									className="public-button public-button-secondary"
 									to="/guide"
 								>
 									Explore the rhythm guide
 								</Link>
+
 							</div>
+
 						</div>
+
 						<TimingDemo canReplay={motion === "hero"} onReplay={() => setMotion("hero")} />
+
 					</div>
+
 				</section>
+
 
 				<section
 					id="how-it-works"
@@ -211,26 +233,39 @@ export default function LandingPage() {
 					aria-labelledby="workflow-heading"
 				>
 					<h2 id="workflow-heading">How it works</h2>
+
 					<ol className="landing-steps" role="list">
 						{workflow.map(([heading, description, kind]) => (
 							<li key={kind}>
 								<WorkflowPlate kind={kind} />
+
 								<h3>{heading}</h3>
+
 								<p>{description}</p>
+
 								{kind === "learn" && <Link className="public-text-link" to="/#rhythm-demo">Try the timing labels</Link>}
+
 							</li>
+
 						))}
 					</ol>
+
 					<Link className="public-text-link landing-section-link" to="/guide">
 						See what a check looks like <span aria-hidden="true">↗</span>
+
 					</Link>
+
 				</section>
+
 
 				<LandingChapters sessionDeskPath={session ? "/app" : "/register"}
 					playingSecurity={motion === "security"} onPlaySecurity={() => setMotion("security")} />
+
 				<LandingFaq />
 			</main>
+
 			<CadenceFooter />
 		</div>
+
 	);
 }

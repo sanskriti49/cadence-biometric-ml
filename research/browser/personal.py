@@ -9,8 +9,6 @@ class PersonalBrowserModel:
     id = sha256(b"browser-personal-robust-diagonal-v1").hexdigest()
     manifest = SimpleNamespace(evidence="personal-browser-v1", calibration=SimpleNamespace(k=5))
 
-    # Floors prevent five similar samples from fitting near-zero variances.
-    # Timing and movement distributions use log units. Overlap and turning use fractions/cosines.
     scale_floor = np.array([.34, .45, .38, .48, .15, .50, .60, .48, .58, .26])
 
     @staticmethod

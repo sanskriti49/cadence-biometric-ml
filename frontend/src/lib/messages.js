@@ -1,4 +1,4 @@
-/* Plain-language wording for everything the user can see. */
+
 
 const ERRORS = {
   fresh_proof_required: "That request expired. Please try again.",

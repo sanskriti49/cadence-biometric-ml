@@ -126,7 +126,6 @@ def existing_backend():
 
 
 def frontend_reaches_backend():
-    # Vite can serve the page before its API proxy is ready on a cold start.
     for attempt in range(10):
         try:
             with urlopen("http://127.0.0.1:5193/api/v1/health/ready", timeout=3) as response:
@@ -146,7 +145,7 @@ def main():
     args = parser.parse_args()
     os.chdir(ROOT)
     try:
-        import fastapi, psycopg, torch, uvicorn, webauthn  # noqa: F401
+        import fastapi, psycopg, torch, uvicorn, webauthn
     except ImportError as error:
         raise RuntimeError("Install the Python packages from requirements.txt first.") from error
     frontend_running = listening(5193)

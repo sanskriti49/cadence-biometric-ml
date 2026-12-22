@@ -63,7 +63,6 @@ def episodes(groups, seed, count, batch_size=8, candidates=3):
         batch = []
         for _ in range(batch_size):
             reference, genuine, targeted = rng.choice(groups)
-            # Candidate identities and sampling order are fixed across mining arms.
             batch.extend([rng.choice(reference), rng.choice(genuine)])
             batch.extend(rng.sample(targeted, min(candidates, len(targeted))))
             if len(targeted) < candidates:

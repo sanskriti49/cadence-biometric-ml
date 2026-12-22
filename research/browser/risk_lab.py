@@ -75,7 +75,7 @@ def recorded_windows(rows, templates, score, usable, threshold):
     for series in ordered.values():
         prepared = sorted(series)
         if len(prepared) < 2 or len({entry[1] for entry in prepared}) != 1:
-            continue  # A changed-actor scenario requires its own registered labels.
+            continue
         sessions.append(([row[2] for row in prepared], None if prepared[0][1] else 0))
     return {"repeat_ordered_segments": len(sessions), "policies": compare(sessions)} if sessions else {}
 

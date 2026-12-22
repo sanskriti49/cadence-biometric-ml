@@ -11,7 +11,7 @@ from pydantic import Field
 from torch.nn.functional import normalize
 
 from research.browser.encoder import BehavioralEncoder
-from ml.cadence.model import reference, similarity  # noqa: F401  (re-exported)
+from ml.cadence.model import reference, similarity
 from research.browser.events import (
     EVENT_SCHEMA, FEATURE_SCHEMA, KEY_COLUMNS, MOUSE_COLUMNS, Recording, StrictModel, batch_features, mask_streams,
 )
@@ -143,7 +143,6 @@ def export_bundle(path, model, architecture, calibration, dataset_sha256, eviden
                         weights_sha256=sha256(weights_path.read_bytes()).hexdigest(),
                         dataset_sha256=dataset_sha256, evidence=evidence,
                         training=training, evaluation=evaluation)
-    # Publish manifest last. Concurrent readers can only load a complete bundle.
     temporary = path / ".manifest.tmp"
     temporary.write_bytes(canonical(manifest.model_dump()) + b"\n")
     temporary.rename(path / "manifest.json")

@@ -20,21 +20,30 @@ export default function PublicHeader() {
         <Link className="site-nav-brand" to="/" aria-label="Cadence home">
           <CadenceWordmark />
         </Link>
+
         <nav className={`site-nav-switch public-nav-switch${home ? " home-page-links" : ""}`} aria-label="Primary">
           {home && homeSections.map(([id, label]) => (
             <Link key={id} to={`/#${id}`} aria-current={hash === `#${id}` ? "location" : undefined}>{label}</Link>
+
           ))}
           <Link to="/guide" aria-current={pathname === "/guide" ? "page" : undefined}>Rhythm guide</Link>
+
           <Link to="/privacy" aria-current={pathname === "/privacy" ? "page" : undefined}>Privacy</Link>
+
         </nav>
+
         <div className="site-nav-actions">
           <ThemeToggle />
           <Link className="site-nav-action site-nav-action--accent" to={session ? "/app" : "/login"}
             aria-current={!session && pathname === "/login" ? "page" : undefined}>
             {session ? "Open Cadence" : "Sign in"}
           </Link>
+
         </div>
+
       </div>
+
     </header>
+
   );
 }

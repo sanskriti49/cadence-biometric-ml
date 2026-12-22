@@ -15,12 +15,9 @@ WINDOW_SECONDS = 15
 
 
 class RiskPolicy(StrictModel):
-    # Selected together with ScoringConfig on the KMT calibration actors.
     suspicious_below: float = Field(default=.34, gt=0, lt=1)
     genuine_at: float = Field(default=.48, gt=0, lt=1)
     low_votes: int = Field(default=3, ge=2, le=6)
-    # Keep a full 90 s of continuous 15 s checks. The time cutoff still
-    # expires older votes when the user pauses. See research/compare_history.py.
     history_size: int = Field(default=6, ge=3, le=8)
     horizon_seconds: int = Field(default=90, ge=45, le=240)
 

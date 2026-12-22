@@ -4,7 +4,7 @@ import { passkeysSupported } from "../../lib/passkey.js";
 import PasskeyHandoff from "./PasskeyHandoff.jsx";
 import "./setup.css";
 
-/* Confirm the account password, then create a passkey on this device. */
+
 export default function CreatePasskey({ busy, onCreate, title = "Create your passkey", intro }) {
   const [password, setPassword] = useState("");
   const supported = passkeysSupported();
@@ -12,14 +12,18 @@ export default function CreatePasskey({ busy, onCreate, title = "Create your pas
     <section className="cx-panel setup-card setup-passkey" aria-labelledby="passkey-title">
       <header className="setup-card-heading">
         <h2 id="passkey-title">{title}</h2>
+
         <p>
           {intro ?? "Use your device’s fingerprint, face, PIN or security key to confirm it’s you when Cadence asks."}
         </p>
+
       </header>
+
       {!supported && (
         <p className="cx-notice cx-notice--warn" role="alert">
           This browser can’t create passkeys here. Use an up-to-date Chrome, Edge, Safari or Firefox.
         </p>
+
       )}
       <div className="setup-passkey-grid">
         <form onSubmit={async (event) => {
@@ -28,23 +32,35 @@ export default function CreatePasskey({ busy, onCreate, title = "Create your pas
         }}>
           <label className="cx-field">
             <span>Your account password</span>
+
             <input type="password" autoComplete="current-password" value={password} required maxLength={128}
               onChange={(event) => setPassword(event.target.value)} disabled={busy}
               aria-describedby="passkey-confirmation" />
           </label>
+
           <p id="passkey-confirmation" className="setup-footnote">Confirm your password to open the browser’s passkey prompt.</p>
+
           <div className="cx-actions">
             <Button type="submit" variant="primary" disabled={busy || !supported || !password}>
               {busy ? "Waiting for your passkey" : "Create passkey"}
             </Button>
+
           </div>
+
         </form>
+
         <div className="setup-aside">
           <strong>Keep your recovery codes</strong>
+
           <p>Store them somewhere safe in case you lose access to your passkey.</p>
+
         </div>
+
       </div>
+
       {supported && <PasskeyHandoff setup screenTitle={title} />}
+
     </section>
+
   );
 }

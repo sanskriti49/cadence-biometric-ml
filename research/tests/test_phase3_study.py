@@ -56,8 +56,6 @@ def test_research_lock_binds_policy_and_blocks_a_second_run(tmp_path, monkeypatc
     pytest.importorskip("sklearn")
     *_, ready = compiled_assignments
 
-    # Rehearse the coordinator's lock using stubbed development metadata; no
-    # fitting, scoring, or performance evidence comes from these records.
     from research.browser import hybrid_lab
     corpus, split_path = ready / "recordings.jsonl", ready / "split.json"
     report, lock_file, final_report = (tmp_path / name for name in ("dev.json", "lock.json", "final.json"))

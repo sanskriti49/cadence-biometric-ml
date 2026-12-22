@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createMonitor } from "../lib/monitor.js";
 
-/* React wrapper around the page-wide monitor. Callbacks may change between renders. */
+
 export default function useMonitor({ enabled, durationMs, requestTicket, submit, onResult, onError }) {
   const [phase, setPhase] = useState("off");
   const [receipt, setReceipt] = useState(null);

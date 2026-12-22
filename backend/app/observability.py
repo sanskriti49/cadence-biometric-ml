@@ -39,13 +39,8 @@ from starlette.datastructures import Headers, MutableHeaders
 
 REQUEST_ID_HEADER = "X-Request-Id"
 
-# Header values are echoed verbatim onto responses, so constrain the accepted
-# charset to RFC-safe, non-newline characters and a sane length.
 _SAFE_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:*+\-]{1,128}$")
 
-# The complete set of fields a JSON log line may carry. Anything not listed
-# here is deliberately omitted (no request body, no headers, no query, no
-# free-form record attributes).
 _JSON_FIELDS = (
     "timestamp",
     "level",
@@ -91,7 +86,7 @@ class JsonFormatter(logging.Formatter):
             entry["exception"] = self.formatException(record.exc_info)
         try:
             return json.dumps(entry, ensure_ascii=False, default=str)
-        except (TypeError, ValueError):  # pragma: no cover - defensive only
+        except (TypeError, ValueError):
             return json.dumps(
                 {
                     "timestamp": _utc_timestamp(record),
@@ -121,12 +116,12 @@ class RequestIdMiddleware:
     while keeping identical header echo and privacy-safe access log fields.
     """
 
-    def __init__(self, app: Any, metrics: Optional["MetricsRegistry"] = None) -> None:  # noqa: ANN401
+    def __init__(self, app: Any, metrics: Optional["MetricsRegistry"] = None) -> None:
         self.app = app
         self.metrics = metrics
         self._header_name = REQUEST_ID_HEADER.lower().encode("ascii")
 
-    async def __call__(self, scope: Dict[str, Any], receive: Any, send: Any) -> None:  # noqa: ANN401
+    async def __call__(self, scope: Dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -297,7 +292,7 @@ def configure_logging(level: str, *, json_format: bool = False) -> None:
             disables uvicorn's own access logger in favour of the middleware's
             structured records.
     """
-    global _configured  # noqa: PLW0603 - process-wide idempotent install
+    global _configured
     root = logging.getLogger()
     root.setLevel(level)
     logging.getLogger("uvicorn.access").disabled = bool(json_format)

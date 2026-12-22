@@ -35,14 +35,14 @@ def utc_now() -> str:
 
 
 def is_unique_violation(exc: BaseException) -> bool:
-    from psycopg.errors import UniqueViolation  # lazy
+    from psycopg.errors import UniqueViolation
 
     return isinstance(exc, UniqueViolation)
 
 
 def raise_for_database_error(exc: BaseException) -> None:
     """Translate a driver exception into a structured domain error."""
-    import psycopg  # lazy
+    import psycopg
 
     if isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError)):
         raise DatabaseUnavailableError() from None

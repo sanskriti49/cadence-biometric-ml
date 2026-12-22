@@ -88,7 +88,7 @@
   line-height: 1.55;
 }
 
-/* ---------- Rhythm illustration ---------- */
+
 .faq-rhythm {
   display: block;
   width: 100%;
@@ -112,7 +112,7 @@
 .faq-rhythm .rhythm-pill { fill: var(--cadence-paper); stroke: var(--cx-line-strong); }
 .faq-rhythm .rhythm-pill-text { fill: var(--cadence-ink); font: 650 15px/1 var(--cadence-sans); }
 
-/* ---------- Accordion ---------- */
+
 .landing-faq-items { border-block-start: 1px solid var(--cx-line-strong); }
 .landing-faq details { border-block-end: 1px solid var(--rule); }
 .landing-faq summary {

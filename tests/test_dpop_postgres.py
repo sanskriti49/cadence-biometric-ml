@@ -68,7 +68,7 @@ def rows(sql, *params):
 
 
 def test_migration_creates_the_replay_table():
-    reset_database()  # applies every migration twice: they must stay idempotent
+    reset_database()
     columns = dict(rows("SELECT column_name, data_type FROM information_schema.columns "
                         "WHERE table_name = 'dpop_proof_jtis'"))
     assert columns == {"digest": "bytea", "expires_at": "timestamp with time zone"}
@@ -105,13 +105,12 @@ def test_expired_entries_are_reusable_and_purged_in_bounded_batches(repository, 
     for digest in expired:
         assert repository.claim_dpop_proof(digest, now - 10)
     assert repository.claim_dpop_proof(live, now + 600)
-    # An entry whose proof can no longer validate (nonce expired) may be claimed again.
     assert repository.claim_dpop_proof(expired[0], now + 600)
     assert repository.claim_dpop_proof(live, now + 600) is False
 
     monkeypatch.setattr(postgres_user_repository, "PURGE_BATCH", 10)
     repository._proof_claims = postgres_user_repository.PURGE_EVERY - 1
-    assert repository.claim_dpop_proof(secrets.token_bytes(32), now + 600)  # triggers one bounded purge
+    assert repository.claim_dpop_proof(secrets.token_bytes(32), now + 600)
     assert rows("SELECT count(*) FROM dpop_proof_jtis WHERE expires_at <= now()")[0][0] == 29 - 10
     assert rows("SELECT count(*) FROM dpop_proof_jtis WHERE digest = %s", live)[0][0] == 1
 
@@ -132,8 +131,6 @@ def test_purge_skips_a_row_being_renewed(repository):
     assert repository.claim_dpop_proof(renewed, now - 20)
     assert repository.claim_dpop_proof(other, now - 10)
 
-    # Keep the renewal uncommitted while another connection runs cleanup.
-    # The sweep still sees the old expiry but can clean the unlocked row.
     with psycopg.connect(URL) as claim, psycopg.connect(URL) as sweep:
         row = claim.execute(postgres_user_repository.CLAIM_DPOP_PROOF_SQL, (renewed, now + 600)).fetchone()
         assert row == (1,)
@@ -197,7 +194,6 @@ def test_every_authenticated_route_refuses_a_stolen_token(client):
             "Authorization": "DPoP " + owner.token, "DPoP": thief_key.proof(method, url, owner.token)})
         for response in (bearer, bare, foreign):
             assert response.status_code == 401, (method, concrete, response.text)
-    # None of that touched the owner's session: notes, telemetry and status still work.
     assert client.get("/api/v1/cadence/note", auth=owner).status_code == 200
     assert check(client, owner, 900)["observation"]
     assert status(client, owner)["restricted"] is False
@@ -211,7 +207,6 @@ def test_new_sign_in_with_a_new_key_still_requires_a_note_confirmation(client, m
         check(client, owner, seed)
     assert status(client, owner)["restriction_reason"] == "behavior"
 
-    # The key is "lost": a new sign-in creates a new key and a new session.
     replacement = sign_in(client, "uma", PASSWORD)
     assert replacement.key.jkt != owner.key.jkt
     assert not status(client, replacement)["restricted"]

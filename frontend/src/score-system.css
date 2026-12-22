@@ -124,7 +124,7 @@
   .score-legend { font-size: .6rem; }
 }
 
-/* Controls borrow the cut corners and registration marks of a printed score. */
+
 :root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button) {
   --control-ink: var(--cadence-ink);
   position: relative;

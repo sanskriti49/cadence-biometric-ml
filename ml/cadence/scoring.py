@@ -48,20 +48,14 @@ LEGACY_SCHEMAS = ("cadence-profile-v1", "cadence-profile-v2")
 
 @dataclass(frozen=True)
 class ScoringConfig:
-    # Selected on the 12 KMT calibration actors with the rule "genuine windows
-    # flagged suspicious <= 5%, then maximize takeover detection"; see
-    # research/evidence/live-pipeline.json and docs/ML_EVALUATION.md.
     personal_k: float = 1.5
     floor_spreads: float = 0.5
     weights: tuple = (("keyboard", 1.0), ("pointer", 1.0))
     adapt_rate: float = 0.05
     adapt_min_score: float = 0.75
-    # Adaptation is staged and committed only at a passkey verification
-    # (see ``candidate`` and ``commit``). These bound what one commit, and all
-    # commits together, can change.
     adapt_min_candidates: int = 3
     adapt_max_candidates: int = 6
-    max_drift_cosine: float = 0.97   # centroids stay within ~14 degrees of the enrollment anchor
+    max_drift_cosine: float = 0.97
 
     def weight(self, modality):
         return dict(self.weights)[modality]
@@ -81,12 +75,12 @@ class InsufficientEnrollment(ValueError):
 @dataclass
 class Profile:
     model_id: str
-    centroids: dict              # modality -> list[float] (unit vector) or None
-    thresholds: dict             # modality -> personal cosine threshold
-    consistency: dict            # modality -> {"mean", "sd", "n"} of leave-one-out cosines
+    centroids: dict
+    thresholds: dict
+    consistency: dict
     windows: int
     adaptations: int = 0
-    anchor: dict | None = None   # modality -> enrollment centroid; never changes after enrollment
+    anchor: dict | None = None
     schema: str = PROFILE_SCHEMA
 
     def to_dict(self):
@@ -101,8 +95,6 @@ class Profile:
         if schema not in (PROFILE_SCHEMA, *LEGACY_SCHEMAS):
             raise ValueError("unsupported profile schema")
         adaptations = data.get("adaptations")
-        # v2 could persist an anchor derived from a previously adapted v1 profile.
-        # Only a confirmed zero-update legacy profile has a recoverable reference.
         anchor = data["anchor"] if schema == PROFILE_SCHEMA else (
             copy.deepcopy(data["centroids"]) if adaptations == 0 else None)
         profile = cls(model_id=data["model_id"], centroids=data["centroids"], thresholds=data["thresholds"],
@@ -133,8 +125,8 @@ class Profile:
 class WindowScore:
     score: float | None
     quality: dict
-    modalities: dict = field(default_factory=dict)  # modality -> {"cosine", "margin"}
-    vectors: dict = field(default_factory=dict)     # modality -> embedding (not serialized)
+    modalities: dict = field(default_factory=dict)
+    vectors: dict = field(default_factory=dict)
 
     def public(self):
         return {"score": self.score, "quality": self.quality,

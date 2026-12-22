@@ -80,7 +80,7 @@ def _code_for_status(status_code: int) -> str:
 
 
 async def _handle_validation_error(
-    request: Request, exc: RequestValidationError  # pylint: disable=unused-argument
+    request: Request, exc: RequestValidationError
 ) -> JSONResponse:
     details = [
         {
@@ -95,7 +95,7 @@ async def _handle_validation_error(
 
 
 async def _handle_http_exception(
-    request: Request, exc: StarletteHTTPException  # pylint: disable=unused-argument
+    request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
     code = _code_for_status(exc.status_code)
     detail = exc.detail
@@ -104,7 +104,7 @@ async def _handle_http_exception(
 
 
 async def _handle_app_error(
-    request: Request, exc: AppError  # pylint: disable=unused-argument
+    request: Request, exc: AppError
 ) -> JSONResponse:
     """Structured response for domain errors raised by services/routes."""
     response = error_response(status_code=exc.status_code, code=exc.code, message=exc.message)
@@ -113,7 +113,7 @@ async def _handle_app_error(
 
 
 async def _handle_unhandled_exception(
-    request: Request, exc: Exception  # pylint: disable=unused-argument
+    request: Request, exc: Exception
 ) -> JSONResponse:
     logger.exception("unhandled exception during request handling")
     return error_response(

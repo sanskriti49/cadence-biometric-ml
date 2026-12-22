@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-# Validate the configured value before Nginx substitutes it into a directive.
 if ! printf '%s\n' "${BBA_ORIGIN:-}" | LC_ALL=C awk '
     NR != 1 || $0 !~ /^https:\/\/([A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(:[0-9]+)?$/ { exit 1 }
     /\]:[0-9]+$/ || /^https:\/\/[A-Za-z0-9.-]+:/ {

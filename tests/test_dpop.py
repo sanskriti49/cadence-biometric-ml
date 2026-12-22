@@ -92,7 +92,6 @@ def claims_for(key, token, nonce, **extra):
     return claims
 
 
-# -- the legitimate client ---------------------------------------------------------------------------------
 
 
 class TestLegitimateClient:
@@ -140,15 +139,13 @@ class TestLegitimateClient:
 
     def test_key_loss_is_recovered_by_signing_in_again(self, client, owner):
         lost = owner.token
-        replacement = sign_in(client, "owner", VALID_PASSWORD)  # new key, new token, new session
+        replacement = sign_in(client, "owner", VALID_PASSWORD)
         assert replacement.key.jkt != owner.key.jkt
         assert client.get(ME, auth=replacement).status_code == 200
-        # The old token cannot be moved onto the new key.
         response = client.get(ME, auth=DPoPAuth(replacement.key, lost))
         assert response.status_code == 401 and error(response) == "invalid_dpop_proof"
 
 
-# -- a thief who copied the access token --------------------------------------------------------------------
 
 
 class TestStolenToken:
@@ -191,10 +188,10 @@ class TestStolenToken:
         assert replay.status_code == 401 and error(replay) == "invalid_dpop_proof"
 
     def test_a_captured_proof_is_useless_for_another_endpoint(self, client, owner):
-        proof = proof_for(client, owner.key, owner.token)  # signed for GET /auth/me
+        proof = proof_for(client, owner.key, owner.token)
         response = call(client, owner.token, proof, method="POST", path="/api/v1/auth/logout")
         assert response.status_code == 401
-        assert client.get(ME, auth=owner).status_code == 200  # the session was not signed out
+        assert client.get(ME, auth=owner).status_code == 200
 
     def test_concurrent_replays_only_one_succeeds(self, client, owner):
         proof = proof_for(client, owner.key, owner.token)
@@ -213,7 +210,6 @@ class TestStolenToken:
         assert sorted(results) == [200] + [401] * 15
 
 
-# -- proof validation ------------------------------------------------------------------------------------
 
 
 class TestProofValidation:
@@ -295,8 +291,6 @@ class TestProofValidation:
         assert error(call(client, owner.token, proof)) == "invalid_dpop_proof"
 
     def test_hmac_proof_keyed_with_the_public_key_is_rejected(self, client, owner):
-        # Classic algorithm confusion: alg=HS256 "signed" with the public JWK as the secret.
-        # PyJWT refuses to produce this, so the JWS is assembled by hand.
         import hashlib
         import hmac
         header = b64(json.dumps({"typ": "dpop+jwt", "alg": "HS256", "jwk": owner.key.jwk}).encode())
@@ -366,10 +360,9 @@ class TestServerNonce:
         assert issuer.expiry(nonce, now) == now + 300
         assert issuer.expiry(nonce, now + 300) == now + 300
         assert issuer.expiry(nonce, now + 301) is None
-        assert issuer.expiry(issuer.issue(now + 60), now) is None  # minted in the future
+        assert issuer.expiry(issuer.issue(now + 60), now) is None
 
 
-# -- tokens that were never bound, and attempts to bind a token afterwards --------------------------------------
 
 
 class TestLegacyAndKeyReplacement:
@@ -400,10 +393,8 @@ class TestLegacyAndKeyReplacement:
     def test_a_token_alone_cannot_obtain_a_binding(self, client, owner):
         stolen = {"Authorization": "DPoP " + owner.token}
         attempts = [
-            # The stolen token plus a proof over it (with ath): sign-in proofs never carry a token.
             client.post(LOGIN, json={"username": "owner", "password": "wrong-password"},
                         auth=DPoPAuth(DPoPKey(), owner.token)),
-            # The stolen token next to a clean sign-in proof: sign-in still needs the password.
             client.post(LOGIN, json={"username": "owner", "password": "wrong-password"}, headers=stolen,
                         auth=DPoPAuth(DPoPKey())),
             client.post(LOGIN, json={"username": "owner"}, headers=stolen, auth=DPoPAuth(DPoPKey())),
@@ -411,7 +402,7 @@ class TestLegacyAndKeyReplacement:
         assert [response.status_code for response in attempts] == [400, 401, 422]
         assert all("access_token" not in response.text for response in attempts)
         paths = client.app.openapi()["paths"]
-        assert [path for path in paths if "dpop" in path or "key" in path] == []  # nothing registers or swaps a key
+        assert [path for path in paths if "dpop" in path or "key" in path] == []
 
     def test_a_refreshed_proof_from_a_new_key_cannot_take_over_the_token(self, client, owner):
         response = client.get(ME, auth=DPoPAuth(DPoPKey(), owner.token))
@@ -419,7 +410,6 @@ class TestLegacyAndKeyReplacement:
         assert client.get(ME, auth=owner).status_code == 200
 
 
-# -- sign-in (token endpoint) ----------------------------------------------------------------------------
 
 
 class TestSignIn:
@@ -460,7 +450,6 @@ class TestSignIn:
         assert error(self.post(client, proof)) == "invalid_dpop_proof"
 
 
-# -- deployment: the target URI comes from configuration, not from request headers --------------------------
 
 
 class TestConfiguredOrigin:
@@ -484,7 +473,6 @@ class TestConfiguredOrigin:
         token = response.json()["access_token"]
         key.nonce = fresh_nonce(client)
         assert call(client, token, key.proof("GET", "https://cadence.example" + ME, token)).status_code == 200
-        # Default port and host case are normalized.
         key.nonce = fresh_nonce(client)
         assert call(client, token, key.proof("GET", "HTTPS://Cadence.Example:443" + ME, token)).status_code == 200
 
@@ -508,11 +496,9 @@ class TestConfiguredOrigin:
                 settings(api_origin=bad)
 
 
-# -- unit level: thumbprints and URI normalization ---------------------------------------------------------
 
 
 def test_thumbprint_matches_rfc_9449_example():
-    # RFC 9449 section 4.2 example key; section 6.1 gives its thumbprint.
     jwk = {"kty": "EC", "x": "l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs",
            "y": "9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA", "crv": "P-256"}
     assert jwk_thumbprint(jwk) == "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"

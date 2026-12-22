@@ -22,11 +22,16 @@ function NoteBoundary() {
   return (
     <figure className="cx-note-boundary">
       <div className="cx-note-art"><EditorialArt scene="note" /><EditorialArt scene="input" /></div>
+
       <figcaption>
         <span><strong>Note text</strong><span>Sent when you save.</span></span>
+
         <span><strong>Rhythm checks</strong><span>Use timing only.</span></span>
+
       </figcaption>
+
     </figure>
+
   );
 }
 
@@ -53,26 +58,37 @@ function LatestCheck({ token, lastCheck }) {
     <section className="cx-status-last" aria-labelledby="latest-check-title">
       <div className="cx-latest-head">
         <h3 id="latest-check-title">Latest check</h3>
+
         <Link to="/activity">View all activity <span aria-hidden="true">↗</span></Link>
       </div>
+
       <div role="status" aria-live="polite">
         {outcome ? (
           <>
             <div className="cx-latest-outcome">
               <OutcomeBadge observation={latest.observation} />
+
               {latest.recorded_at && <time dateTime={latest.recorded_at}>
                 {checkTime.format(new Date(latest.recorded_at))}
               </time>}
+
             </div>
+
             <p className="cx-check-inputs">{outcome.meaning}</p>
+
             {outcome.tone === "warn" && <p className="cx-check-inputs">{outcome.action}</p>}
+
           </>
+
         ) : <p className="cx-check-inputs">{failed
           ? "Couldn’t load your last check. New checks will still appear here."
           : "The next check will appear here."}</p>}
+
       </div>
+
       {outcome && <VerdictMeasure verdict={latest} compact />}
     </section>
+
   );
 }
 
@@ -108,23 +124,33 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
         <section className="cx-status" data-phase={phase} aria-labelledby="status-title">
           <header className="cx-monitor-heading">
             <p className="cx-monitor-label">Rhythm monitor</p>
+
             <div role="status">
               <div className="cx-status-state">
                 <span className="cx-phase-light" aria-hidden="true" />
                 <h2 id="status-title">{PHASES[phase] ?? PHASES.ready}</h2>
+
               </div>
+
               {phaseNotes[phase] && <p className="cx-monitor-detail">{phaseNotes[phase]}</p>}
+
             </div>
+
           </header>
+
           <SignalBoard phase={phase} signal={monitor.signal} receipt={monitor.receipt} />
+
           <LatestCheck token={token} lastCheck={lastCheck} />
+
         </section>
+
 
         <section className="cx-note" aria-labelledby="note-title">
           <div className="cx-note-heading">
             <h2 id="note-title"><label htmlFor="cadence-note">Your note</label></h2>
             <span className="cx-note-count">{draft.length.toLocaleString()} / {NOTE_LIMIT.toLocaleString()}</span>
           </div>
+
           <textarea id="cadence-note" rows={8} maxLength={NOTE_LIMIT} autoComplete="off" value={draft}
             disabled={!loaded || busy} placeholder="What are you working on today?" aria-describedby="cadence-note-help"
             onChange={(event) => {
@@ -133,10 +159,12 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
               pendingNote.current = text === savedNote ? null : { base: savedNote, text };
               setDraft(text);
             }} />
+
           <div className="cx-note-footer">
             <span className="cx-note-feedback" role="status">
               {saved && savedNote === draft ? "Saved." : loaded && draft !== savedNote ? "Unsaved changes" : !loaded && !error ? "Opening your note…" : ""}
             </span>
+
             <Button variant="primary" className="cx-button--save" disabled={!loaded || busy || draft === savedNote} onClick={async () => {
               setError("");
               setSaved(false);
@@ -148,17 +176,27 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
             }}>
               {busy ? "Saving" : "Save note"}
             </Button>
+
           </div>
+
           <NoteBoundary />
           <p id="cadence-note-help" className="cx-note-help">Saving may ask for your passkey.</p>
+
           {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
+
         </section>
+
       </div>
+
       <p className="cx-session-guide">
         <Link to="/guide" target="_blank" rel="noopener" aria-label="How to read a rhythm check (opens in a new tab)">
           How to read a rhythm check <span aria-hidden="true">↗</span>
+
         </Link>
+
       </p>
+
     </>
+
   );
 }

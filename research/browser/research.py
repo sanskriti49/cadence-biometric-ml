@@ -47,8 +47,6 @@ def fit(model, rows, steps, seed, *, train_missing_modalities=False):
         triplets = [tuple(rng.choice(pool).recording for pool in rng.choice(eligible)) for _ in range(12)]
         batch = batch_features([recording for triplet in triplets for recording in triplet])
         if train_missing_modalities:
-            # All three members of a triplet must use the same sensors.
-            # Eight triplets remain paired; two exercise each single stream.
             modes = torch.arange(len(triplets), device=batch[2].device).repeat_interleave(3)
             batch = mask_streams(batch, keyboard_only=(modes >= 8) & (modes < 10), pointer_only=modes >= 10)
         anchors, genuine, impostors = model(*batch).reshape(-1, 3, model.embedding_dim).unbind(dim=1)
@@ -125,7 +123,6 @@ def train(args):
     dev = split["validation"]
     test = split["test"] if args.evaluate_test else []
     measured = dev + test
-    # Keep per-attempt latency separate from offline batch throughput.
     started = perf_counter()
     encoded = []
     for offset in range(0, len(measured), 16):
@@ -142,8 +139,6 @@ def train(args):
     fars = sorted(set([.01, .05, args.target_far]))
     neural = evaluate(dev, test, vectors, ks, args.draws, fars, args.bootstrap)
     baseline = evaluate(dev, test, simple, ks, args.draws, fars, args.bootstrap)
-    # Inference threshold is locked to the predeclared first enrollment draw.
-    # Repeated draws quantify sensitivity and do not select the export threshold.
     selected = next(point for point in neural if point["k"] == args.enroll_k
                     and point["target_far"] == args.target_far and point["seed"] == args.draws[0])
     if selected["threshold"] is None:

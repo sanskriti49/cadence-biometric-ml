@@ -97,8 +97,6 @@ class UserRepository(ABC):
     def contains_username(self, username: str) -> bool:
         """Return whether a user exists for ``username``."""
 
-    # Sign-in throttling is keyed by a digest of the submitted username, so it
-    # applies equally to existing and unknown names and reveals neither.
     @abstractmethod
     def login_retry_after(self, username: str) -> int:
         """Seconds until sign-in may be attempted again for ``username`` (0 = allowed)."""
