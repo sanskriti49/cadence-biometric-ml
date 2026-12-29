@@ -1,9 +1,4 @@
-.cx-workbench {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: clamp(.85rem, 2vw, 1.5rem);
-}
+
 .cx-status, .cx-note {
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -19,31 +14,6 @@
   background: var(--cadence-surface);
   color: var(--cadence-ink);
 }
-.cx-monitor-heading { display: grid; gap: .45rem; }
-.cx-monitor-label {
-  margin: 0;
-  color: var(--cadence-muted);
-  font: 600 .72rem/1.35 var(--cadence-mono);
-  letter-spacing: .11em;
-}
-.cx-monitor-detail {
-  margin: .28rem 0 0 1.15rem;
-  color: var(--cadence-muted);
-  font-size: .87rem;
-}
-.cx-status-state { display: flex; align-items: center; gap: .6rem; min-height: 1.7rem; }
-.cx-status-state h2 { margin: 0; font: 800 clamp(1.45rem, 3vw, 2.05rem)/1.12 var(--cadence-display); color: inherit; }
-.cx-phase-light {
-  width: .55rem;
-  height: .55rem;
-  flex: 0 0 .55rem;
-  background: var(--cadence-muted);
-  border-radius: 50%;
-}
-.cx-status[data-phase="ready"] .cx-phase-light,
-.cx-status[data-phase="collecting"] .cx-phase-light { background: var(--signal); }
-.cx-status[data-phase="checking"] .cx-phase-light { background: var(--success); }
-.cx-status[data-phase="retrying"] .cx-phase-light { background: var(--warn); }
 .cx-status-last {
   margin: 0;
   padding-top: .7rem;
@@ -52,8 +22,8 @@
   color: var(--cadence-ink);
   font-size: .875rem;
 }
-.cx-latest-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .7rem; }
-.cx-latest-head h3 { margin: 0; font: 600 .7rem/1.5 var(--cadence-mono); letter-spacing: .08em; }
+.cx-latest-head { margin-block-end: .5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .7rem; }
+
 .cx-latest-head a { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; color: var(--cadence-accent); text-underline-offset: .2em; }
 .cx-latest-outcome { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .65rem; }
 .cx-latest-outcome time { color: var(--cadence-muted); font: .7rem/1.4 var(--cadence-mono); }
@@ -67,7 +37,6 @@
   color: var(--cadence-ink);
   background: var(--cadence-surface);
 }
-.cx-teach .cx-signal-board { padding: .8rem; border: 1px solid var(--rule); border-radius: 6px; }
 .cx-signal-heading, .cx-signal-meter > div {
   display: flex;
   flex-wrap: wrap;
@@ -106,9 +75,7 @@
 .cx-signal-meter progress::-webkit-progress-value { background: var(--signal-fill); }
 .cx-signal-meter progress::-moz-progress-bar { background: var(--signal-fill); }
 
-.cx-note { background: var(--cadence-surface); gap: .65rem; }
-.cx-workbench .cx-note { grid-template-rows: auto minmax(12rem, 1fr) auto auto auto; }
-.cx-note-heading, .cx-note-footer {
+.cx-note { background: var(--cadence-surface); gap: .65rem; }.cx-note-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -118,6 +85,7 @@
 .cx-note h2 { margin: 0; font: 800 clamp(1.45rem, 3vw, 2rem)/1.1 var(--cadence-display); }
 .cx-note-count, .cx-note-feedback { color: var(--cadence-muted); font-size: .875rem; }
 .cx-note-count { font-variant-numeric: tabular-nums; }
+.cx-note-feedback:empty { display: none; }
 .cx-note-help { margin: 0; color: var(--cadence-muted); font-size: .82rem; }
 .cx-note textarea {
   width: 100%;
@@ -136,11 +104,9 @@
 .cx-note textarea:disabled { background: var(--cadence-paper); }
 .cx-note-footer button { margin-inline-start: auto; }
 .cx-note > .cx-notice { margin: 0; }
-.cx-session-guide { margin-top: .6rem; font-size: .88rem; }
-.cx-session-guide a { color: var(--cadence-accent); text-underline-offset: .2em; }
 @media (max-width: 47rem) { .cx-workbench { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) {
-  .cx-workbench { animation: session-enter 230ms ease-out; }
+
   @keyframes session-enter { from { transform: translateY(.35rem); } to { transform: translateY(0); } }
 }
 .cx-signal-board :is(.score-note, .score-baton) { animation: none; }
@@ -166,27 +132,4 @@
 .signal-stages li[aria-current] span { border-style: solid; border-color: var(--cadence-accent); background: var(--cadence-accent); }
 .signal-stages p { margin: .35rem 0 0; min-height: 2.85em; color: var(--cadence-muted); }
 .signal-meter-caption { margin: 0; font-size: .8rem; color: var(--cadence-muted); }
-
-.cx-note-boundary {
-  display: grid;
-  gap: .35rem;
-  margin: 0;
-  padding: .65rem 0;
-  border-block: 1px solid var(--cadence-line);
-}
-.cx-note-boundary svg { max-width: 26rem; justify-self: center; }
-.cx-note-boundary figcaption {
-  width: min(100%, 26rem);
-  justify-self: center;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  text-align: center;
-  gap: .45rem;
-  font-size: .85rem;
-  color: var(--cadence-muted);
-}
-.cx-note-boundary figcaption > span { display: grid; }
-.cx-note-boundary strong { color: var(--cadence-ink); }
 .cx-status-last .verdict-measure { margin-top: .7rem; }
-
-.cx-note-art { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; width: min(100%, 26rem); justify-self: center; }

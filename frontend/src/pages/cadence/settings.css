@@ -1,0 +1,28 @@
+/* One row per topic: what it is on the left, what you can do on the right. */
+.settings-layout, .settings-controls { display: grid; }
+.app-shell .settings-layout > * + *, .settings-controls > * + * { margin: 0; }
+.app-shell .settings-layout .setup-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); justify-items: start; align-items: start;
+  gap: 0 clamp(1.5rem, 5vw, 4.5rem); padding: clamp(1.4rem, 3.5vh, 2.25rem) 0;
+  border: 0; border-block-start: 1px solid var(--cadence-line); border-radius: 0; background: transparent;
+}
+.settings-layout .setup-card > * { grid-column: 2; margin: 0 0 .9rem; }
+.settings-layout .setup-card > .setup-card-heading { grid-column: 1; grid-row: 1 / span 6; display: grid; gap: .5rem; }
+.settings-layout .setup-card-heading h2 { font: 800 clamp(1.5rem, 2.6vw, 2rem)/1.1 var(--cadence-display); }
+.settings-layout .setup-card-heading p { max-width: 38ch; margin: 0; color: var(--cadence-muted); }
+.settings-recovery { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; width: 100%; }
+.settings-recovery-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.settings-recovery p { grid-column: 1 / -1; margin: 0; color: var(--cadence-muted); }
+.settings-data-list { display: grid; gap: 1rem; width: 100%; }
+.settings-data-list dt { font-weight: 700; }
+.settings-data-list dd { margin: .15rem 0 0; color: var(--cadence-muted); }
+.settings-layout :is(.settings-data-list a, .setup-privacy-link) { color: var(--cadence-accent); text-underline-offset: .2em; }
+.setup-privacy-link { font-weight: 650; }
+.settings-layout .cx-check { min-height: 2rem; font-weight: 650; }
+.settings-delete-confirm { display: grid; gap: .8rem; }
+.settings-delete-confirm p { margin: 0; }
+.settings-delete-confirm p:focus { outline: 0; }
+@media (max-width: 44rem) {
+  .app-shell .settings-layout .setup-card { grid-template-columns: minmax(0, 1fr); }
+  .settings-layout .setup-card > *, .settings-layout .setup-card > .setup-card-heading { grid-column: 1; grid-row: auto; }
+}

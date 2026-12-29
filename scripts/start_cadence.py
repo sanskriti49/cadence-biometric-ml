@@ -4,6 +4,7 @@ Creates a password-protected PostgreSQL cluster under study-private/local-runtim
 on first run, applies migrations, installs frontend packages if needed, then
 runs the API on 127.0.0.1:8019 and the web app on http://localhost:5193/app.
 Secrets are generated once and kept in study-private/local-runtime/secrets.json.
+The Google sign-in keys are the only settings read from .env; the rest of that file is for Docker.
 """
 import argparse
 from base64 import urlsafe_b64encode
@@ -23,6 +24,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "study-private/local-runtime"
 WINDOWS = os.name == "nt"
+GOOGLE_KEYS = ("BBA_GOOGLE_CLIENT_ID", "BBA_GOOGLE_CLIENT_SECRET")
 
 
 def tool(binaries, name):
@@ -56,6 +58,21 @@ def local_secrets():
             json.dump({"database": secrets.token_hex(24), "jwt": secrets.token_hex(32),
                        "profile": urlsafe_b64encode(secrets.token_bytes(32)).decode()}, stream)
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def google_keys(path=ROOT / ".env"):
+    """The Google keys from the environment, else from .env. They work only as a pair."""
+    saved = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            name, found, value = line.partition("=")
+            if found and name.strip() in GOOGLE_KEYS:
+                saved[name.strip()] = value.strip().strip("\"'")
+    keys = {name: os.environ.get(name, "").strip() or saved.get(name, "") for name in GOOGLE_KEYS}
+    missing = [name for name, value in keys.items() if not value]
+    if len(missing) == 1:
+        raise RuntimeError(f"Google sign-in needs both keys. {missing[0]} is empty.")
+    return keys
 
 
 def start_database(credentials, port):
@@ -125,6 +142,15 @@ def existing_backend():
         return False
 
 
+def backend_offers_google():
+    """True or False, or None when the running API is too old to say."""
+    try:
+        with urlopen("http://127.0.0.1:8019/api/v1/auth/methods", timeout=2) as response:
+            return json.load(response).get("google") is True
+    except (OSError, ValueError):
+        return None
+
+
 def frontend_reaches_backend():
     for attempt in range(10):
         try:
@@ -154,6 +180,10 @@ def main():
         raise RuntimeError("Port 5193 is in use by another service. Stop it before starting Cadence.")
     if backend_running and not existing_backend():
         raise RuntimeError("Port 8019 is in use, but it is not a ready Cadence API. Stop it before starting Cadence.")
+    google = google_keys()
+    if backend_running and backend_offers_google() is not all(google.values()):
+        raise RuntimeError("Cadence is already running with older code or settings. "
+                           "Press Ctrl+C in its window, then run this command again.")
     credentials = local_secrets()
     port = 55441
     start_database(credentials, port)
@@ -165,7 +195,7 @@ def main():
                    f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres",
                    "BBA_ORIGIN": origin, "BBA_CORS_ORIGINS": origin,
                    "BBA_JWT_SECRET_KEY": credentials["jwt"], "BBA_PROFILE_KEY": credentials["profile"],
-                   "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1"}
+                   "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1", **google}
     environment.setdefault("OMP_NUM_THREADS", "1")
     processes = []
     try:
@@ -183,6 +213,7 @@ def main():
                        if frontend_running else "The frontend could not reach the Cadence API.")
             raise RuntimeError(message)
         print(f"Cadence is ready at {origin}/app", flush=True)
+        print(f"Google sign-in is {'on' if all(google.values()) else 'off (no keys in .env)'}.", flush=True)
         if not processes:
             print("Cadence was already running.", flush=True)
             return

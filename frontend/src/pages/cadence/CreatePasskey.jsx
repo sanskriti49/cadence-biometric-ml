@@ -1,66 +1,42 @@
 import { useState } from "react";
 import Button from "../../components/Button.jsx";
+import Critter from "../../critters/Critter.jsx";
 import { passkeysSupported } from "../../lib/passkey.js";
-import PasskeyHandoff from "./PasskeyHandoff.jsx";
-import "./setup.css";
 
-
-export default function CreatePasskey({ busy, onCreate, title = "Create your passkey", intro }) {
+export default function CreatePasskey({ busy, onCreate, needsPassword = true, title = "Create your passkey", intro }) {
   const [password, setPassword] = useState("");
   const supported = passkeysSupported();
   return (
-    <section className="cx-panel setup-card setup-passkey" aria-labelledby="passkey-title">
-      <header className="setup-card-heading">
-        <h2 id="passkey-title">{title}</h2>
-
-        <p>
-          {intro ?? "Use your device’s fingerprint, face, PIN or security key to confirm it’s you when Cadence asks."}
-        </p>
-
+    <section className="setup" aria-labelledby="passkey-title">
+      <header className="hero">
+        <h1 id="passkey-title">{title}</h1>
+        <p>{intro ?? "If Cadence ever locks your session, this opens it again. It’s your fingerprint, face, PIN or security key."}</p>
       </header>
 
-      {!supported && (
-        <p className="cx-notice cx-notice--warn" role="alert">
-          This browser can’t create passkeys here. Use an up-to-date Chrome, Edge, Safari or Firefox.
-        </p>
-
-      )}
-      <div className="setup-passkey-grid">
+      <div className="sheet">
+        <Critter who="latch" extra="key" className="sheet-critter" />
+        {!supported && (
+          <p className="cx-notice cx-notice--warn" role="alert">
+            This browser can’t create passkeys here. Use an up-to-date Chrome, Edge, Safari or Firefox.
+          </p>
+        )}
         <form onSubmit={async (event) => {
           event.preventDefault();
-          if (await onCreate(password)) setPassword("");
+          if (await onCreate(needsPassword ? password : undefined)) setPassword("");
         }}>
-          <label className="cx-field">
-            <span>Your account password</span>
-
-            <input type="password" autoComplete="current-password" value={password} required maxLength={128}
-              onChange={(event) => setPassword(event.target.value)} disabled={busy}
-              aria-describedby="passkey-confirmation" />
-          </label>
-
-          <p id="passkey-confirmation" className="setup-footnote">Confirm your password to open the browser’s passkey prompt.</p>
-
-          <div className="cx-actions">
-            <Button type="submit" variant="primary" disabled={busy || !supported || !password}>
-              {busy ? "Waiting for your passkey" : "Create passkey"}
-            </Button>
-
-          </div>
-
+          {needsPassword && (
+            <label className="cx-field">
+              <span>Your account password</span>
+              <input type="password" autoComplete="current-password" value={password} required maxLength={128}
+                onChange={(event) => setPassword(event.target.value)} disabled={busy} aria-describedby="passkey-next" />
+            </label>
+          )}
+          <Button type="submit" variant="primary" disabled={busy || !supported || (needsPassword && !password)}>
+            {busy ? "Waiting for your device" : "Create passkey"}
+          </Button>
         </form>
-
-        <div className="setup-aside">
-          <strong>Keep your recovery codes</strong>
-
-          <p>Store them somewhere safe in case you lose access to your passkey.</p>
-
-        </div>
-
+        <p id="passkey-next" className="sheet-note">Your device will ask you to confirm. After that, you’ll get recovery codes to keep.</p>
       </div>
-
-      {supported && <PasskeyHandoff setup screenTitle={title} />}
-
     </section>
-
   );
 }

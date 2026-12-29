@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import Button from "../../components/Button.jsx";
 import { setTickEnabled, tickEnabled } from "../../components/metronomeAudio.js";
-import "./setup.css";
+import "./settings.css";
 
 export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -20,7 +20,7 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
           <header className="setup-card-heading">
             <h2 id="settings-passkey">Your passkey</h2>
 
-            <p>Use this passkey to confirm sensitive changes and unlock a paused session.</p>
+            <p>Opens a locked session and approves changes.</p>
 
           </header>
 
@@ -29,7 +29,7 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
 
             <span className="settings-recovery-count">{status.recovery_codes_left ?? 0} unused</span>
 
-            <p>Replacing your passkey issues a fresh set of recovery codes.</p>
+            <p>A new passkey comes with new codes.</p>
 
           </div>
 
@@ -42,7 +42,7 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
           <header className="setup-card-heading">
             <h2 id="settings-rhythm">Your saved rhythm</h2>
 
-            <p>Practice again after changing keyboards or pointing devices, or if Cadence asks for your passkey too often.</p>
+            <p>Teach it again if you change keyboard or mouse, or if Cadence locks too often.</p>
 
           </header>
 
@@ -54,10 +54,10 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
               setAudible(tickEnabled());
             }} />
 
-            Metronome tick sound
+            Tick along as I type
           </label>
 
-          <p className="cx-muted">Plays during active typing at your captured tempo. Uses your device’s audio volume.</p>
+          <p className="cx-muted">A soft metronome that follows your typing speed.</p>
 
         </section>
 
@@ -71,15 +71,15 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
         </header>
 
         <dl className="settings-data-list">
-          <div><dt>Rhythm profile</dt><dd>An encrypted reference built from the timing of your keys and the movement of your pointer.</dd></div>
+          <div><dt>Rhythm profile</dt><dd>The timing of your keys and mouse, stored encrypted.</dd></div>
 
-          <div><dt>Note</dt><dd>The text you choose to save in your session workspace.</dd></div>
+          <div><dt>Note</dt><dd>The note you save on your desk.</dd></div>
 
           <div>
             <dt>Check history</dt>
 
             <dd>
-              Recent rhythm results and passkey events for this sign-in.{" "}
+              Your recent checks and passkey use.{" "}
               <Link to="/activity">View all activity</Link>
 
             </dd>
@@ -101,7 +101,7 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
         <header className="setup-card-heading">
           <h2 id="settings-delete">Delete your rhythm</h2>
 
-          <p>This also deletes your saved note and rhythm check history. You’ll need to complete practice again to restart protection.</p>
+          <p>Also deletes your note and check history. Protection stops until you teach Cadence again.</p>
 
         </header>
 

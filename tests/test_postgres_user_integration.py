@@ -10,7 +10,7 @@ is unset, so the normal test run never touches a database:
 
 What is exercised against the real server:
 
-* schema creation via ``db/migrations/002_create_users.sql``
+* schema creation via every file in ``db/migrations``
 * insert + retrieve round-trip (UUID id, username, Argon2id hash, timestamps)
 * duplicate username -> race-safe 409 :class:`UsernameExistsError`
 * unknown-username / unknown-id lookups -> ``None``
@@ -18,13 +18,14 @@ What is exercised against the real server:
 * connection cleanup (every leased connection returned to the pool; close())
 
 The module exercises an isolated table named ``users`` (the same name the
-migration creates). It DROPs the table at start and at the end of the run, so
+migration creates). It DROPs the whole schema at start and at the end of the run, so
 it must only ever be pointed at a dedicated TEST database — never at a
 database holding real application data.
 """
 
 from __future__ import annotations
 
+import glob
 import os
 from datetime import datetime, timezone
 
@@ -40,7 +41,7 @@ from backend.app.repositories.postgres_user_repository import (
 from backend.app.repositories.user_repository import UserRecord, UsernameExistsError
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MIGRATION_PATH = os.path.join(REPO_ROOT, "db", "migrations", "002_create_users.sql")
+MIGRATIONS = sorted(glob.glob(os.path.join(REPO_ROOT, "db", "migrations", "*.sql")))
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
@@ -74,20 +75,18 @@ def database():
     """A dedicated users table: schema re-applied and dropped per module run."""
     import psycopg
 
-    with open(MIGRATION_PATH, "r", encoding="utf-8") as handle:
-        migration_sql = handle.read()
-
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS users CASCADE")
-        conn.execute(migration_sql)
-        conn.commit()
+        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+        for path in MIGRATIONS:
+            with open(path, "r", encoding="utf-8") as handle:
+                conn.execute(handle.read())
 
     try:
         yield TEST_DATABASE_URL
     finally:
         try:
             with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-                conn.execute("DROP TABLE IF EXISTS users CASCADE")
+                conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
         except Exception:
             pass
 
@@ -116,6 +115,8 @@ class TestSchemaCreation:
             ("password_hash", "text", "NO"),
             ("created_at", "timestamp with time zone", "NO"),
             ("updated_at", "timestamp with time zone", "NO"),
+            ("session_epoch", "integer", "NO"),
+            ("google_sub", "text", "YES"),
         }
         assert expected.issubset(columns)
         names = {col[0] for col in columns}

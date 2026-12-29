@@ -17,6 +17,7 @@ only "persists" for the lifetime of the process.
 
 from __future__ import annotations
 
+from dataclasses import replace
 import threading
 from time import time
 from typing import Dict, Optional
@@ -35,6 +36,7 @@ class InMemoryUserRepository(UserRepository):
     def __init__(self) -> None:
         self._by_username: Dict[str, UserRecord] = {}
         self._by_id: Dict[str, UserRecord] = {}
+        self._google: Dict[str, str] = {}
         self._lock = threading.RLock()
         self._revoked: Dict[tuple[str, str], int] = {}
         self._failures: Dict[bytes, tuple[int, float, float]] = {}
@@ -59,6 +61,24 @@ class InMemoryUserRepository(UserRepository):
     def get_by_id(self, user_id: str) -> Optional[UserRecord]:
         with self._lock:
             return self._by_id.get(user_id)
+
+    def get_by_google(self, subject: str) -> Optional[UserRecord]:
+        with self._lock:
+            return self._by_id.get(self._google.get(subject, ""))
+
+    def create_google(self, user: UserRecord, subject: str) -> UserRecord:
+        with self._lock:
+            if subject in self._google:
+                raise UsernameExistsError(user.username)
+            self.create(user)
+            self._google[subject] = user.id
+            return user
+
+    def change_password(self, user_id: str, password_hash: str) -> None:
+        with self._lock:
+            user = self._by_id[user_id]
+            changed = replace(user, password_hash=password_hash, session_epoch=user.session_epoch + 1)
+            self._by_id[user_id] = self._by_username[user.username] = changed
 
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:
         with self._lock:
@@ -115,6 +135,7 @@ class InMemoryUserRepository(UserRepository):
             n = len(self._by_username)
             self._by_username.clear()
             self._by_id.clear()
+            self._google.clear()
             self._revoked.clear()
             self._failures.clear()
             self._proofs.clear()

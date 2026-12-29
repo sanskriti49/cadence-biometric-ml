@@ -1,5 +1,5 @@
 import { expireSession } from "./auth.js";
-import { boundKeyId, createProof, createSessionKey, loadSessionKey, rememberNonce, saveSessionKey } from "./lib/dpop.js";
+import { boundKeyId, createProof, createSessionKey, deleteSessionKey, loadSessionKey, rememberNonce, saveSessionKey } from "./lib/dpop.js";
 
 const MISSING_KEY_NOTICE = "This session's security key is no longer available in this browser. Sign in again to continue.";
 
@@ -124,7 +124,12 @@ export async function loginAccount({ username, password }, { signal } = {}) {
       message: result.message,
     };
   }
-  const body = result.data || {};
+  return keepSession(result.data, key);
+}
+
+/** Store the key a new token is bound to. Without it the token is useless, so give the session up. */
+async function keepSession(data, key) {
+  const body = data || {};
   const token = typeof body.access_token === "string" ? body.access_token : null;
   if (!token || body.token_type !== "DPoP" || boundKeyId(token) !== key.jkt) {
     return { ok: false, status: 502, code: null, message: null };
@@ -137,6 +142,48 @@ export async function loginAccount({ username, password }, { signal } = {}) {
     return { ok: false, status: 0, code: "dpop_unavailable", message: null };
   }
   return { ok: true, token, tokenType: "DPoP" };
+}
+
+export function startPasswordReset(username, { signal } = {}) {
+  return request("/auth/password/reset/options", { method: "POST", body: { username }, signal });
+}
+
+export function finishPasswordReset(body, { signal } = {}) {
+  return request("/auth/password/reset/verify", { method: "POST", body, signal });
+}
+
+export function signInMethods({ signal } = {}) {
+  return request("/auth/methods", { signal });
+}
+
+const GOOGLE_KEY = "cadence.google.v1";
+
+/** Ask for Google's address, tied to a key only this browser holds. */
+export async function startGoogleSignIn() {
+  try {
+    const key = await createSessionKey();
+    const result = await request("/auth/google/start", { method: "POST", dpopKey: key });
+    if (!result.ok) return result;
+    await saveSessionKey(key, Date.now() + 10 * 60 * 1000);
+    sessionStorage.setItem(GOOGLE_KEY, key.jkt);
+    return { ok: true, url: result.data.url };
+  } catch {
+    return { ok: false, status: 0, code: "dpop_unavailable", message: null };
+  }
+}
+
+export async function finishGoogleSignIn({ code, state }) {
+  const jkt = sessionStorage.getItem(GOOGLE_KEY);
+  sessionStorage.removeItem(GOOGLE_KEY);
+  const key = await loadSessionKey(jkt);
+  if (!key) return { ok: false, status: 0, code: "google_sign_in_failed", message: null };
+  const result = await request("/auth/google/finish", { method: "POST", body: { code, state }, dpopKey: key });
+  if (!result.ok) {
+    await deleteSessionKey(jkt);
+    return result;
+  }
+  const session = await keepSession(result.data, key);
+  return session.ok ? { ...session, username: result.data.username } : session;
 }
 
 export function logoutAccount({ token }) {

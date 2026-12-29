@@ -3,9 +3,11 @@ import { Link, useNavigate } from "react-router";
 import { cadence } from "../api.js";
 import { useAuth } from "../auth.js";
 import AuthenticatedHeader from "../components/AuthenticatedHeader.jsx";
+import NavSwitch from "../components/NavSwitch.jsx";
 import CadenceFooter from "../components/CadenceFooter.jsx";
 import Button from "../components/Button.jsx";
 import RecoveryCodes from "../components/RecoveryCodes.jsx";
+import { useHoldCurtain } from "../transition/PageTransition.jsx";
 import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
 import { grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
@@ -16,25 +18,20 @@ import Settings from "./cadence/Settings.jsx";
 import Teach from "./cadence/Teach.jsx";
 import Workspace from "./cadence/Workspace.jsx";
 import "./cadence.css";
+import "./cadence/shell.css";
 
-const STATUS_POLL_MS = 15_000;
+const STATUS_POLL_MS = 15_000, GOOD_NEWS_MS = 6000;
 const Activity = lazy(() => import("./cadence/ActivityPage.jsx"));
 
 function Steps({ status }) {
-  const steps = [["Create a passkey", status.has_passkey], ["Teach Cadence your rhythm", Boolean(status.revision)],
-    ["Work as usual", false]];
+  const steps = [["Create a passkey", status.has_passkey], ["Teach your rhythm", Boolean(status.revision)], ["Start working", false]];
+  const current = steps.findIndex(([, done]) => !done);
   return (
-    <ol className="cx-steps" aria-label="Setup progress">
+    <ol className="steps" aria-label="Setup progress">
       {steps.map(([label, done], index) => (
-        <li key={label} data-done={done || undefined}
-          aria-current={!done && steps.slice(0, index).every(([, prior]) => prior) ? "step" : undefined}>
-          <span className="cx-step-mark" aria-hidden="true">{done ? "✓" : index + 1}</span> {label}
-
-        </li>
-
+        <li key={label} data-done={done || undefined} aria-current={index === current ? "step" : undefined}>{label}</li>
       ))}
     </ol>
-
   );
 }
 
@@ -120,7 +117,7 @@ export default function CadencePage({ view }) {
       return true;
     } catch (error) {
       setNotice({ kind: "warn", text: errorMessage(error) });
-      if (["session_step_up_required", "profile_changed", "passkey_changed"].includes(error.code)) await refresh();
+      if (["session_step_up_required", "profile_changed", "passkey_changed", "password_required"].includes(error.code)) await refresh();
       return false;
     } finally {
       action.current = false;
@@ -176,7 +173,14 @@ export default function CadencePage({ view }) {
     await refresh();
   }, "Your rhythm, note and rhythm check history were deleted.");
 
+  useEffect(() => {
+    if (notice?.kind !== "ok") return;
+    const timer = setTimeout(() => setNotice(null), GOOD_NEWS_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const activity = view === "activity";
+  useHoldCurtain(!status && !loadError && !activity);
   let body;
   if (activity && !codes) {
     body = <Suspense fallback={<p role="status" className="cx-muted">Opening Activity…</p>}>
@@ -203,7 +207,8 @@ export default function CadencePage({ view }) {
     body = <Locked status={status} busy={busy} onVerify={verify} onRecover={recover} onCreatePasskey={createPasskey} />;
 
   } else if (!status.has_passkey) {
-    body = <><Steps status={status} /><CreatePasskey busy={busy} onCreate={createPasskey} /></>;
+    body = <><Steps status={status} /><CreatePasskey busy={busy} onCreate={createPasskey}
+      needsPassword={status.needs_password ?? status.has_password !== false} /></>;
 
   } else if (!status.revision || view === "teach") {
     body = (
@@ -223,7 +228,7 @@ export default function CadencePage({ view }) {
   } else {
     body = (
       <>
-        <Workspace token={token} pendingNote={pendingNote} monitor={monitor} lastCheck={lastCheck} busy={busy} onSave={saveNote}
+        <Workspace token={token} seconds={status.window_seconds} pendingNote={pendingNote} monitor={monitor} lastCheck={lastCheck} busy={busy} onSave={saveNote}
           onRestricted={refresh} />
 
         {status.research_mode && <Research token={token} lastCheck={lastCheck} />}
@@ -233,58 +238,35 @@ export default function CadencePage({ view }) {
     );
   }
 
-  const tabs = status?.revision && !status.restricted && !codes;
-  const sessionDesk = tabs && view === "session";
-  const wide = sessionDesk || (!status && view === "session");
-  const title = !status ? "Cadence" : status.restricted ? "Session paused" : !status.revision ? "Set up Cadence"
-    : view === "settings" ? "Settings" : view === "teach" ? "Practice room" : "Your session desk";
+  const tabs = Boolean(status?.revision && !status.restricted && !codes);
+  const desk = tabs && view === "session";
+  // Colour says who's here, as on the home page: yellow is you, pink is someone else, blue is the passkey.
+  const field = activity || (tabs && view === "settings") ? "plain" : status?.restricted && !codes ? "key"
+    : desk && lastCheck?.observation === "suspicious" ? "other" : "you";
   return (
-    <>
+    <div className="app-shell" data-field={field}>
       <AuthenticatedHeader>
         {!codes && (
-          <nav className="site-nav-switch workspace-nav" aria-label="Sections">
-            <Link to="/app" aria-current={view === "session" ? "page" : undefined}>
-              <span className="site-nav-symbol" data-symbol="session" aria-hidden="true" />Session
-            </Link>
-
-            <Link to="/activity" aria-current={activity ? "page" : undefined}>
-              <span className="site-nav-symbol" data-symbol="activity" aria-hidden="true" />Activity
-            </Link>
-
-            {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>
-              <span className="site-nav-symbol" data-symbol="settings" aria-hidden="true" />Settings
-            </Link>}
-
-          </nav>
-
+          <NavSwitch className="workspace-nav" aria-label="Sections">
+            <Link to="/app" aria-current={view === "session" ? "page" : undefined}>{status && !tabs ? status.restricted ? "Locked" : "Setup" : "Desk"}</Link>
+            <Link to="/activity" aria-current={activity ? "page" : undefined}>Activity</Link>
+            {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>Settings</Link>}
+          </NavSwitch>
         )}
       </AuthenticatedHeader>
 
-      <main id="main-content" tabIndex={-1} className={activity ? "cx-app cx-app--activity" : wide ? "cx-app cx-app--session" : "cx-app"}>
-        {status && !activity && (
-          <header className="cx-head">
-            <h1>{title}</h1>
-
-            {sessionDesk && <p>Write a note as you normally would. The rhythm trace follows your typing and pointer activity in this tab.</p>}
-
-            {!status.revision && !status.restricted && <p>Create a passkey, then give Cadence a few samples of how you type and move.</p>}
-
-            {tabs && view === "settings" && <p>Manage your passkey, saved rhythm, and session data.</p>}
-
-          </header>
-
-        )}
+      <main id="main-content" tabIndex={-1}
+        className={activity ? "cx-app cx-app--activity" : desk || (!status && view === "session") ? "cx-app cx-app--session" : "cx-app"}>
+        {tabs && view === "settings" && <header className="hero"><h1>Settings</h1></header>}
 
         {notice && !activity && (
-          <p className={notice.kind === "ok" ? "cx-nice" : "cx-notice cx-notice--warn"}
+          <p className={notice.kind === "ok" ? "toast" : "cx-notice cx-notice--warn"}
             role={notice.kind === "ok" ? "status" : "alert"}>{notice.text}</p>
-
         )}
         {body}
       </main>
 
       {(status || activity) && <CadenceFooter workspace />}
-    </>
-
+    </div>
   );
 }

@@ -18,7 +18,7 @@ export const OUTCOMES = {
     tone: "warn",
     shape: "triangle",
     meaning: "This check differed from your usual rhythm.",
-    action: "Was this you? Review the session. If it wasn't, sign out on your other devices.",
+    action: "If that wasn't you, review the session in Activity and sign out.",
   },
   insufficient: {
     label: "Not enough activity",

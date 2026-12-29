@@ -28,9 +28,11 @@ CREATE TABLE IF NOT EXISTS browser_recovery_codes (
 
 ALTER TABLE browser_live_sessions ADD COLUMN IF NOT EXISTS restriction_reason TEXT;
 ALTER TABLE browser_live_sessions ADD COLUMN IF NOT EXISTS last_evidence_at TIMESTAMPTZ;
+-- Every migration runs again on each deploy. NOT VALID lets this older rule be re-added when
+-- saved rows already use values that a later migration allows.
 ALTER TABLE browser_live_sessions DROP CONSTRAINT IF EXISTS browser_live_sessions_reason_check;
 ALTER TABLE browser_live_sessions ADD CONSTRAINT browser_live_sessions_reason_check
-    CHECK (restriction_reason IS NULL OR restriction_reason IN ('behavior', 'idle', 'account'));
+    CHECK (restriction_reason IS NULL OR restriction_reason IN ('behavior', 'idle', 'account')) NOT VALID;
 
 ALTER TABLE browser_step_up_events DROP CONSTRAINT IF EXISTS browser_step_up_events_outcome_check;
 ALTER TABLE browser_step_up_events ADD CONSTRAINT browser_step_up_events_outcome_check

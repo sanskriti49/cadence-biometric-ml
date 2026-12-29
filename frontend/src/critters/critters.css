@@ -1,0 +1,6 @@
+/* One character per page, always sitting on the edge of something it has a job with. */
+.critter { display: block; flex: none; width: 6rem; aspect-ratio: 26 / 24; overflow: visible; }
+/* Keys and snores are drawn past the right edge, so the character itself never shifts. */
+:root[data-theme="dark"] .critter { --critter-edge: var(--bone); }
+/* These sit on a bright field in both themes. */
+:root .stage .critter { --critter-edge: transparent; }

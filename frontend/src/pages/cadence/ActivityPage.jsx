@@ -3,8 +3,6 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
-import EditorialArt from "../../components/EditorialArt.jsx";
-import TrustDiagram from "../../components/TrustDiagram.jsx";
 import { activityPath } from "../../lib/activity.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
 import { comparedSignals } from "../../lib/signalEvidence.js";
@@ -181,52 +179,16 @@ export function ActivityStatus({ phase, total, retainedTotal, unfiltered, onRetr
 
   return (
     <div className="activity-state" role="status">
-      {retainedTotal !== 0 && <EditorialArt scene="quiet" className="activity-quiet-plate" />}
-      <h3>{total ? "No checks fit these filters" : retainedTotal === 0 ? "No retained rhythm checks"
+      <h3>{total ? "No checks fit these filters" : retainedTotal === 0 ? "No checks yet"
         : unfiltered ? "No checks in this time range" : "No rhythm checks yet"}</h3>
 
       <p>{total
         ? "Change the outcome or session filter to see more checks."
         : retainedTotal === 0
-          ? "Checks appear here after the server records a result from the Session Desk."
-          : "Checks appear here after Cadence receives activity from the Session Desk. You can also choose a wider time range."}</p>
+          ? <>Type on your desk for about 15 seconds and your first one shows up here. <Link to="/app">Go to your desk</Link></>
+          : "Try a wider time range."}</p>
 
     </div>
-
-  );
-}
-
-const firstUse = [
-  ["Use the Session Desk", "Type or move your pointer.", "input"],
-  ["Window closes", "Cadence submits the timing.", "window"],
-  ["Result in Activity", "See which signals were compared.", "result"],
-];
-
-function FirstCheckPlate({ stage }) {
-  return <EditorialArt className="activity-first-plate" scene={stage} animated />;
-}
-
-function FirstCheckPath() {
-  return (
-    <TrustDiagram title="How a check reaches Activity"
-      description="After setup, even a window with too little input to compare can leave a result.">
-      <ol className="activity-first-path" role="list">
-        {firstUse.map(([title, text, stage]) => (
-          <li key={stage}>
-            <FirstCheckPlate stage={stage} />
-
-            <strong>{title}</strong>
-
-            <p>{text}</p>
-
-          </li>
-
-        ))}
-      </ol>
-
-      <Link className="public-text-link" to="/app">Open Session Desk</Link>
-
-    </TrustDiagram>
 
   );
 }
@@ -357,7 +319,7 @@ export default function ActivityPage({ token }) {
         <div>
           <h1>Activity</h1>
 
-          <p>Review rhythm checks from your signed-in sessions.</p>
+          <p>Every check Cadence has made while you were signed in.</p>
 
         </div>
 
@@ -371,19 +333,19 @@ export default function ActivityPage({ token }) {
 
       <section className="activity-history" aria-labelledby="activity-list-heading" tabIndex={-1} ref={results}>
         <header className="activity-section-head">
-          <h2 id="activity-list-heading">Rhythm checks</h2>
+          <h2 id="activity-list-heading">All checks</h2>
 
-          <p>Shows retained history. Older checks may have expired.</p>
+          <p>Old checks are removed automatically.</p>
 
         </header>
 
-        <div className="activity-filters">
+        {current?.retainedTotal !== 0 && <div className="activity-filters">
           <Filter legend="Outcome" value={filters.outcome} onChange={updateFilter("outcome")}
             options={[["", "All outcomes"], ...VERDICTS.map((verdict) => [verdict, OUTCOMES[verdict].label])]} />
 
           <Filter legend="Session" options={SESSIONS} value={filters.session} onChange={updateFilter("session")} />
 
-        </div>
+        </div>}
 
         {checks.length > 0 ? (
           <ol className="activity-rows" role="list">
@@ -412,7 +374,6 @@ export default function ActivityPage({ token }) {
         ) : <ActivityStatus phase={phase} total={current?.summary?.total} retainedTotal={current?.retainedTotal}
           unfiltered={filters.session === "all" && !filters.outcome} onRetry={() => load()} />}
 
-        {phase === "ready" && checks.length === 0 && current?.retainedTotal === 0 && <FirstCheckPath />}
         {phase === "more-error" && (
           <p className="activity-more-message" role="alert">{current.cursorExpired
             ? "Some older checks expired. Reload the list to keep browsing."

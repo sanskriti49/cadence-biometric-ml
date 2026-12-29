@@ -7,6 +7,8 @@ const ERRORS = {
   passkey_exists: "You already have a passkey for this account.",
   passkey_required: "Create a passkey first.",
   invalid_confirmation_password: "That password is not correct.",
+  password_required: "It’s been a while since you signed in. Enter your password to continue.",
+  fresh_sign_in_required: "It’s been a while since you signed in. Sign out, continue with Google again, then retry.",
   invalid_recovery_code: "That recovery code is not valid or was already used.",
   insufficient_evidence: "Cadence needs a little more typing to learn your rhythm. Keep writing.",
   profile_changed: "Your saved rhythm changed in another tab. The page has been refreshed.",
@@ -41,17 +43,19 @@ export function errorMessage(error) {
 export const RESTRICTIONS = {
   behavior: {
     title: "Let’s confirm it’s you",
-    body: "Your typing and mouse movement have looked different from your saved rhythm for a while. " +
-      "This can happen when someone else uses your device, or with a new keyboard or a tired hand.",
+    body: "The last few checks didn’t look like you. Maybe someone else sat down, or it’s a new keyboard or a tired hand.",
   },
   liveness: {
     title: "Let’s confirm it’s you",
-    body: "Cadence saw input that did not look like live typing or pointing, such as repeated or " +
-      "machine-generated activity. Confirm with your passkey to continue.",
+    body: "Some of the typing or mouse movement looked automated, not like a person at the keyboard.",
   },
   idle: {
     title: "Welcome back",
     body: "This session was quiet for a while, so Cadence paused it in case someone else sat down.",
+  },
+  sign_in: {
+    title: "One more step",
+    body: "Your Google sign-in worked. Your passkey makes sure it’s you, not someone using a browser you left open.",
   },
   account: {
     title: "Confirm it’s you to continue",

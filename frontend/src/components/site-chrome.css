@@ -184,7 +184,7 @@ a:hover > .cadence-wordmark span:nth-child(even) { font-stretch: 134% !important
   box-shadow: 0 .19rem 0 var(--button-edge);
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
-:is(.cx-button--primary, .public-button-primary) { --button-edge: color-mix(in srgb, var(--cadence-action), #120d24 45%); }
+:is(.cx-button--primary, .public-button-primary) { --button-edge: color-mix(in srgb, var(--cadence-action), var(--ink) 45%); }
 .cx-button--danger { --button-edge: color-mix(in srgb, var(--danger), var(--cadence-canvas) 50%); }
 :is(.cx-button, .public-button):hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 .31rem 0 var(--button-edge); }
 :is(.cx-button, .public-button):active:not(:disabled) { transform: translateY(2px); box-shadow: 0 .06rem 0 var(--button-edge); }
@@ -267,15 +267,42 @@ a:hover > .cadence-wordmark span:nth-child(even) { font-stretch: 134% !important
   .site-footer--compact .site-footer-nav { justify-content: start; }
 }
 
-.workspace-nav {
-  isolation: isolate;
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+/* The bar has no band of its own: it sits on the page colour. One solid highlight slides between links. */
+:root .site-nav { border: 0; background: var(--cadence-canvas); }
+:root .app-shell .site-nav { background: transparent; }
+@media (min-width: 48.01rem) { :root .site-nav:not(.site-nav--home) .site-nav-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); min-height: 5rem; } }
+:root .site-nav-switch:not(.home-page-links) {
+  position: relative; isolation: isolate; gap: 0; padding: .3rem; border: 0; border-radius: 99rem;
+  background: color-mix(in srgb, var(--cadence-ink), transparent 90%);
 }
-.workspace-nav a[aria-current="page"], .workspace-nav a[aria-current="page"]:hover {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
+.nav-thumb { display: none; }
+.site-nav-switch[data-marked] .nav-thumb {
+  display: block; position: absolute; z-index: -1; inset: .3rem auto .3rem 0; width: var(--wide); border-radius: 99rem;
+  background: var(--cadence-ink); transform: translateX(var(--at)); transition: transform .45s cubic-bezier(.3, 1.25, .4, 1), width .45s cubic-bezier(.3, 1.1, .4, 1), background-color .4s;
 }
+:root .site-nav-switch:not(.home-page-links) > a { min-height: 2.6rem; padding-inline: 1.2rem; border: 0; border-radius: 99rem; background: transparent; color: var(--cadence-ink); font-size: .975rem; transition: color .25s; }
+:root .site-nav-switch:not(.home-page-links) > a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
+:root .site-nav-switch:not(.home-page-links) > a[aria-current="page"] { background: transparent; color: var(--thumb-ink, var(--cadence-canvas)); text-decoration: none; }
+.app-shell { --thumb-ink: var(--field); }
+:root[data-theme="dark"] .app-shell:not([data-field="key"]) .nav-thumb, :root[data-theme="dark"] .route-scope:not(:has(.app-shell)) .nav-thumb { background: var(--you); }
+:root[data-theme="dark"] .app-shell:not([data-field="key"]) .site-nav, :root[data-theme="dark"] .route-scope:not(:has(.app-shell)) .site-nav { --thumb-ink: var(--ink); }
+:root .site-nav .theme-toggle { width: 2.9rem; padding: 0; }
+:root .site-nav .theme-toggle > span:last-child { display: none; }
+:root:root .app-shell .site-nav :is(.theme-toggle, .auth-logout) { --cap: transparent; --cap-ink: var(--field-ink); box-shadow: none; }
+:root:root .app-shell .site-nav :is(.theme-toggle, .auth-logout):hover:not(:disabled) { background: color-mix(in srgb, var(--field-ink), transparent 88%); transform: none; }
+.app-shell .site-nav-actions { gap: .1rem; margin-inline-end: -1.15rem; }
+.app-shell .auth-username { margin-inline-end: .5rem; font-size: .95rem; }
+
+/* On phones the app's links move to a dock within thumb reach. */
+@media (max-width: 48rem) {
+  .app-shell .site-nav .site-nav-inner { min-height: 4.2rem; }
+  :root .app-shell .workspace-nav {
+    position: fixed; z-index: 30; inset: auto 1rem max(1rem, env(safe-area-inset-bottom)); display: flex;
+    background: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bone), transparent 80%);
+  }
+  :root .app-shell .workspace-nav > a { flex: 1; min-height: 3rem; color: var(--bone); }
+  :root .app-shell .workspace-nav .nav-thumb { background: var(--you); }
+  :root .app-shell .workspace-nav > a[aria-current="page"] { color: #1b1420; }
+  .app-shell .site-footer { padding-block-end: 5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .nav-thumb { transition: none !important; } }

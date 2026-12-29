@@ -2,31 +2,6 @@
   background: var(--cadence-canvas);
   border-bottom: 1px solid var(--cadence-line);
 }
-.cadence-header .auth-header-inner {
-  width: min(100% - 3rem, 75rem);
-  min-height: 4.4rem;
-  margin-inline: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.cadence-header .auth-brand {
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: .65rem;
-  color: var(--cadence-ink);
-  text-decoration: none;
-  font-size: 1.22rem;
-  letter-spacing: -.02em;
-}
-.cadence-header .auth-controls {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  min-width: 0;
-}
 .cadence-header .auth-username {
   max-width: 10rem;
   overflow: hidden;
@@ -59,9 +34,9 @@
 }
 .cadence-header .auth-signout-error button { margin-inline-start: .5rem; }
 @media (max-width: 45rem) {
-  .cadence-header .auth-header-inner { width: calc(100% - 2rem); min-height: 3.8rem; }
+
 }
 @media (max-width: 32rem) {
-  .cadence-header .auth-controls { gap: .35rem; }
+
   .cadence-header .auth-username { display: none; }
 }

@@ -28,110 +28,76 @@
 .public-button-secondary { color: var(--cadence-ink); border-color: var(--cx-line-strong); background: transparent; }
 .public-button-secondary:hover { border-color: var(--cadence-accent); color: var(--cadence-accent); }
 .public-text-link { color: var(--cadence-accent); font-weight: 650; text-underline-offset: .2em; }
-.access-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 29rem) minmax(0, 20rem);
-  justify-content: center;
-  align-items: start;
-  gap: clamp(1.5rem, 6vw, 4.5rem);
-  padding-block: clamp(2rem, 7vw, 6rem);
+@media (max-width: 49rem) { .public-wrap { width: calc(100% - 2rem); } }
+
+:root:root:not([data-theme="dark"]) .app-shell :is(.public-header .site-nav-action--accent, .access-continue) { --cap: var(--ink); --cap-ink: var(--bone); }
+:root[data-theme="dark"] .access-sheet { --danger: #8a0c33; }
+.app-shell.public-page { background: var(--field); color: var(--field-ink); }
+.app-shell.public-page .site-footer { padding-block-end: 0; }
+
+/* Sign-in, sign-up and reset. The story is on the page, the form is on the sheet. */
+.app-shell .public-header .site-nav-actions { gap: .6rem; margin-inline-end: 0; }
+.app-shell > .access {
+  margin-inline: auto;
+  display: grid; grid-template: "story sheet" auto "points sheet" 1fr / minmax(0, 1fr) minmax(0, 27rem);
+  column-gap: clamp(2rem, 7vw, 6.5rem); row-gap: clamp(1.25rem, 3vh, 2rem); align-content: center;
 }
-.access-panel {
-  padding: clamp(1.1rem, 4vw, 2.35rem);
-  border: 1px solid var(--cadence-line);
-  border-radius: 8px;
-  background: var(--cadence-surface);
-  box-shadow: .45rem .45rem 0 var(--cadence-offset);
-}
-.access-back { display: inline-block; margin-bottom: 1rem; color: var(--cadence-muted); text-decoration: none; font-size: .875rem; }
-.access-back:hover { color: var(--cadence-accent); }
-.access-panel h1, .access-context h2 {
-  margin: 0 0 .65rem;
-  font: 800 clamp(2.05rem, 4.5vw, 3.15rem)/1.04 var(--cadence-display);
-  letter-spacing: -.02em;
-}
-.access-panel p { color: var(--cadence-muted); }
-.access-panel > p, .access-success > p { margin: 0 0 1.15rem; overflow-wrap: anywhere; }
-.access-panel form, .access-success-actions { display: grid; gap: 1rem; }
-.access-success-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  background: var(--cx-accent-soft);
-  color: var(--cadence-accent);
-}
+.app-shell > .access[data-alone] { grid-template: "story" auto / minmax(0, 40rem); justify-content: center; }
+.access-story { grid-area: story; align-content: start; }
+.app-shell .access .access-story h1 { max-width: 11ch; font-size: clamp(2.7rem, 6vw, 5.4rem); }
+.access-story strong { overflow-wrap: anywhere; }
+.access-sheet { grid-area: sheet; align-self: center; }
+.access-points { grid-area: points; }
+
+.access-stage { --tap: clamp(5.5rem, 9vw, 7.5rem); position: relative; margin: clamp(.75rem, 3vh, 2rem) 0 0; container-type: inline-size; }
+.access-strip { display: flex; gap: .3rem; height: calc(var(--tap) * .78); padding-inline-end: calc(var(--tap) + .4rem); border-block-end: 5px solid var(--mark); }
+.access-strip i { flex: 1 1 0; min-width: 0; background: var(--mark); opacity: .16; transition: opacity .15s; }
+.access-strip i[data-typed] { opacity: 1; }
+.access-stage .critter { position: absolute; inset: auto auto calc(100% - var(--tap) * .78 - 1px) 0; width: var(--tap); translate: calc(100cqw - var(--tap)); }
+.access-stage figcaption { margin-block-start: .6rem; color: var(--field-soft); font-size: .95rem; }
+:is(.access-stage--latch, .access-stage--still) { border-block-end: 5px solid var(--mark); }
+:is(.access-stage--latch, .access-stage--still) .critter { position: static; translate: none; }
+:is(.access-stage--latch, .access-stage--still) .critter:not([data-seated]) { margin-block-end: calc(var(--tap) * -.115); }
+
+.access-points { display: grid; align-content: start; gap: .9rem; margin: 0; padding: 0; list-style: none; max-width: 34rem; }
+.access-points li { display: grid; gap: .1rem; padding-inline-start: 1rem; border-inline-start: 6px solid var(--mark); line-height: 1.4; }
+.access-points span { color: var(--field-soft); }
+.access-points a { color: inherit; font-weight: 650; text-underline-offset: .2em; }
+
+.sheet.access-sheet > * { width: 100%; }
+.sheet.access-sheet form { justify-items: stretch; }
+:root:root[data-theme="dark"] .access-sheet .public-button-primary { --cap: var(--ink); --cap-ink: var(--bone); }
+.access-sheet .public-button { width: 100%; min-height: 3.2rem; }
+.access-continue { justify-self: start; margin-block-start: .5rem; min-width: 12rem; }
 .access-field { min-width: 0; }
-.access-field label { display: block; margin-bottom: .3rem; font-weight: 650; font-size: .9rem; }
+.access-field label { display: block; margin-block-end: .35rem; font-weight: 650; }
 .access-field input {
-  display: block;
-  width: 100%;
-  min-height: 2.9rem;
-  padding: .45rem .7rem;
-  border: 1px solid var(--cx-line-strong);
-  border-radius: 4px;
-  color: var(--cadence-ink);
-  background: var(--cadence-input);
-  font: inherit;
+  display: block; width: 100%; min-height: 3.2rem; padding: .6rem .95rem; border: 2px solid var(--cx-line-strong); border-radius: .75rem;
+  color: var(--cadence-ink); background: var(--cadence-input); font: inherit; font-size: 1.05rem;
 }
 .access-field input[aria-invalid="true"] { border-color: var(--danger); }
-.access-field input:disabled { background: var(--cadence-paper); }
+.access-field input:disabled { opacity: .7; }
 .access-password { position: relative; }
-.access-password input { padding-inline-end: 4rem; }
+.access-password input { padding-inline-end: 4.5rem; }
 .access-toggle {
-  position: absolute;
-  inset: 1px 1px 1px auto;
-  min-width: 3.6rem;
-  border: 0;
-  border-radius: 4px;
-  color: var(--cadence-accent);
-  background: transparent;
-  font: inherit;
-  font-size: .875rem;
-  cursor: pointer;
+  position: absolute; inset: 2px 2px 2px auto; min-width: 4rem; border: 0; border-radius: .6rem;
+  color: var(--cadence-ink); background: transparent; font: inherit; font-size: .95rem; font-weight: 650; cursor: pointer;
 }
-.access-toggle:hover:not(:disabled) { background: var(--cx-accent-soft); }
 .access-toggle:focus-visible { outline-offset: -3px; }
-.access-panel .access-field-help, .access-panel .access-field-error { margin: .35rem 0 0; font-size: .875rem; }
-.access-panel .access-field-error { color: var(--danger); }
-.access-panel > .access-notice, .access-panel > .access-request-error {
-  padding: .55rem .75rem;
-  border-inline-start: 3px solid currentColor;
-  color: var(--cx-warn-ink);
-  background: var(--cx-warn-soft);
-}
-.access-panel > .access-request-error { color: var(--danger); background: var(--cx-danger-soft); }
-.access-panel > .access-alternative { margin: 1rem 0 0; }
-.access-context { padding-top: 1.25rem; border-top: 1px solid var(--cadence-accent); }
-.access-context h2 { font-size: clamp(1.7rem, 3.2vw, 2.4rem); }
-.access-context-list { list-style: none; padding: 0; margin: 0; }
-.access-context-list li { display: grid; gap: .2rem; border-bottom: 1px solid var(--cadence-line); padding-block: .7rem; }
-.access-context p, .access-context-list span { color: var(--cadence-muted); }
-.access-context .access-recovery { font-size: .9rem; }
+.sheet .access-field-error { margin: .35rem 0 0; color: var(--danger); font-size: .95rem; font-weight: 600; }
+.access-sheet .access-notice { padding: .7rem .9rem; border-radius: .75rem; background: var(--cadence-paper); color: var(--cadence-ink); font-weight: 600; }
+.access-sheet .access-notice--error { background: var(--ink); color: var(--bone); }
+.access-sheet .access-forgot { justify-self: start; margin-block: -.35rem; padding-block: .35rem; color: var(--cadence-ink); font-weight: 600; text-underline-offset: .2em; }
+.access-alternative { color: var(--cadence-muted); }
+.access-alternative a { color: var(--cadence-ink); font-weight: 650; text-underline-offset: .2em; }
+.access-google { display: grid; gap: 1.1rem; }
+.access-or { display: flex; align-items: center; gap: .8rem; color: var(--cadence-muted); font-size: .95rem; }
+.access-or::before, .access-or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, currentColor, transparent 65%); }
+:root:root .google-button { --cap: #f2f1f5; --cap-ink: var(--ink); gap: .7rem; }
 
-@media (max-width: 49rem) {
-  .public-wrap { width: calc(100% - 2rem); }
-  .access-layout { grid-template-columns: minmax(0, 1fr); }
-  .access-layout { max-width: 31rem; }
+@media (max-width: 56rem) {
+  .app-shell > .access { grid-template: "story" auto "sheet" auto "points" auto / minmax(0, 32rem); justify-content: center; align-content: start; }
+  .app-shell .access .access-story h1 { max-width: none; }
+  .access-stage figcaption { display: none; }
+  .access-sheet { margin-block-start: -.25rem; }
 }
-
-
-/* Sign-in and registration sit on the "you" colour, like the home page. */
-.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) > .public-page {
-  --field-ink: var(--ink);
-  background: var(--you);
-}
-.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) .site-nav {
-  --cadence-ink: var(--ink); --cadence-muted: var(--ink); --cadence-accent: var(--ink);
-  background: transparent; color: var(--ink); border: 0;
-}
-.route-scope .access-context { color: var(--ink); border-color: var(--ink); }
-.route-scope .access-context :is(p, span) { color: var(--ink); }
-.route-scope .access-context li { border-color: rgba(27, 20, 32, .3); }
-.route-scope .access-panel { padding: clamp(1.4rem, 4vw, 2.6rem); border: 0; }
-.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) .site-nav :is(.theme-toggle, .site-nav-action) {
-  --cap: #fff; --cap-ink: var(--ink);
-}
-.access-panel h1 { font-stretch: 90%; }
-.access-context h2 { font-stretch: 80%; }
-.access-panel .public-button { width: 100%; }

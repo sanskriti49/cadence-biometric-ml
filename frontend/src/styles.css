@@ -26,6 +26,8 @@
   --key: #2b39e0;
   --ink: #1b1420;
   --bone: #ffffff;
+  /* Espresso: every dark area, and the whole page in dark mode. */
+  --night: #171214;
   --signal: var(--you);
   --rule: rgba(27,20,32,.16);
   --cadence-display: "Anybody", "Arial Black", sans-serif;
@@ -65,23 +67,25 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --rule: rgba(255,255,255,.17);
-  --cadence-canvas: var(--ink);
-  --cadence-surface: #251c2b;
-  --cadence-paper: #372c3f;
-  --cadence-input: #140f18;
+  --ink: #171214;
+  --bone: #fbf3e8;
+  --rule: rgba(251,243,232,.15);
+  --cadence-canvas: var(--night);
+  --cadence-surface: #221b1e;
+  --cadence-paper: #30262b;
+  --cadence-input: #100c0e;
   --cadence-ink: var(--bone);
-  --cadence-muted: #c3b9cb;
+  --cadence-muted: #bfb0ac;
   --cadence-accent: var(--you);
-  --cadence-offset: #0f0b12;
-  --cx-line-strong: #8d8198;
-  --cx-accent-soft: #3a2f22;
-  --cx-warn-soft: #3b2d12;
+  --cadence-offset: #0b0809;
+  --cx-line-strong: #7d6a6c;
+  --cx-accent-soft: #3e2f12;
+  --cx-warn-soft: #422e0b;
   --cx-warn-ink: #ffd98a;
-  --cx-danger-soft: #481b30;
-  --match: #7fe0bd;
+  --cx-danger-soft: #4d182b;
+  --match: #82efc0;
   --drift: #ffc861;
-  --danger: #ff9dc2;
+  --danger: #ff93be;
 }
 .theme-icon { position: relative; width: 1rem; height: 1rem; display: inline-grid; place-items: center; }
 .theme-icon::before { content: ""; display: block; border-radius: 50%; }

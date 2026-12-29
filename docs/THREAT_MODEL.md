@@ -38,7 +38,7 @@ What that buys, and what was tested:
 
 - A token alone is refused, whether it is sent as `Bearer`, as `DPoP` without a proof, or with a proof from any other key.
 - A captured proof is single-use (atomic replay record in PostgreSQL), valid only for the one method and URL it was signed for, only with the one token whose hash it carries, and only while its server nonce is current (5 minutes).
-- Tokens from before this change carry no `cnf` and are refused. No endpoint registers or replaces a key: a key is bound only at sign-in, together with the password. A lost key means signing in again with a new session and key.
+- Tokens from before this change carry no `cnf` and are refused. No endpoint registers or replaces a key: a key is bound only at sign-in, together with the password or a Google sign-in started by that same key. A lost key means signing in again with a new session and key.
 - Failed attempts change no state, so a thief cannot get the owner's session revoked by sending bad proofs.
 
 `scripts/e2e_dpop.py` demonstrates this with two isolated browsers.
@@ -52,6 +52,8 @@ What that buys, and what was tested:
 | A deliberate imitation attack by someone who has studied the owner's timing, or synthetic input generated from the owner's statistics | Behavioral biometrics are a soft factor. In simulation, tempo-matched imitators and statistical bots are accepted by the model most of the time ([anti-spoofing](ANTI_SPOOFING.md)). | A user-verified passkey confirmation for each protected write, bound to the exact text. |
 | Replayed or scripted behavioral input | Recorded timings can be resubmitted, shifted, rescaled or spliced; scripts produce machine-regular timing. | Server-side liveness checks (`ml/cadence/liveness.py`): high-confidence replay matches restrict the submitting session immediately. Scripted timing is evaluated across multiple windows. The detector still misses heavily modified replays and statistical generators. |
 | Password guessing | Not a session-takeover problem. | Per-username sign-in rate limiting, Argon2id hashing. |
+| Password reset by someone at the desk | A reset needs the account's passkey, never an email or a recovery code alone. It ends every existing session. | Unknown usernames get a made-up passkey ID so the reply looks the same. |
+| A browser left signed in to Google | Google sign-in to an account with a passkey starts locked (`sign_in`) until that passkey is verified. | Before a passkey exists, a Google sign-in is let in so setup can finish. |
 
 Describe the two protections separately. **DPoP** makes a copied token useless on another client. **Cadence's behavioral check** detects a different human at the keyboard of the owner's own session and asks for the passkey. Neither stops malicious code running inside the owner's browser.
 

@@ -125,3 +125,28 @@ Open <https://localhost>. Browsers refuse passkeys on a page with a certificate 
 For everyday development, `python scripts/start_cadence.py` is simpler and needs no certificate.
 
 The Compose project is named `cadence`. Versions before December 2026 used `behavioral-biometric-auth`. A stack started under the old name keeps its own containers and its own database volume, and this version does not read them.
+
+## Turn on "Continue with Google" (optional, free)
+
+The button appears only after you add two values from Google. Password reset needs no setup.
+
+1. Open <https://console.cloud.google.com/auth/overview>, create a project, and fill in the app name and contact email. Choose **External** users.
+2. Open **Clients > Create client** and choose **Web application**.
+3. Under **Authorized redirect URIs**, add your address followed by `/login/google`, for example `https://cadence-demo.duckdns.org/login/google`. For local use, also add `http://localhost:5193/login/google`.
+4. Copy the client ID and client secret into `.env` on the server. Never commit or share the secret:
+
+   ```bash
+   BBA_GOOGLE_CLIENT_ID=...
+   BBA_GOOGLE_CLIENT_SECRET=...
+   ```
+
+5. Run `sudo docker compose up --build -d`, then open the sign-in page.
+   On your own computer, put the same two lines in a `.env` file in the project folder and run `python scripts/start_cadence.py`. It prints whether Google sign-in is on.
+6. While the project is in **Testing**, only the test users you list can sign in. Choose **Audience > Publish app** to let anyone in.
+
+A first Google sign-in creates a new Cadence account. It does not join an existing account that uses a password.
+
+| Google says | Fix |
+|---|---|
+| `redirect_uri_mismatch` | The redirect URI in step 3 must match `BBA_ORIGIN` plus `/login/google` exactly |
+| Access blocked | Add yourself as a test user, or publish the app |

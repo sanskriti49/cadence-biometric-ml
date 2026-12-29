@@ -9,7 +9,7 @@
   --field-accent: var(--cadence-accent);
 }
 .field-guide-main {
-  width: min(71rem, calc(100% - 3rem));
+  width: min(75rem, calc(100% - 3rem));
   margin-inline: auto;
 }
 .field-guide-hero {
@@ -29,7 +29,7 @@
   margin: 0;
   max-width: 12ch;
   text-wrap: balance;
-  font: 900 clamp(3.4rem, 7.9vw, 7.25rem)/.95 var(--cadence-display);
+  font: 900 clamp(3rem, 7.9vw, 7.25rem)/.95 var(--cadence-display);
   font-stretch: 80%;
 }
 .field-guide-hero h1 em {
@@ -274,7 +274,7 @@
 }
 @media (max-width: 36rem) {
   .field-guide-main { width: calc(100% - 2rem); }
-  .field-guide-hero h1 { font-size: clamp(3.15rem, 12vw, 4.6rem); }
+  .field-guide-hero h1 { font-size: clamp(2.9rem, 12vw, 4.6rem); }
   .field-guide-selector > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field-guide-example { grid-template-columns: minmax(0, 1fr); }
   .field-guide-list > li { grid-template-columns: minmax(0, 1fr); }
@@ -307,35 +307,6 @@
   .recording-controls .guide-play { display: none; }
 }
 
-.privacy-routes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(.8rem, 2vw, 1.6rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.privacy-routes li { display: grid; align-content: start; gap: .65rem; min-width: 0; }
-.privacy-routes h4 { margin: 0; font-weight: 700; }
-.privacy-route-plate { border-block: 1px solid var(--cadence-line); background: var(--cadence-input); aspect-ratio: 15 / 7; }
-.privacy-routes dl { display: grid; gap: .4rem; margin: 0; }
-.privacy-routes dl div { display: grid; grid-template-columns: 2.6rem 1fr; gap: .45rem; }
-.privacy-routes dt { color: var(--cadence-accent); font-weight: 700; }
-.privacy-routes dd, .privacy-exclusion p { color: var(--cadence-muted); margin: 0; }
-.privacy-exclusion {
-  display: grid;
-  grid-template-columns: clamp(3.75rem, 10vw, 6.25rem) 1fr;
-  align-items: center;
-  gap: .85rem;
-  margin: .75rem 0 .25rem;
-  padding: .85rem;
-  border: 1px dashed var(--cx-line-strong);
-}
-@media (max-width: 46rem) {
-  .privacy-routes { grid-template-columns: 1fr; gap: 1.4rem; }
-  .privacy-route-plate { max-width: 22rem; }
-}
-
 .guide-model-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -352,3 +323,14 @@
   .guide-model-steps { grid-template-columns: 1fr; }
   .guide-model-plate { max-width: 22rem; }
 }
+
+.privacy-lanes { margin: 0; }
+.privacy-lanes > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem clamp(1.25rem, 4vw, 3.5rem); padding-block: 1.4rem; border-block-start: 1px solid var(--cadence-line); }
+.privacy-lanes h3, .privacy-never h3 { margin: 0; font: 800 clamp(1.35rem, 2.2vw, 1.75rem)/1.1 var(--cadence-display); }
+.privacy-lanes dt { font-weight: 700; color: var(--cadence-accent); }
+.privacy-lanes dd { margin: .2rem 0 0; }
+.privacy-never { margin-block: .5rem 1.75rem; padding: clamp(1.3rem, 3vw, 2.25rem); border-radius: 1.1rem; background: var(--you); color: var(--ink); }
+.privacy-never p { max-width: 62ch; margin: .6rem 0 0; font-size: 1.08rem; color: inherit; }
+.privacy-fine { max-width: 72ch; margin: .6rem 0 0; color: var(--cadence-muted); }
+.privacy-fine strong { color: var(--cadence-ink); }
+@media (max-width: 44rem) { .privacy-lanes > div { grid-template-columns: minmax(0, 1fr); } }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import RhythmPlot from "./RhythmPlot.jsx";
 import { playTick, tickEnabled, unlockTick } from "./metronomeAudio.js";
-import { comparedSignals, SIGNALS } from "../lib/signalEvidence.js";
+import { comparedSignals } from "../lib/signalEvidence.js";
 
 const labels = { ready: "Waiting for input", collecting: "Recording", checking: "Comparing",
   hidden: "Paused in background", retrying: "Reconnecting", off: "Capture off" };
@@ -24,23 +24,20 @@ function Meter({ label, value, count, unit, kind }) {
 
 }
 
-function SignalStages({ phase, receipt, practice }) {
+function SignalStages({ phase, receipt }) {
   const progress = receipt ? 2 : phase === "checking" ? 1 : 0;
   const comparable = comparedSignals(receipt).map(({ label }) => label.toLowerCase());
-  const usable = SIGNALS.filter(([key]) => receipt?.quality?.[key] === true).map(([, label]) => label.toLowerCase());
-  const result = practice
-    ? usable.length ? `Usable for practice: ${usable.join(" and ")}.` : "Neither input met the practice sample checks."
-    : receipt?.observation === "insufficient" ? "Comparison skipped. No usable enrolled signal."
+  const result = receipt?.observation === "insufficient" ? "Comparison skipped. No usable enrolled signal."
       : comparable.length ? `Compared ${comparable.join(" and ")} against your saved rhythm.` : "Check returned. Signal details are unavailable.";
   const text = progress === 2 ? result : progress === 1
     ? "Window closed. Waiting for the server’s result."
     : phase === "collecting" ? "Input is being recorded for this window." : labels[phase];
   const steps = [phase === "collecting" ? "Recording input" : "Waiting for input", "Captured",
-    practice ? "Sample checked" : receipt?.observation === "insufficient" ? "Comparison skipped"
+    receipt?.observation === "insufficient" ? "Comparison skipped"
       : receipt && !comparable.length ? "Check returned" : "Compared"];
   return (
     <div className="signal-stages">
-      <ol aria-label={practice ? "Practice sample stages" : "Rhythm check stages"}>
+      <ol aria-label={"Rhythm check stages"}>
         {steps.map((step, index) => (
           <li key={index} data-done={index < progress || undefined}
             aria-current={index === progress && ["ready", "collecting", "checking"].includes(phase) ? "step" : undefined}>
@@ -57,7 +54,7 @@ function SignalStages({ phase, receipt, practice }) {
   );
 }
 
-export default function SignalBoard({ phase, signal, receipt, practice = false }) {
+export default function SignalBoard({ phase, signal, receipt }) {
   const [snapshot, setSnapshot] = useState(null);
   useEffect(() => {
     if (phase === "off" || phase === "hidden") {
@@ -114,7 +111,7 @@ export default function SignalBoard({ phase, signal, receipt, practice = false }
       <RhythmPlot notes={snapshot?.notes} baton={snapshot?.baton} duration={snapshot?.durationMs}
         progress={collecting ? snapshot?.elapsedMs / snapshot?.durationMs : undefined} />
 
-      <SignalStages phase={phase} receipt={receipt} practice={practice} />
+      <SignalStages phase={phase} receipt={receipt} />
 
       <div className="score-tempo">
         <i className="score-pendulum" aria-hidden="true" />

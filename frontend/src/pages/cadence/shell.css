@@ -1,0 +1,151 @@
+/* The signed-in app. The page itself carries the state: yellow is you, pink is someone else, blue is the
+   passkey. In dark mode "you" is a quiet dark page with yellow marks, so it is easy on the eyes for hours. */
+.app-shell {
+  --field: var(--cadence-canvas); --field-ink: var(--cadence-ink); --field-soft: var(--cadence-muted); --mark: var(--cadence-ink);
+  display: flex; flex-direction: column; flex: 1; min-height: 100dvh;
+  background: var(--field); color: var(--field-ink); transition: background-color .6s ease, color .3s ease;
+}
+.app-shell[data-field="you"] { --field: var(--you); --field-soft: var(--ink); }
+.app-shell[data-field="other"] { --field: var(--other); --field-soft: var(--ink); }
+.app-shell[data-field="key"] { --field: var(--key); --field-ink: #fff; --field-soft: #fff; --mark: #fff; }
+:root[data-theme="dark"] .app-shell[data-field="you"] { --field: var(--night); --field-soft: var(--cadence-muted); --mark: var(--you); }
+:root[data-theme="dark"] .app-shell[data-field="other"] { --field: var(--night); --field-soft: var(--cadence-muted); --mark: var(--other); }
+.app-shell > main, .app-shell :is(.site-nav, .site-footer) :is(.site-nav-inner, .site-footer-inner) { width: min(75rem, 100% - clamp(2rem, 6vw, 5rem)); }
+.app-shell > main { flex: 1; padding-block: clamp(1.25rem, 4vh, 3rem) clamp(3rem, 8vh, 6rem); color: inherit; }
+.app-shell :is(.site-nav, .site-footer) {
+  --cadence-ink: var(--field-ink); --cadence-muted: var(--field-soft); --cadence-accent: var(--field-ink); --cadence-line: transparent;
+}
+.app-shell .site-footer { background: transparent; border: 0; }
+.app-shell :is(.site-nav, main, .site-footer) > :focus-visible, .app-shell .site-nav :focus-visible { outline-color: var(--field-ink); }
+
+.app-shell .hero { display: grid; gap: clamp(.7rem, 1.6vh, 1.1rem); }
+.app-shell .hero h1 {
+  margin: 0; max-width: 15ch; color: var(--field-ink);
+  font: 900 clamp(2.7rem, 7.6vw, 6.4rem)/.9 var(--cadence-display); font-stretch: 84%; letter-spacing: -.03em; text-wrap: balance;
+}
+.app-shell .hero h1:focus { outline: none; }
+.app-shell .hero p { margin: 0; max-width: 46ch; color: var(--field-soft); font-size: clamp(1.05rem, 1.5vw, 1.25rem); line-height: 1.45; font-weight: 500; }
+
+/* Setup progress: three lengths of tape. */
+.steps { display: grid; grid-template-columns: 5fr 9fr 4fr; gap: .5rem; margin: 0; padding: 0; list-style: none; font-weight: 650; }
+.steps li { padding-block-start: .6rem; border-block-start: 6px solid var(--mark); color: var(--field-ink); font-size: .95rem; line-height: 1.25; }
+.steps li:not([data-done], [aria-current]) { border-color: color-mix(in srgb, var(--mark), transparent 72%); font-weight: 500; }
+.steps li[data-done]::after { content: " ✓"; }
+
+/* The sheet is the one thing to act on. A character sits on its top edge. */
+.setup { display: grid; gap: clamp(1.75rem, 4vh, 2.75rem); }
+.cx-app > .steps + .setup { margin-block-start: clamp(2rem, 6vh, 4rem); }
+.sheet {
+  --cadence-line: var(--rule);
+  position: relative; display: grid; justify-items: start; gap: 1.1rem; padding: clamp(1.4rem, 3.4vw, 2.75rem);
+  border-radius: 1.1rem; background: var(--cadence-surface); color: var(--cadence-ink);
+}
+:root[data-theme="dark"] .sheet {
+  --cadence-ink: var(--ink); --cadence-muted: #5a2a20; --cadence-accent: var(--ink); --cadence-input: var(--bone); --cx-line-strong: var(--ink);
+  --cadence-paper: #ffe07a; --field-ink: var(--ink); --field-soft: #5a2a20; --mark: var(--ink); --rule: rgba(36, 7, 13, .22);
+  background: var(--you);
+}
+.app-shell .setup > .sheet { margin-block-start: clamp(3.5rem, 6vw, 4.5rem); }
+.sheet > *, .sheet .cx-field { margin: 0; }
+.sheet > :is(form, .cx-field, .live-print) { width: 100%; }
+.sheet form { display: grid; justify-items: start; gap: 1.1rem; }
+.sheet .cx-field { width: 100%; }
+.sheet .cx-field :is(input, textarea) { border: 2px solid var(--cx-line-strong); border-radius: .75rem; padding: .8rem .95rem; font-size: 1.05rem; line-height: 1.5; }
+.sheet .cx-field textarea { min-height: 8rem; }
+.sheet h2 { font: 800 1.7rem/1.1 var(--cadence-display); }
+.sheet-critter { --critter-edge: transparent; position: absolute; inset: auto clamp(1.25rem, 4vw, 3rem) calc(100% - 1px) auto; width: clamp(6.5rem, 13vw, 10rem); }
+.sheet-critter:not([data-seated]) { margin-block-end: calc(clamp(6.5rem, 13vw, 10rem) * -.115); }
+.app-shell .sheet-prompt { max-width: 20ch; color: inherit; font: 900 clamp(1.9rem, 4.6vw, 3.6rem)/1 var(--cadence-display); font-stretch: 88%; letter-spacing: -.02em; text-wrap: balance; }
+.app-shell .sheet-prompt--small { max-width: none; font-size: clamp(1.35rem, 2.6vw, 1.9rem); }
+/* Latch holds its key out to the side. */
+.sheet-critter[data-who="latch"] { margin-inline-end: 1.6rem; }
+.sheet-note { max-width: 62ch; color: var(--cadence-muted); font-size: .95rem; }
+.sheet-message { min-height: 1.5em; font-weight: 600; color: var(--cadence-ink); }
+:root[data-theme="dark"]:root .sheet .cx-button { --cap: var(--cadence-paper); --cap-ink: var(--ink); }
+:root[data-theme="dark"]:root .sheet .cx-button--primary { --cap: var(--ink); --cap-ink: var(--bone); }
+:root[data-theme="dark"]:root .sheet .cx-button:disabled { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink), transparent 55%); }
+
+.samples-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 4rem); }
+.app-shell .samples p { margin: 0 0 .6rem; color: var(--field-ink); }
+.samples p span { color: var(--field-soft); }
+.samples-row { display: flex; gap: .7rem; height: clamp(2.5rem, 6vh, 3.75rem); }
+.samples-row > span { flex: 1; display: flex; gap: 3px; opacity: .22; transition: opacity .4s; }
+.samples-row > span[data-filled] { opacity: 1; }
+.samples-row i { flex: 1 1 0; background: var(--mark); }
+
+/* Your rhythm, live. Tap crosses the strip once per check and prints everything behind it. */
+.live-print { --tap: 0px; --line: 5px; margin: 0; color: var(--field-ink); }
+.live-print[data-ridden] { --tap: clamp(6.5rem, 12vw, 9rem); }
+.live-print-stage { --go: 0; position: relative; container-type: inline-size; border-block-end: var(--line) solid var(--mark); }
+.live-print svg { display: block; width: calc(100% - var(--tap)); height: calc(var(--tap) * .78); overflow: visible; }
+.live-print-keys { fill: var(--mark); }
+.live-print-mouse { fill: none; stroke: var(--field-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.live-print-stage > svg > path { transition: opacity .5s; }
+.live-print:not([data-phase="collecting"], [data-phase="checking"]) .live-print-stage > svg > path { opacity: .28; }
+.live-print-rider { position: absolute; inset: auto auto -1px 0; width: var(--tap); transform: translateX(calc(var(--go) * (100cqw - var(--tap)))); }
+.live-print-rider .critter { width: 100%; }
+.live-print figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1.5rem; margin-block-start: .6rem; font-size: .95rem; color: var(--field-soft); }
+.live-print figcaption [role="timer"] { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--field-ink); }
+.sheet .live-print svg { height: 4.5rem; }
+
+/* The desk: what Cadence sees, then your work, with the last check beside it. */
+.app-shell > .cx-app--session { padding-block-start: clamp(.75rem, 2.5vh, 2rem); }
+.desk-live { display: grid; gap: clamp(1.1rem, 3vh, 2rem); }
+.app-shell .desk-live .hero { gap: .5rem; }
+.app-shell .desk-live h1 { max-width: none; font-size: clamp(2.5rem, 6vw, 5rem); }
+.app-shell .desk-live .hero p { max-width: 72ch; }
+.desk { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+.app-shell .desk-live + .desk { margin-block-start: clamp(1.5rem, 4vh, 2.5rem); }
+.app-shell .cx-note { display: grid; grid-template-rows: none; gap: .5rem; padding: clamp(1.2rem, 2.6vw, 2rem); border: 0; border-radius: 1.1rem; background: var(--cadence-surface); color: var(--cadence-ink); }
+.app-shell .cx-note:has(textarea:focus-visible) { outline: 3px solid var(--mark); outline-offset: 3px; }
+.app-shell .cx-note h2 { font-size: 1.5rem; }
+.app-shell .cx-note textarea { min-height: 11rem; padding: .5rem 0; border: 0; border-radius: 0; background: transparent; font-size: 1.15rem; line-height: 1.6; resize: none; field-sizing: content; }
+.app-shell .cx-note textarea:focus-visible { outline: none; }
+.app-shell .cx-note :is(.cx-note-count, .cx-note-feedback) { font: 600 .95rem/1.4 var(--cadence-sans); }
+.app-shell .cx-note-footer { min-height: 3.2rem; }
+.app-shell .cx-note-help { font-size: .92rem; }
+.desk-side { display: grid; gap: 1.25rem; padding-block-start: clamp(1.2rem, 2.6vw, 2rem); color: var(--field-ink); }
+.desk-side :is(a, .cx-check-inputs, time, .outcome-badge) { color: inherit; }
+.desk-side a { text-underline-offset: .2em; }
+.app-shell .cx-status-last { min-height: 0; padding: 0; border: 0; color: inherit; font-size: 1rem; }
+.app-shell .cx-latest-head a { margin-block: -.75rem; }
+.app-shell .cx-latest-head h2 { margin: 0; font: 800 1.5rem/1.1 var(--cadence-display); }
+.app-shell .cx-latest-outcome { align-items: center; justify-content: space-between; margin-block-end: .35rem; }
+.app-shell .cx-latest-outcome time { font: 500 .95rem/1.4 var(--cadence-sans); font-variant-numeric: tabular-nums; }
+.desk-details { border-block: 1px solid color-mix(in srgb, var(--field-ink), transparent 70%); }
+.desk-details > summary { min-height: 3rem; display: flex; align-items: center; justify-content: space-between; font-weight: 650; cursor: pointer; list-style: none; }
+.desk-details > summary::-webkit-details-marker { display: none; }
+.desk-details > summary::after { content: "+"; font-size: 1.5rem; font-weight: 500; line-height: 1; }
+.desk-details[open] > summary::after { content: "–"; }
+.desk-details .cx-signal-board { margin-block: .4rem 1rem; padding: 1rem; border-radius: .9rem; }
+.desk-details > a { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; }
+
+/* Good news floats in and leaves by itself, so it never pushes the page around. */
+.app-shell .toast {
+  position: fixed; z-index: 40; inset: auto auto 1.75rem 50%; width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: .85rem 1.4rem;
+  border-radius: 99rem; background: var(--bone); color: var(--ink); font-weight: 650; box-shadow: 0 0 0 3px var(--ink); translate: -50% 0;
+}
+@media (prefers-reduced-motion: no-preference) { .app-shell .toast { animation: toast-in .45s cubic-bezier(.3, 1.3, .4, 1) backwards; } @keyframes toast-in { from { translate: -50% 180%; } } }
+
+/* Locked: Latch takes the room. */
+.lock { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.4rem clamp(1.5rem, 5vw, 5rem); justify-items: start; align-items: start; padding-block-start: clamp(1rem, 7vh, 5rem); }
+.lock > * { grid-column: 1; margin: 0; }
+.lock > .lock-critter { --critter-edge: #fff; grid-area: 1 / 2 / span 5; align-self: center; justify-self: start; width: min(78%, 20rem); }
+.lock > .sheet-note { color: #fff; }
+.lock .cx-linkbutton { min-height: 2.75rem; color: #fff; }
+.lock > .sheet { width: 100%; }
+
+.app-shell .cx-notice { max-width: none; padding: .8rem 1.1rem; border: 0; border-radius: .8rem; font-size: 1rem; font-weight: 600; }
+:root .app-shell[data-field="key"] .cx-notice { background: rgba(255, 255, 255, .16); color: #fff; border: 0; }
+.app-shell .cx-code-list { width: 100%; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.app-shell .cx-code-list li { padding: .7rem .5rem; border-radius: .6rem; background: var(--cadence-input); color: var(--cadence-ink); text-align: center; font-weight: 600; }
+
+@media (max-width: 48rem) {
+  .app-shell .toast { inset-block-end: 5.75rem; }
+  .desk-side { padding-block-start: 0; }
+  .desk, .samples-group { grid-template-columns: minmax(0, 1fr); }
+  .lock { grid-template-columns: minmax(0, 1fr); padding-block-start: .5rem; }
+  .lock > .lock-critter { grid-area: auto; justify-self: start; width: 9rem; margin: 0; }
+  .app-shell .setup > .sheet { margin-block-start: 5rem; }
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

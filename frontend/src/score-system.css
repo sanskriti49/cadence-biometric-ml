@@ -4,7 +4,7 @@
   );
 }
 :root :is(.cx-button, .public-button, .site-nav-action, .site-nav-switch, .site-nav-switch > a,
-  .theme-toggle, .cx-panel, .cx-lock, .cx-status, .cx-note, .access-panel, .access-field input,
+  .theme-toggle, .cx-panel, .cx-lock, .cx-status, .cx-note,
   .access-toggle, .field-guide-reader, .field-guide-selector label > span,
   .setup-prompt, .setup-sample-track, .setup-danger, .cx-note textarea) {
   border-radius: .8rem;
@@ -27,14 +27,9 @@
   letter-spacing: normal;
 }
 :root .cx-head h1 { font-size: clamp(3.15rem, 7vw, 6rem); }
-:root .access-panel { box-shadow: none; border-radius: 1.1rem; }
-:root .cx-workbench { animation: none; }
 :root .cx-app--session .cx-head { padding-bottom: .8rem; border-bottom: 1px solid var(--rule); }
-:root .cx-workbench { align-items: start; }
 :root .cx-status { border-inline: 0; border-bottom: 0; border-top: 1px solid var(--rule); }
 :root .cx-status[data-phase="collecting"] { border-top-color: var(--signal); }
-:root .cx-phase-light { border-radius: 0; transform: rotate(45deg); }
-:root .cx-status-state h2 { font-size: clamp(2rem, 4.1vw, 3.65rem); }
 :root .cx-status-last { color: var(--cadence-ink); }
 :root .cx-note { border: 1px solid var(--rule); border-top-color: var(--cx-line-strong); }
 :root .cx-note textarea {
@@ -78,19 +73,6 @@
 .recording-controls input { width: 100%; min-width: 0; accent-color: var(--signal); }
 .recording-controls > span { font: .65rem/1.3 var(--cadence-mono); }
 :root .field-guide-example .rhythm-plot { background: var(--cadence-input); }
-:root .setup-sample-cells { position: relative; align-items: center; min-height: 2.6rem; }
-.setup-sample-cells::before {
-  content: ""; pointer-events: none; position: absolute; inset: .2rem 0;
-  background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px 20%);
-}
-:root .setup-sample-cells i {
-  z-index: 1; justify-self: center; width: .6rem; height: .38rem; border-radius: 50%;
-  background: var(--cadence-muted); opacity: .3; transform: rotate(-20deg);
-}
-:root .setup-sample-cells i[data-filled="true"] { opacity: 1; background: var(--signal); }
-:root .setup-sample-track[data-kind="pointer"] i[data-filled="true"] { background: var(--success); }
-.setup-sample-cells i::after { content: ""; position: absolute; right: 0; top: -.58rem; height: .8rem; width: 1px; background: inherit; }
-:root .setup-prompt-text { font-family: var(--cadence-display); font-size: clamp(1.9rem, 4vw, 3.2rem); }
 :root .settings-layout .setup-card {
   border: 0;
   border-top: 1px solid var(--cx-line-strong);
@@ -108,7 +90,6 @@
   .score-legend { font-size: .6rem; }
 }
 
-
 /* Buttons are keycaps: they sit up, and go down when pressed. */
 :root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button) {
   --cap: var(--cadence-paper);
@@ -124,8 +105,8 @@
 }
 :root:root :is(.cx-button--primary, .public-button-primary, .site-nav-action--accent) { --cap: var(--you); --cap-ink: var(--ink); }
 :root:root .cx-button--danger { --cap: var(--cx-danger-soft); --cap-ink: var(--danger); }
-:root:root :is(.stage, .home > .site-nav) :is(.public-button-primary, .site-nav-action--accent) { --cap: var(--ink); --cap-ink: #fff; box-shadow: 0 4px 0 #6a5a75; }
-:root:root :is(.stage, .home > .site-nav) :is(.public-button-secondary, .theme-toggle) { --cap: #fff; --cap-ink: var(--ink); }
+:root:root :is(.stage, .home > .site-nav) :is(.public-button-primary, .site-nav-action--accent) { --cap: var(--ink); --cap-ink: var(--bone); box-shadow: 0 4px 0 color-mix(in srgb, var(--ink), var(--bone) 40%); }
+:root:root :is(.stage, .home > .site-nav) :is(.public-button-secondary, .theme-toggle) { --cap: var(--bone); --cap-ink: var(--ink); }
 :root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button):hover:not(:disabled) {
   color: var(--cap-ink);
   background: color-mix(in srgb, var(--cap), #fff 18%);

@@ -10,7 +10,7 @@ profile management, passkeys, research tools) goes through it. It:
    ``cnf.jkt`` key binding (unbound tokens from before DPoP are refused);
 3. verifies exactly one ``DPoP`` proof for this method, this URL and this token,
    signed by the key whose thumbprint is ``cnf.jkt``, with a current server nonce;
-4. loads the user, refusing a revoked (signed-out) session;
+4. loads the user, refusing a revoked (signed-out) session or one from before a password reset;
 5. atomically records the proof as used, refusing a replay;
 6. returns a hash-free :class:`CurrentUser`.
 
@@ -64,6 +64,7 @@ class CurrentUser:
     expires_at: int = 0
     issued_at: int = 0
     jkt: str = ""
+    has_password: bool = True
 
 
 def _session_id_from_token(raw_token: str) -> str:
@@ -204,6 +205,8 @@ def get_current_user(request: Request) -> CurrentUser:
             if user is None:
                 raise InvalidTokenError()
             _claim(request, verified, 401)
+        if claims.get("epoch", 0) != user.session_epoch:
+            raise InvalidTokenError()
     except (AuthenticationRequiredError, InvalidTokenError, InvalidDPoPProofError):
         if metrics is not None:
             metrics.record_auth_failure()
@@ -216,6 +219,7 @@ def get_current_user(request: Request) -> CurrentUser:
         expires_at=int(claims["exp"]),
         issued_at=int(claims["iat"]),
         jkt=bound,
+        has_password=bool(user.password_hash),
     )
 
 

@@ -110,12 +110,10 @@ def main():
         page.goto(args.origin + "/register")
         page.locator("#reg-username").fill(username)
         page.locator("#reg-password").fill(password)
-        page.locator("#reg-confirm").fill(password)
         page.get_by_role("button", name="Create account").click()
-        expect(page.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(page.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
 
         print("2. passkey and recovery codes")
-        page.get_by_label("Your account password").fill(password)
         page.get_by_role("button", name="Create passkey").click()
         expect(page.get_by_role("heading", name="Save your recovery codes")).to_be_visible(timeout=20_000)
         codes = page.locator(".cx-code-list code").all_inner_texts()
@@ -196,7 +194,7 @@ def main():
         page.locator("#lgn-username").fill(username)
         page.locator("#lgn-password").fill(password)
         page.get_by_role("button", name="Sign in").click()
-        expect(page.get_by_role("heading", name="Your session")).to_be_visible(timeout=20_000)
+        expect(page.get_by_role("heading", name="Just start typing.")).to_be_visible(timeout=20_000)
         expect(page.locator("#cadence-note")).to_be_visible()
         assert not errors, errors
         page.screenshot(path="e2e-final.png", full_page=True)

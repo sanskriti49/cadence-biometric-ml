@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 from secrets import choice, token_bytes
 from threading import BoundedSemaphore, Lock
-from time import perf_counter
+from time import perf_counter, time
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -54,10 +54,11 @@ Authenticated = Annotated[CurrentUser, Depends(get_current_user)]
 RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 RECOVERY_CODES = 8
 MAX_BODY_BYTES = 2_000_000
+FRESH_SIGN_IN_SECONDS = 600
 
 
 class Password(StrictModel):
-    password: SecretStr = Field(min_length=1, max_length=128)
+    password: SecretStr | None = Field(default=None, min_length=1, max_length=128)
 
 
 class Recovery(Password):
@@ -101,6 +102,24 @@ class Window(StrictModel):
 class Note(StrictModel):
     note: str = Field(max_length=2000, pattern=r"^[^\x00]*$")
     grant: Token | None = None
+
+
+def relying_party(origin):
+    return urlsplit(origin).hostname
+
+
+def check_assertion(origin, user_id, credential, challenge, key):
+    """Verify a passkey answer against the account's stored key. Raises on any mismatch."""
+    handle = credential.get("response", {}).get("userHandle")
+    if handle is not None and base64url_to_bytes(handle) != UUID(user_id).bytes:
+        raise ValueError("wrong user handle")
+    verified = verify_authentication_response(
+        credential=credential, expected_challenge=challenge, expected_origin=origin,
+        expected_rp_id=relying_party(origin), require_user_verification=True,
+        credential_public_key=key[1], credential_current_sign_count=key[2])
+    if verified.credential_id != key[0]:
+        raise ValueError("wrong credential id")
+    return verified
 
 
 def recovery_codes():
@@ -345,12 +364,24 @@ class Cadence:
 def build_router(settings, cadence):
     api = APIRouter(prefix=settings.api_prefix + "/cadence", tags=["cadence"])
     origin = settings.origin
-    rp_id = urlsplit(origin).hostname
+    rp_id = relying_party(origin)
     store = cadence.store
     uv = UserVerificationRequirement.REQUIRED
     password_slots = BoundedSemaphore(2)
 
+    def setting_up(user, state):
+        """A brand-new account, minutes after signing in: nothing is protected yet, so nothing to confirm again."""
+        return (not state["has_passkey"] and state["revision"] is None and not state["restricted"]
+                and time() - user.issued_at <= FRESH_SIGN_IN_SECONDS)
+
     def check_password(user, users, password):
+        if not user.has_password:
+            # A Google-only account has no password to repeat, so the sign-in itself must be recent.
+            if time() - user.issued_at > FRESH_SIGN_IN_SECONDS:
+                raise AppError("fresh_sign_in_required", "Sign out, continue with Google again, then retry.", 403)
+            return
+        if password is None:
+            raise AppError("password_required", "Enter your account password to continue.", 403)
         if not password_slots.acquire(timeout=1.5):
             raise AppError("auth_busy", "Try again in a moment.", 503, headers={"Retry-After": "1"})
         try:
@@ -362,15 +393,7 @@ def build_router(settings, cadence):
             raise AppError("invalid_confirmation_password", "That password is not correct.", 401)
 
     def verify_assertion(user, credential, challenge, key):
-        handle = credential.get("response", {}).get("userHandle")
-        if handle is not None and base64url_to_bytes(handle) != UUID(user.id).bytes:
-            raise ValueError("wrong user handle")
-        verified = verify_authentication_response(
-            credential=credential, expected_challenge=challenge, expected_origin=origin, expected_rp_id=rp_id,
-            require_user_verification=True, credential_public_key=key[1], credential_current_sign_count=key[2])
-        if verified.credential_id != key[0]:
-            raise ValueError("wrong credential id")
-        return verified
+        return check_assertion(origin, user.id, credential, challenge, key)
 
     def authentication_options(key, operation=None):
         challenge = token_bytes(32) if operation is None else sha256(token_bytes(32) + operation).digest()
@@ -387,7 +410,10 @@ def build_router(settings, cadence):
 
     @api.get("/status")
     def status(user: Authenticated):
-        return {**store.status(user, cadence.policy), "model_ready": cadence.scoring.loaded, "window_seconds": WINDOW_SECONDS,
+        state = store.status(user, cadence.policy)
+        return {**state, "model_ready": cadence.scoring.loaded, "window_seconds": WINDOW_SECONDS,
+                "has_password": user.has_password,
+                "needs_password": user.has_password and not setting_up(user, state),
                 "enrollment_windows": {"minimum_per_input": MIN_ENROLL_WINDOWS, "maximum": MAX_ENROLL_WINDOWS},
                 "idle_timeout_seconds": settings.idle_timeout_seconds,
                 "evidence_max_age_seconds": settings.evidence_max_age_seconds,
@@ -426,7 +452,8 @@ def build_router(settings, cadence):
         store.rate(user, "passkey-registration", 4, 600)
         if store.passkey(user) is not None:
             raise AppError("passkey_exists", "A passkey is already registered.", 409)
-        check_password(user, users, body.password)
+        if body.password is not None or not setting_up(user, store.status(user, cadence.policy)):
+            check_password(user, users, body.password)
         options = registration_options(user, ResidentKeyRequirement.PREFERRED)
         ticket = store.issue(user, "register-passkey", 90, options.challenge)
         return {"ticket": ticket, "options": json.loads(options_to_json(options))}
@@ -633,6 +660,9 @@ def install(app, settings):
     app.add_middleware(BoundedBody, prefix=settings.api_prefix + "/cadence", max_bytes=MAX_BODY_BYTES)
     app.add_middleware(BoundedBody, prefix=settings.api_prefix + "/auth", max_bytes=16_384)
     app.include_router(build_router(settings, cadence))
+    from backend.app.routes import account
+
+    app.include_router(account.build_router(settings, cadence))
 
     async def unavailable(request, exc):
         logger.warning("database_operation_failed error_type=%s", type(exc).__name__)

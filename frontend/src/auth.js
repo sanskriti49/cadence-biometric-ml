@@ -167,7 +167,7 @@ export function isAuthenticated() {
 }
 
 export function useAuth() {
-  const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot);
+  const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot, () => null);
   if (!session) return null;
   return { user: session.username, token: session.accessToken };
 }

@@ -20,6 +20,8 @@ Cadence
     ``BBA_API_ORIGIN``             exact origin browsers use to reach the API, for DPoP ``htu``
                                    checks (default: ``BBA_ORIGIN``, i.e. same-origin behind the proxy).
                                    Forwarded headers are never used to derive it.
+    ``BBA_GOOGLE_CLIENT_ID`` / ``BBA_GOOGLE_CLIENT_SECRET``  optional; both turn on Google sign-in.
+                                   Its redirect URI is ``<BBA_ORIGIN>/login/google``.
     ``BBA_PROFILE_KEY``            Fernet key that encrypts behavioral profiles
     ``BBA_MODEL_PATH``             encoder directory (default ``models/browser-human-kmt``)
     ``BBA_POLICY_PATH``            optional JSON risk policy overriding the built-in defaults
@@ -54,7 +56,7 @@ _WEAK_JWT_SECRETS = frozenset({
     "jwtsecret", "jwt-secret", "your-secret-key", "test-secret",
 })
 _MIN_JWT_SECRET_LENGTH = 32
-_SECRET_FIELDS = ("database_url", "jwt_secret_key", "profile_key")
+_SECRET_FIELDS = ("database_url", "jwt_secret_key", "profile_key", "google_client_secret")
 
 
 def _parse_bool(value: str) -> bool:
@@ -107,10 +109,16 @@ class Settings:
     db_pool_timeout_seconds: int = 5
     user_db_pool_max_size: int = 8
     research_mode: bool = False
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
     @property
     def cadence_enabled(self) -> bool:
         return bool(self.origin or self.profile_key)
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def public_api_origin(self) -> str:
@@ -179,6 +187,8 @@ class Settings:
                         and not (origin.scheme == "http" and origin.hostname in ("localhost",)
                                  and self.environment != "production"))):
                 raise ValueError("origin must be an allowed exact HTTPS origin, or http://localhost in development")
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ValueError("Google sign-in needs both BBA_GOOGLE_CLIENT_ID and BBA_GOOGLE_CLIENT_SECRET")
         if self.api_origin:
             api = urlsplit(self.api_origin)
             if (not api.hostname or api.username is not None or api.password is not None
@@ -229,6 +239,8 @@ class Settings:
             db_pool_timeout_seconds=number("BBA_DB_POOL_TIMEOUT_SECONDS", "db_pool_timeout_seconds"),
             user_db_pool_max_size=number("BBA_USER_DB_POOL_MAX_SIZE", "user_db_pool_max_size"),
             research_mode=_parse_bool(env("BBA_RESEARCH_MODE", "false")),
+            google_client_id=env("BBA_GOOGLE_CLIENT_ID", "").strip(),
+            google_client_secret=env("BBA_GOOGLE_CLIENT_SECRET", "").strip(),
         )
 
     def __repr__(self) -> str:

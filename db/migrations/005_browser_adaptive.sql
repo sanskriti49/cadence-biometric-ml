@@ -2,7 +2,7 @@ BEGIN;
 
 ALTER TABLE browser_risk_windows DROP CONSTRAINT IF EXISTS browser_risk_windows_observation_check;
 ALTER TABLE browser_risk_windows ADD CONSTRAINT browser_risk_windows_observation_check
-    CHECK (observation IN ('genuine_like', 'suspicious', 'uncertain', 'insufficient'));
+    CHECK (observation IN ('genuine_like', 'suspicious', 'uncertain', 'insufficient')) NOT VALID;
 ALTER TABLE browser_risk_windows ADD COLUMN IF NOT EXISTS captured_from TIMESTAMPTZ;
 ALTER TABLE browser_risk_windows ADD COLUMN IF NOT EXISTS captured_until TIMESTAMPTZ;
 ALTER TABLE browser_risk_windows ADD COLUMN IF NOT EXISTS quality JSONB;

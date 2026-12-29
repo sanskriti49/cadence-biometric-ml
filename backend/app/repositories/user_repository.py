@@ -38,7 +38,7 @@ from backend.app.errors import AppError
 class UserRecord:
     """Immutable persisted user record (identity + Argon2id hash).
 
-    ``password_hash`` is internal-only. The API layer maps this into a safe,
+    ``password_hash`` is internal-only, and empty for an account that only signs in with Google. The API layer maps this into a safe,
     hash-free response schema before anything leaves the process.
     """
 
@@ -47,6 +47,7 @@ class UserRecord:
     password_hash: str
     created_at: str
     updated_at: str
+    session_epoch: int = 0
 
 
 class UsernameExistsError(AppError):
@@ -74,6 +75,18 @@ class UserRepository(ABC):
     @abstractmethod
     def get_by_id(self, user_id: str) -> Optional[UserRecord]:
         """Return the user for ``id`` (UUID string) or ``None``."""
+
+    @abstractmethod
+    def get_by_google(self, subject: str) -> Optional[UserRecord]:
+        """Return the user linked to this Google account id or ``None``."""
+
+    @abstractmethod
+    def create_google(self, user: UserRecord, subject: str) -> UserRecord:
+        """Insert ``user`` linked to a Google account id; raise :class:`UsernameExistsError` if either is taken."""
+
+    @abstractmethod
+    def change_password(self, user_id: str, password_hash: str) -> None:
+        """Replace the password hash and raise the session epoch, which ends every existing session."""
 
     @abstractmethod
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:

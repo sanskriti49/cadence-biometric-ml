@@ -1,0 +1,57 @@
+/* Pink means "this isn't you", so a page that isn't ours is pink too. These rules stand alone:
+   the crash screen has to work when the rest of the page's styles never arrived. */
+.lost {
+  --field: var(--other); --mark: var(--ink);
+  min-height: 100dvh; display: flex; flex-direction: column; background: var(--field); color: var(--mark);
+}
+:root[data-theme="dark"] .lost { --field: var(--night); --mark: var(--bone); }
+:root .lost .site-nav { --cadence-ink: var(--mark); --cadence-muted: var(--mark); --cadence-accent: var(--mark); background: transparent; }
+:root .lost .site-nav .site-nav-inner { width: min(75rem, 100% - clamp(2rem, 6vw, 5rem)); }
+.lost-brand { align-self: start; margin: 1.6rem max(1rem, (100% - 75rem) / 2, 3vw) 0; color: inherit; font-size: 1.6rem; text-decoration: none; }
+
+.lost-main {
+  flex: 1; display: grid; align-content: center; justify-items: start; gap: clamp(.6rem, 1.8vh, 1rem);
+  width: min(75rem, 100% - clamp(2rem, 6vw, 5rem)); margin-inline: auto; padding-block: clamp(1rem, 3vh, 2.5rem) clamp(2rem, 6vh, 4rem);
+}
+.lost-main:focus { outline: none; }
+.lost-main h1 { margin: clamp(.4rem, 1.5vh, 1rem) 0 0; font: 900 clamp(2.6rem, 6.4vw, 5.6rem)/.92 var(--cadence-display); font-stretch: 84%; letter-spacing: -.03em; text-wrap: balance; }
+.lost-lead { margin: 0; max-width: 46ch; font-size: clamp(1.05rem, 1.5vw, 1.25rem); font-weight: 500; line-height: 1.45; }
+.lost-hint { margin: 0; font-weight: 650; }
+.lost-actions > a { text-decoration: none; }
+.lost-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-block-start: .5rem; }
+:root:root:not([data-theme="dark"]) .lost :is(.public-button-primary, .cx-button--primary, .site-nav-action--accent) { --cap: var(--ink); --cap-ink: var(--bone); }
+
+/* Keys. The round one is held longest, so it is the widest, like the letters in the logo. */
+.lost-keys { --size: min(calc(76vw / var(--keys)), 38vh, 17rem); --deep: calc(var(--size) * .085); display: flex; gap: clamp(.4rem, 1.2vw, 1rem); width: 100%; padding-block-end: var(--deep); }
+.lost-key {
+  --face: var(--you); --side: #c08f00;
+  flex: none; width: var(--size); height: var(--tall, var(--size)); display: grid; place-items: center; padding: 0; border: 0; border-radius: calc(var(--size) * .16);
+  background: var(--face); color: var(--ink); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  box-shadow: inset 0 0 0 calc(var(--size) * .018) color-mix(in srgb, #fff, transparent 55%), 0 var(--deep) 0 var(--side);
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+.lost-key--round { --face: #fff; --side: #b7a9b6; flex: 1; width: auto; min-width: 0; }
+:root[data-theme="dark"] .lost-key--round { --face: var(--bone); --side: #b99f86; }
+.lost-key:is(:active, [data-down]) { transform: translateY(calc(var(--deep) * .8)); box-shadow: inset 0 0 0 calc(var(--size) * .018) color-mix(in srgb, #fff, transparent 55%), 0 calc(var(--deep) * .2) 0 var(--side); }
+.lost .lost-key:focus-visible { outline: 4px solid var(--mark); outline-offset: 4px; }
+.lost-letter { font: 900 calc(var(--size) * .86)/1 var(--cadence-display); font-stretch: 100%; translate: 0 4%; }
+
+/* The hole in the round key, with Copycat standing in it. */
+.lost-hole { position: relative; display: block; width: 86%; height: 76%; border: calc(var(--size) * .13) solid var(--ink); border-radius: 99rem; overflow: hidden; background: #a92363; }
+.lost-cat { --wide: calc(var(--size) * .68); position: absolute; inset: auto auto calc(var(--size) * -.16) calc(12% + var(--spot) * (76% - var(--wide))); width: var(--wide); transition: transform .2s cubic-bezier(.5, 0, .8, .4); }
+.lost-cat:not([data-hidden]) { transition: transform .38s cubic-bezier(.2, 1.5, .4, 1); }
+.lost-cat[data-hidden] { transform: translateY(115%); }
+:root .lost .critter { --critter-edge: transparent; width: 100%; }
+
+@media (max-width: 48rem) {
+  .lost-main { align-content: start; padding-block-start: 1.5rem; }
+  /* Taller keys on a phone, so the round one stands up like a real 0. */
+  .lost-keys { --tall: min(calc(var(--size) * 1.75), 32vh); }
+  .lost-hole { width: 84%; height: 84%; }
+  .lost-cat { --wide: calc(var(--size) * .8); inset-inline-start: calc(var(--spot) * (100% - var(--wide))); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lost-key { animation: lost-drop .55s cubic-bezier(.3, 1.35, .5, 1) calc(var(--order) * 80ms) backwards; }
+  @keyframes lost-drop { from { transform: translateY(-45%); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .lost-key, .lost-cat, .lost-cat:not([data-hidden]) { transition: none; } }

@@ -79,7 +79,7 @@ def sign_in(page, origin, username, password):
     page.locator("#lgn-username").fill(username)
     page.locator("#lgn-password").fill(password)
     page.get_by_role("button", name="Sign in").click()
-    expect(page.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+    expect(page.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
 
 
 def step(text):
@@ -109,9 +109,8 @@ def main():
         owner.goto(args.origin + "/register")
         owner.locator("#reg-username").fill(username)
         owner.locator("#reg-password").fill(password)
-        owner.locator("#reg-confirm").fill(password)
         owner.get_by_role("button", name="Create account").click()
-        expect(owner.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(owner.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
         token = token_of(owner)
         records = owner.evaluate(KEY_RECORDS)
         jkt = claims_of(token)["cnf"]["jkt"]
@@ -182,8 +181,11 @@ def main():
 
         step("5. browser A is unaffected: reload, concurrent calls, a second tab")
         owner_requests.clear()
+        # Long after signing in, the first passkey asks for the password again.
+        owner.route("**/cadence/status", lambda route: route.fulfill(
+            json={**route.fetch().json(), "needs_password": True}))
         owner.reload()
-        expect(owner.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(owner.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
         assert token_of(owner) == token
         concurrent = owner.evaluate("""async (token) => {
           const { cadence } = await import("/src/api.js");
@@ -204,8 +206,11 @@ def main():
         second.get_by_role("button", name="Sign out").click()
         expect(second).to_have_url(args.origin + "/login", timeout=20_000)
         assert [record["jkt"] for record in owner.evaluate(KEY_RECORDS)] == [jkt]
+        # Long after signing in, the first passkey asks for the password again.
+        owner.route("**/cadence/status", lambda route: route.fulfill(
+            json={**route.fetch().json(), "needs_password": True}))
         owner.reload()
-        expect(owner.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(owner.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
         step("   second tab: its own key; signing it out removed only its key; tab 1 still works")
 
         step("6. browser-side cost of one proof (Web Crypto ES256 + SHA-256 ath)")
@@ -240,17 +245,21 @@ def main():
 
         step("8. a cloned tab revokes the session without BroadcastChannel")
         owner_context.add_init_script("Object.defineProperty(window, 'BroadcastChannel', { value: undefined })")
+        # Long after signing in, the first passkey asks for the password again.
+        owner.route("**/cadence/status", lambda route: route.fulfill(
+            json={**route.fetch().json(), "needs_password": True}))
         owner.reload()
-        expect(owner.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(owner.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
         owner.get_by_label("Your account password").fill("incorrect confirmation password")
         owner.get_by_role("button", name="Create passkey").click()
         expect(owner.get_by_text("That password is not correct.")).to_be_visible(timeout=20_000)
+        owner.unroute("**/cadence/status")
         assert token_of(owner) == new_token
 
         with owner.expect_popup() as popup:
             owner.evaluate("window.open('/app', '_blank')")
         clone = popup.value
-        expect(clone.get_by_role("heading", name="Set up Cadence")).to_be_visible(timeout=20_000)
+        expect(clone.get_by_role("heading", name="Create your passkey")).to_be_visible(timeout=20_000)
         assert token_of(clone) == new_token
         clone.get_by_role("button", name="Sign out").click()
         expect(clone).to_have_url(args.origin + "/login", timeout=20_000)

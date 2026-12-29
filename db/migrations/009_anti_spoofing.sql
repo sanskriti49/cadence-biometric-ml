@@ -2,12 +2,12 @@ BEGIN;
 
 ALTER TABLE browser_risk_windows DROP CONSTRAINT IF EXISTS browser_risk_windows_observation_check;
 ALTER TABLE browser_risk_windows ADD CONSTRAINT browser_risk_windows_observation_check
-    CHECK (observation IN ('genuine_like', 'suspicious', 'uncertain', 'insufficient', 'spoof'));
+    CHECK (observation IN ('genuine_like', 'suspicious', 'uncertain', 'insufficient', 'spoof')) NOT VALID;
 ALTER TABLE browser_risk_windows ADD COLUMN IF NOT EXISTS liveness JSONB;
 
 ALTER TABLE browser_live_sessions DROP CONSTRAINT IF EXISTS browser_live_sessions_reason_check;
 ALTER TABLE browser_live_sessions ADD CONSTRAINT browser_live_sessions_reason_check
-    CHECK (restriction_reason IS NULL OR restriction_reason IN ('behavior', 'idle', 'account', 'liveness'));
+    CHECK (restriction_reason IS NULL OR restriction_reason IN ('behavior', 'idle', 'account', 'liveness')) NOT VALID;
 
 ALTER TABLE browser_tokens ADD COLUMN IF NOT EXISTS jkt TEXT;
 ALTER TABLE browser_tokens ADD COLUMN IF NOT EXISTS operation BYTEA;

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import {
   LINES, PHRASE, averageDifference, bars, exampleKeys, letterTimes, letterWidths, longestLine, summary, usesHolds,
 } from "../lib/rhythmPrint.js";
+import Critter from "../critters/Critter.jsx";
 
 const examples = {
   you: exampleKeys(
@@ -178,6 +179,8 @@ export default function Stage({ session }) {
           </div>
 
           <div id="rhythm-demo" className="stage-panel" tabIndex={-1}>
+            <Critter who="tap" className="stage-critter" typing mood={hand === "other" ? "worried" : mode === "result" ? "happy" : "calm"}
+              up={hand === "you" && count > 0 && count < PHRASE.length ? count % 2 : null} />
             {mode === "example" && (
               <>
                 <p className="stage-caption">{hand === "you" ? <><strong>You</strong> typing four words</> : <><strong>Someone else</strong> typing the same words</>}</p>

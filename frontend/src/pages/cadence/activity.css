@@ -23,23 +23,15 @@
 }
 .activity-filter { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 .activity-filter legend { padding: 0 0 .25rem; }
-.activity-filter > div { display: flex; flex-wrap: wrap; gap: .18rem .5rem; }
+.activity-filter > div { display: inline-flex; flex-wrap: wrap; padding: .3rem; border-radius: 1.6rem; background: color-mix(in srgb, var(--cadence-ink), transparent 90%); }
 .activity-filter button {
-  min-height: 2.75rem;
-  padding: .4rem .65rem;
-  border: 0;
-  border-bottom: 1px solid var(--cadence-line);
-  color: var(--cadence-muted);
-  background: transparent;
-  font: 650 .86rem/1.2 var(--cadence-sans);
-  cursor: pointer;
+  min-height: 2.5rem; padding: .3rem 1rem; border: 0; border-radius: 99rem; color: var(--cadence-ink); background: transparent;
+  font: 650 .92rem/1.2 var(--cadence-sans); cursor: pointer; transition: background-color .25s, color .25s;
 }
-.activity-filter button:hover { color: var(--cadence-ink); background: var(--cadence-surface); }
-.activity-filter button[aria-pressed="true"] {
-  color: var(--cadence-ink);
-  background: var(--cadence-paper);
-  box-shadow: inset 0 -2px var(--cadence-accent);
-}
+.activity-filter button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
+.activity-filter button[aria-pressed="true"] { color: var(--cadence-canvas); background: var(--cadence-ink); text-decoration: none; }
+:root[data-theme="dark"] .activity-filter button[aria-pressed="true"] { color: var(--ink); background: var(--you); }
+.activity-state a { color: var(--cadence-accent); text-underline-offset: .2em; }
 .activity-summary { border-block: 1px solid var(--cx-line-strong); }
 .activity-summary-copy { padding-block: clamp(1rem, 3vw, 1.75rem); }
 .activity-summary h2, .activity-section-head h2, .activity-detail h2 {
@@ -245,16 +237,6 @@
   border-radius: 2px;
 }
 .activity-signal-marks [data-scored="true"] { fill: var(--cadence-ink); stroke: var(--cadence-ink); }
-.activity-first-path {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .9rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.activity-first-plate { margin-bottom: .45rem; background: var(--cadence-input); border-block: 1px solid var(--cadence-line); }
-.activity-first-path p { color: var(--cadence-muted); }
 .activity .trust-diagram .public-text-link {
   justify-self: start;
   color: var(--cadence-ink);
@@ -262,8 +244,6 @@
   text-underline-offset: .2em;
 }
 .activity .trust-diagram .public-text-link:hover { color: var(--cadence-accent); }
-.activity-quiet-plate { max-width: 16rem; margin: 0 0 .45rem; }
 @media (max-width: 40rem) {
-  .activity-first-path { grid-template-columns: 1fr; }
-  .activity-first-plate { max-width: 18rem; }
+
 }

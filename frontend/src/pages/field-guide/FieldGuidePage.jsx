@@ -67,9 +67,9 @@ const examples = [
 ];
 
 const stages = [
-  ["Capture a window", "Key timing and pointer movement arrive in windows of about 15 seconds.", "capture"],
-  ["Compare with your reference", "Each usable signal is encoded and compared separately. One enrolled signal can be enough.", "compare"],
-  ["Read across windows", "Repeated low scores can pause the session. A long idle period is a separate reason.", "decide"],
+  ["It listens for 15 seconds", "Cadence collects the timing of your keys and mouse in stretches of about 15 seconds.", "capture"],
+  ["It compares that with you", "Typing and mouse are each compared with the rhythm you taught it. One of them can be enough.", "compare"],
+  ["It waits before locking", "One odd check does nothing. Three out of six lock the session, and so does a long quiet spell.", "decide"],
 ];
 
 function ModelPlate({ kind }) {
@@ -124,8 +124,8 @@ function ReplayRate({ label, total, count }) {
 
 const controls = [
   {
-    title: "Refresh your reference",
-    text: "Teach Cadence again from Settings if you change your keyboard or pointer, or if passkey prompts interrupt your usual work too often.",
+    title: "Teach it again",
+    text: "Do this from Settings if you change keyboard or mouse, or if Cadence locks too often.",
   },
   {
     title: "Delete your rhythm",
@@ -133,7 +133,15 @@ const controls = [
   },
   {
     title: "Keep a recovery code",
-    text: "Store your one-time recovery codes somewhere separate from this browser. If you lose your passkey, use your account password and a code to remove it, then create a new passkey.",
+    text: "Store your one-time recovery codes somewhere separate from this browser. If you lose your passkey, use your usual sign-in and a code to remove it, then create a new passkey.",
+  },
+  {
+    title: "Forgot your password",
+    text: "Set a new one from the sign-in page and confirm it with your passkey. Every open session is signed out.",
+  },
+  {
+    title: "If you use Google",
+    text: "Cadence keeps Google’s ID for your account. It uses your email address once, to suggest a username, and doesn’t store the address. Google sign-in still needs your passkey once you’ve created one.",
   },
 ];
 
@@ -268,7 +276,7 @@ function GuideContent() {
         <div className="field-guide-heading">
           <h2 id="reader-title">Read a check</h2>
 
-          <p>Compare four examples of what you might see while you work.</p>
+          <p>Four results you might see while you work.</p>
 
         </div>
 
@@ -277,9 +285,9 @@ function GuideContent() {
 
       <section id="the-model" className="field-guide-section" aria-labelledby="model-title">
         <div className="field-guide-heading">
-          <h2 id="model-title">From movement to a decision</h2>
+          <h2 id="model-title">How Cadence decides</h2>
 
-          <p>Your reference is built from samples of your own typing and pointer rhythm during setup.</p>
+          <p>It only ever compares you with yourself, using what you taught it during setup.</p>
 
         </div>
 
@@ -357,9 +365,9 @@ function PrivacyContent() {
         </div>
 
         <div className="field-guide-boundary">
-          <p>Cadence is designed for a handover at an unlocked, signed-in browser. Sustained changes in rhythm or a long idle period can restrict the session. A passkey confirms that you can resume.</p>
+          <p>Cadence is for one moment: someone else sits down at your open, signed-in browser. If the rhythm stays different, or nobody types for a while, it locks. Your passkey opens it again.</p>
 
-          <p>Browser monitoring has limited visibility once a device is compromised or a session token is stolen. The threat model covers those limits and how the app handles them.</p>
+          <p>It can’t help much if the device itself is hacked. The threat model lists what it can and can’t stop.</p>
 
           <a href={source + "THREAT_MODEL.md"}>Read the threat model</a>
 
@@ -389,8 +397,8 @@ export default function FieldGuidePage({ view = "guide" }) {
 
             <p className="field-guide-lede">
               {privacy
-                ? "See what Cadence uses for a rhythm check, what it keeps, and how to remove your data."
-                : "Cadence learns the timing of your typing and pointer movement, then checks for changes after sign-in."}
+                ? "What Cadence uses, what it keeps, and how to delete it."
+                : "Cadence learns how you type and move the mouse, then notices when that changes."}
             </p>
 
           </div>

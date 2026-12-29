@@ -8,7 +8,8 @@ per-login advisory lock and checks the session is not revoked
 * behavior: accumulated low-confidence input;
 * idle: no behavioral evidence and no passkey check for the idle limit
   (a window that looked like someone else is not evidence of the owner);
-* liveness: a high-confidence replay matches earlier windows.
+* liveness: a high-confidence replay matches earlier windows;
+* sign_in: a Google sign-in to an account with a passkey, until that passkey is verified.
 
 Restrictions apply to the submitting login. A verified passkey clears a
 restriction. Saving the note requires a single-use WebAuthn grant bound to
@@ -220,6 +221,11 @@ class CadenceRepository:
         if row is None:
             raise AppError("passkey_changed", "Start a new passkey request.", 409)
 
+    def record_passkey_use(self, user, key_id, old_count, new_count):
+        """Store the new sign count for a passkey check made outside any session (a password reset)."""
+        with self.pool.connection() as connection:
+            self._update_sign_count(connection, user, key_id, old_count, new_count)
+
     def authorize_passkey_action(self, user, key_id, old_count, new_count, purpose, operation=None, adapt=None):
         """Issue a short-lived, single-use grant for one purpose (and optionally one exact payload).
 
@@ -346,6 +352,12 @@ class CadenceRepository:
             self._restrict(connection, user, "idle")
             return "idle"
         return None
+
+    def hold_sign_in(self, user):
+        """Start a session locked until its passkey is verified. Accounts still being set up are let in."""
+        with self._active(user) as connection:
+            if connection.execute("SELECT 1 FROM browser_passkeys WHERE user_id = %s", (user.id,)).fetchone():
+                self._restrict(connection, user, "sign_in")
 
     def _require_unrestricted(self, connection, user):
         if self._restriction(connection, user):

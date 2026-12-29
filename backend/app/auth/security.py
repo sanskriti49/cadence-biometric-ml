@@ -94,8 +94,10 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(settings: Settings, subject: str, *, jkt: str) -> str:
+def create_access_token(settings: Settings, subject: str, *, jkt: str, epoch: int = 0) -> str:
     """Sign a short-lived access token for ``subject``, bound to the DPoP key ``jkt``.
+
+    ``epoch`` is the account's session epoch. A password reset raises it, which ends older sessions.
 
     Raises:
         AuthUnavailableError: when no strong JWT secret is configured.
@@ -117,6 +119,8 @@ def create_access_token(settings: Settings, subject: str, *, jkt: str) -> str:
         "exp": issued_at + timedelta(minutes=settings.jwt_access_token_expire_minutes),
         "cnf": {"jkt": jkt},
     }
+    if epoch:
+        payload["epoch"] = epoch
     nonce = secrets.token_urlsafe(18)
     return jwt.encode(
         payload,

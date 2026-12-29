@@ -21,7 +21,7 @@ const questions = [
   },
   {
     question: "Does it watch other tabs or apps?",
-    answer: "During protection, Cadence checks activity in its own Session Desk. It’s designed to notice when someone else takes over that browser session while it’s signed in.",
+    answer: "During protection, Cadence checks activity in its own desk page. It’s designed to notice when someone else takes over that browser session while it’s signed in.",
     link: ["/privacy#the-boundary", "See what protection covers"],
   },
   {

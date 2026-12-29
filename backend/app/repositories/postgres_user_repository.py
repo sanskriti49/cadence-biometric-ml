@@ -68,6 +68,7 @@ USER_COLUMNS: Tuple[str, ...] = (
     "password_hash",
     "created_at",
     "updated_at",
+    "session_epoch",
 )
 
 INSERT_USER_SQL = """
@@ -77,14 +78,31 @@ VALUES (%s, %s, %s, %s, %s)
 """
 
 SELECT_USER_BY_USERNAME_SQL = """
-SELECT id, username, password_hash, created_at, updated_at
+SELECT id, username, password_hash, created_at, updated_at, session_epoch
 FROM users
 WHERE username = %s
 """
 
 SELECT_USER_BY_ID_SQL = """
-SELECT id, username, password_hash, created_at, updated_at
+SELECT id, username, password_hash, created_at, updated_at, session_epoch
 FROM users
+WHERE id = %s
+"""
+
+SELECT_USER_BY_GOOGLE_SQL = """
+SELECT id, username, password_hash, created_at, updated_at, session_epoch
+FROM users
+WHERE google_sub = %s
+"""
+
+INSERT_GOOGLE_USER_SQL = """
+INSERT INTO users
+    (id, username, password_hash, created_at, updated_at, google_sub)
+VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+CHANGE_PASSWORD_SQL = """
+UPDATE users SET password_hash = %s, session_epoch = session_epoch + 1, updated_at = now()
 WHERE id = %s
 """
 
@@ -137,13 +155,14 @@ def _to_iso(value: Any) -> str:
 
 def row_to_user(row: Tuple[Any, ...]) -> UserRecord:
     """Convert a SELECT row (in :data:`USER_COLUMNS` order) back to a user."""
-    user_id, username, password_hash, created_at, updated_at = row
+    user_id, username, password_hash, created_at, updated_at, *epoch = row
     return UserRecord(
         id=str(user_id),
         username=str(username),
         password_hash=str(password_hash),
         created_at=_to_iso(created_at),
         updated_at=_to_iso(updated_at),
+        session_epoch=int(epoch[0]) if epoch else 0,
     )
 
 
@@ -295,10 +314,22 @@ class PostgresUserRepository(UserRepository):
         )
         return row_to_user(row) if row is not None else None
 
+    def get_by_google(self, subject: str) -> Optional[UserRecord]:
+        row = self._run(lambda conn: conn.execute(SELECT_USER_BY_GOOGLE_SQL, (subject,)).fetchone())
+        return row_to_user(row) if row is not None else None
+
+    def create_google(self, user: UserRecord, subject: str) -> UserRecord:
+        self._run(lambda conn: conn.execute(INSERT_GOOGLE_USER_SQL, (*user_to_values(user), subject)),
+                  unique_username=user.username)
+        return user
+
+    def change_password(self, user_id: str, password_hash: str) -> None:
+        self._run(lambda conn: conn.execute(CHANGE_PASSWORD_SQL, (password_hash, user_id)))
+
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:
         row = self._run(lambda conn: conn.execute(
             """
-            SELECT id, username, password_hash, created_at, updated_at
+            SELECT id, username, password_hash, created_at, updated_at, session_epoch
             FROM users WHERE id = %s AND NOT EXISTS (
                 SELECT 1 FROM revoked_auth_sessions AS revoked
                 WHERE revoked.user_id = users.id AND revoked.session_id = %s
@@ -360,7 +391,7 @@ class PostgresUserRepository(UserRepository):
         def _op(conn):
             user_row = conn.execute(
                 """
-                SELECT id, username, password_hash, created_at, updated_at
+                SELECT id, username, password_hash, created_at, updated_at, session_epoch
                 FROM users WHERE id = %s AND NOT EXISTS (
                     SELECT 1 FROM revoked_auth_sessions AS revoked
                     WHERE revoked.user_id = users.id AND revoked.session_id = %s

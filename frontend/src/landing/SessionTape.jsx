@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
 
 const you = [5, 9, 4, 6, 11, 5, 4, 8, 6, 10, 5, 7];
 const other = [12, 4, 8, 13, 4, 10, 6, 14, 5, 9, 4, 12];
@@ -29,13 +30,16 @@ export default function SessionTape() {
   const [active, setActive] = useState(0);
 
   useEffect(() => {
+    const glide = { position: 0 };
+    const smooth = matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches;
+    const place = () => tape.current?.style.setProperty("--position", glide.position.toFixed(3));
     let frame = 0;
     function draw() {
       frame = 0;
       const { top, height } = section.current.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -top / (height - innerHeight)));
       const position = progress * (windows.length - 1);
-      tape.current.style.setProperty("--position", position.toFixed(3));
+      gsap.to(glide, { position, duration: smooth ? .45 : 0, ease: "power3.out", overwrite: true, onUpdate: place });
       setActive(Math.round(position));
     }
     const request = () => { frame ||= requestAnimationFrame(draw); };
@@ -44,6 +48,7 @@ export default function SessionTape() {
     addEventListener("resize", request);
     return () => {
       cancelAnimationFrame(frame);
+      gsap.killTweensOf(glide);
       removeEventListener("scroll", request);
       removeEventListener("resize", request);
     };

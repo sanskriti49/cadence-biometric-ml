@@ -5,7 +5,6 @@ import { Link } from "react-router";
 import CadenceWordmark from "./CadenceWordmark.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
-
 export default function AuthenticatedHeader({ children }) {
 	const session = useAuth();
 	const pending = useRef(false);
@@ -31,7 +30,7 @@ export default function AuthenticatedHeader({ children }) {
 	return (
 		<header className="auth-header cadence-header site-nav">
 			<div className="site-nav-inner">
-				<Link to="/app" className="site-nav-brand" aria-label="Cadence">
+				<Link to="/" className="site-nav-brand" aria-label="Cadence">
 					<CadenceWordmark />
 				</Link>
 
@@ -50,22 +49,18 @@ export default function AuthenticatedHeader({ children }) {
 					>
 						{signingOut ? "Signing out" : "Sign out"}
 					</button>
-
 				</div>
-
 			</div>
 
 			{signOutError && (
 				<div role="alert" className="auth-signout-error">
-					Signing out on the server failed. Try again so this session is fully closed.
+					Signing out on the server failed. Try again so this session is fully
+					closed.
 					<button type="button" onClick={() => logOut({ broadcast: false })}>
 						Clear this tab
 					</button>
-
 				</div>
-
 			)}
 		</header>
-
 	);
 }

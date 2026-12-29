@@ -7,17 +7,23 @@ export function passkeysSupported() {
 }
 
 
-export async function passkeyCeremony(token, path, { body, create = false, signal, onCancel } = {}) {
+/** Open the browser's passkey prompt. */
+export async function askPasskey(options, { create = false, signal } = {}) {
   const type = globalThis.PublicKeyCredential;
+  const parse = create ? type.parseCreationOptionsFromJSON : type.parseRequestOptionsFromJSON;
+  const credential = await navigator.credentials[create ? "create" : "get"]({ publicKey: parse.call(type, options), signal });
+  if (!credential?.toJSON) throw Object.assign(new Error("The passkey prompt was closed."), { name: "NotAllowedError" });
+  return credential;
+}
+
+export async function passkeyCeremony(token, path, { body, create = false, signal, onCancel } = {}) {
   if (!passkeysSupported()) {
     throw Object.assign(new Error("Passkeys are not available in this browser."), { name: "NotSupportedError" });
   }
   const { options, ticket } = await cadence(token, path + "/options", { method: "POST", body, signal });
-  const parse = create ? type.parseCreationOptionsFromJSON : type.parseRequestOptionsFromJSON;
   let credential;
   try {
-    credential = await navigator.credentials[create ? "create" : "get"]({ publicKey: parse.call(type, options), signal });
-    if (!credential?.toJSON) throw Object.assign(new Error("The passkey prompt was closed."), { name: "NotAllowedError" });
+    credential = await askPasskey(options, { create, signal });
   } catch (error) {
     if (onCancel) await onCancel(ticket).catch(() => {});
     throw error;

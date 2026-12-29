@@ -115,15 +115,15 @@ def build_versioned_router(prefix: str) -> APIRouter:
         user = repository.get_by_username(payload.username)
         acquire_password_slot()
         try:
-            valid = verify_password(payload.password, user.password_hash if user else _DUMMY_HASH)
+            valid = verify_password(payload.password, user.password_hash if user and user.password_hash else _DUMMY_HASH)
         finally:
             password_slots.release()
-        if user is None or not valid:
+        if user is None or not user.password_hash or not valid:
             repository.record_login_failure(payload.username, settings.login_max_failures,
                                             settings.login_lockout_seconds)
             raise InvalidCredentialsError()
         repository.clear_login_failures(payload.username)
-        token = create_access_token(settings, subject=user.id, jkt=proof.jkt)
+        token = create_access_token(settings, subject=user.id, jkt=proof.jkt, epoch=user.session_epoch)
         return TokenResponse(access_token=token, token_type="DPoP")
 
     @api.get("/auth/me", summary="Return the signed-in account")

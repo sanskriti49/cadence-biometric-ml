@@ -3,36 +3,26 @@ import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
-import EditorialArt from "../../components/EditorialArt.jsx";
+import LivePrint from "../../components/LivePrint.jsx";
 import SignalBoard from "../../components/SignalBoard.jsx";
-import { PHASES, errorMessage } from "../../lib/messages.js";
+import { errorMessage } from "../../lib/messages.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
+import DeskBuddy from "../../critters/DeskBuddy.jsx";
 import VerdictMeasure from "./VerdictMeasure.jsx";
 
 const NOTE_LIMIT = 2000;
 const checkTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
-const phaseNotes = {
-  ready: "Type or move your pointer to start a window.",
-  hidden: "Capture resumes when you return to this tab.",
-  retrying: "Cadence will retry when you use the page again.",
-  off: "Open your session to start recording rhythm.",
-};
+const USUAL = (seconds) => `Work as usual. Cadence checks your rhythm every ${seconds} seconds.`;
 
-function NoteBoundary() {
-  return (
-    <figure className="cx-note-boundary">
-      <div className="cx-note-art"><EditorialArt scene="note" /><EditorialArt scene="input" /></div>
-
-      <figcaption>
-        <span><strong>Note text</strong><span>Sent when you save.</span></span>
-
-        <span><strong>Rhythm checks</strong><span>Use timing only.</span></span>
-
-      </figcaption>
-
-    </figure>
-
-  );
+/** What Cadence thinks right now, in plain words. One odd check is never treated as proof. */
+function verdict(phase, observation, seconds) {
+  if (phase === "hidden") return ["Paused while you’re away.", "It carries on when you come back to this tab."];
+  if (phase === "retrying") return ["Reconnecting.", "Your note is safe here. Cadence will try again as you work."];
+  if (observation === "suspicious") return ["That one was different.", "One odd check is fine. A few more and Cadence locks until you use your passkey."];
+  if (observation === "genuine_like") return ["That’s you.", USUAL(seconds)];
+  if (observation === "insufficient") return ["Keep going.", "That stretch was too quiet to check."];
+  if (observation === "uncertain") return ["Hard to tell.", "Nothing to worry about. The next check will help."];
+  return ["Just start typing.", USUAL(seconds)];
 }
 
 function LatestCheck({ token, lastCheck }) {
@@ -57,9 +47,9 @@ function LatestCheck({ token, lastCheck }) {
   return (
     <section className="cx-status-last" aria-labelledby="latest-check-title">
       <div className="cx-latest-head">
-        <h3 id="latest-check-title">Latest check</h3>
+        <h2 id="latest-check-title">Last check</h2>
 
-        <Link to="/activity">View all activity <span aria-hidden="true">↗</span></Link>
+        <Link to="/activity">All activity</Link>
       </div>
 
       <div role="status" aria-live="polite">
@@ -82,7 +72,7 @@ function LatestCheck({ token, lastCheck }) {
 
         ) : <p className="cx-check-inputs">{failed
           ? "Couldn’t load your last check. New checks will still appear here."
-          : "The next check will appear here."}</p>}
+          : "Your first check will show up here."}</p>}
 
       </div>
 
@@ -92,7 +82,7 @@ function LatestCheck({ token, lastCheck }) {
   );
 }
 
-export default function Workspace({ token, pendingNote, monitor, lastCheck, onSave, busy, onRestricted }) {
+export default function Workspace({ token, seconds, pendingNote, monitor, lastCheck, onSave, busy, onRestricted }) {
   const [draft, setDraft] = useState("");
   const [savedNote, setSavedNote] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -117,39 +107,26 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
     return () => controller.abort();
   }, [token, pendingNote, onRestricted]);
 
-  const phase = monitor.phase;
+  const { phase } = monitor;
+  const observation = lastCheck?.observation;
+  const [title, detail] = verdict(phase, observation, seconds);
   return (
     <>
-      <div className="cx-workbench">
-        <section className="cx-status" data-phase={phase} aria-labelledby="status-title">
-          <header className="cx-monitor-heading">
-            <p className="cx-monitor-label">Rhythm monitor</p>
-
-            <div role="status">
-              <div className="cx-status-state">
-                <span className="cx-phase-light" aria-hidden="true" />
-                <h2 id="status-title">{PHASES[phase] ?? PHASES.ready}</h2>
-
-              </div>
-
-              {phaseNotes[phase] && <p className="cx-monitor-detail">{phaseNotes[phase]}</p>}
-
-            </div>
-
-          </header>
-
-          <SignalBoard phase={phase} signal={monitor.signal} receipt={monitor.receipt} />
-
-          <LatestCheck token={token} lastCheck={lastCheck} />
-
-        </section>
-
-
-        <section className="cx-note" aria-labelledby="note-title">
-          <div className="cx-note-heading">
-            <h2 id="note-title"><label htmlFor="cadence-note">Your note</label></h2>
-            <span className="cx-note-count">{draft.length.toLocaleString()} / {NOTE_LIMIT.toLocaleString()}</span>
+      <section className="desk-live" aria-labelledby="status-title">
+        <header className="hero">
+          <div role="status">
+            <h1 id="status-title">{title}</h1>
           </div>
+          <p>{detail}</p>
+        </header>
+        <LivePrint phase={phase} signal={monitor.signal} seconds={seconds}>
+          <DeskBuddy phase={phase} observation={observation} />
+        </LivePrint>
+      </section>
+
+      <div className="desk">
+        <section className="cx-note" aria-labelledby="note-title">
+          <h2 id="note-title"><label htmlFor="cadence-note">Your note</label></h2>
 
           <textarea id="cadence-note" rows={8} maxLength={NOTE_LIMIT} autoComplete="off" value={draft}
             disabled={!loaded || busy} placeholder="What are you working on today?" aria-describedby="cadence-note-help"
@@ -164,6 +141,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
             <span className="cx-note-feedback" role="status">
               {saved && savedNote === draft ? "Saved." : loaded && draft !== savedNote ? "Unsaved changes" : !loaded && !error ? "Opening your note…" : ""}
             </span>
+            {draft.length > NOTE_LIMIT * .8 && <span className="cx-note-count">{(NOTE_LIMIT - draft.length).toLocaleString()} characters left</span>}
 
             <Button variant="primary" className="cx-button--save" disabled={!loaded || busy || draft === savedNote} onClick={async () => {
               setError("");
@@ -179,24 +157,23 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
 
           </div>
 
-          <NoteBoundary />
-          <p id="cadence-note-help" className="cx-note-help">Saving asks for your passkey.</p>
+          <p id="cadence-note-help" className="cx-note-help">Nothing you write leaves this page until you save. Saving asks for your passkey.</p>
 
           {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
 
         </section>
 
+        <aside className="desk-side">
+          <LatestCheck token={token} lastCheck={lastCheck} />
+          <details className="desk-details">
+            <summary>See the details</summary>
+            <SignalBoard phase={phase} signal={monitor.signal} receipt={monitor.receipt} />
+            <Link to="/guide" target="_blank" rel="noopener" aria-label="How to read a check (opens in a new tab)">
+              How to read a check <span aria-hidden="true">↗</span>
+            </Link>
+          </details>
+        </aside>
       </div>
-
-      <p className="cx-session-guide">
-        <Link to="/guide" target="_blank" rel="noopener" aria-label="How to read a rhythm check (opens in a new tab)">
-          How to read a rhythm check <span aria-hidden="true">↗</span>
-
-        </Link>
-
-      </p>
-
     </>
-
   );
 }

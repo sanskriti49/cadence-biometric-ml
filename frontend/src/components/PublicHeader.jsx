@@ -1,6 +1,7 @@
 import { useAuth } from "../auth.js";
 import CadenceWordmark from "./CadenceWordmark.jsx";
 import { Link, useLocation } from "react-router";
+import NavSwitch from "./NavSwitch.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import "./public-access.css";
 
@@ -20,7 +21,7 @@ export default function PublicHeader() {
           <CadenceWordmark />
         </Link>
 
-        <nav className={`site-nav-switch public-nav-switch${home ? " home-page-links" : ""}`} aria-label="Primary">
+        <NavSwitch className={`public-nav-switch${home ? " home-page-links" : ""}`} aria-label="Primary">
           {home && homeSections.map(([id, label]) => (
             <Link key={id} to={`/#${id}`} aria-current={hash === `#${id}` ? "location" : undefined}>{label}</Link>
 
@@ -29,13 +30,12 @@ export default function PublicHeader() {
 
           <Link to="/privacy" aria-current={pathname === "/privacy" ? "page" : undefined}>Privacy</Link>
 
-        </nav>
+        </NavSwitch>
 
         <div className="site-nav-actions">
           <ThemeToggle />
-          <Link className="site-nav-action site-nav-action--accent" to={session ? "/app" : "/login"}
-            aria-current={!session && pathname === "/login" ? "page" : undefined}>
-            {session ? "Open Cadence" : "Sign in"}
+          <Link className="site-nav-action site-nav-action--accent" to={session ? "/app" : pathname === "/login" ? "/register" : "/login"}>
+            {session ? "Open Cadence" : pathname === "/login" ? "Create account" : "Sign in"}
           </Link>
 
         </div>
