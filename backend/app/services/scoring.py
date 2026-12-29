@@ -28,7 +28,12 @@ class ScoringService:
         from ml.cadence.policy import RiskPolicy
 
         path = settings.policy_path
-        self.policy = RiskPolicy.model_validate_json(Path(path).read_bytes()) if path else RiskPolicy()
+        if path:
+            self.policy = RiskPolicy.model_validate_json(Path(path).read_bytes())
+        else:
+            default = RiskPolicy()
+            idle = getattr(settings, "idle_timeout_seconds", 600)
+            self.policy = RiskPolicy(horizon_seconds=max(default.horizon_seconds, default.history_size * idle))
 
     @property
     def loaded(self):

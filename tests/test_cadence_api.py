@@ -253,6 +253,46 @@ def test_sustained_mismatch_restricts_only_the_submitting_session(client, scores
     assert not status(client, other)["restricted"]
 
 
+def rewind(seconds):
+    """Move everything recorded so far into the past, as if the person had paused."""
+    with psycopg.connect(URL) as connection:
+        connection.execute("""UPDATE browser_risk_windows SET received_at = received_at - make_interval(secs => %(s)s),
+            captured_from = captured_from - make_interval(secs => %(s)s),
+            captured_until = captured_until - make_interval(secs => %(s)s)""", {"s": seconds})
+        connection.execute("""UPDATE browser_live_sessions SET
+            verified_at = verified_at - make_interval(secs => %(s)s),
+            last_window_at = last_window_at - make_interval(secs => %(s)s),
+            last_capture_end = last_capture_end - make_interval(secs => %(s)s),
+            last_evidence_at = last_evidence_at - make_interval(secs => %(s)s)""", {"s": seconds})
+
+
+def test_an_intruder_who_works_in_slow_bursts_is_restricted(client, scores):
+    headers = enrolled(client, "slowburst")
+    scores.value = .05
+    assert check(client, headers, 350)["restricted"] is False
+    rewind(240)
+    assert check(client, headers, 351)["restricted"] is False
+    rewind(240)
+    result = check(client, headers, 352)
+    assert result["restricted"] and result["restriction_reason"] == "behavior"
+
+
+def test_input_that_looks_like_someone_else_does_not_hold_off_the_idle_limit(client, scores):
+    headers = enrolled(client, "idlehold")
+
+    def last_evidence():
+        with psycopg.connect(URL) as connection:
+            return connection.execute("SELECT max(last_evidence_at) FROM browser_live_sessions").fetchone()[0]
+
+    before = last_evidence()
+    scores.value = .05
+    check(client, headers, 360)
+    assert last_evidence() == before
+    scores.value = .9
+    check(client, headers, 361)
+    assert last_evidence() > before
+
+
 def test_a_single_low_window_does_not_restrict(client, scores):
     headers = enrolled(client, "fay")
     for seed, value in enumerate((.9, .05, .9, .9)):

@@ -180,7 +180,7 @@ export default function Workspace({ token, pendingNote, monitor, lastCheck, onSa
           </div>
 
           <NoteBoundary />
-          <p id="cadence-note-help" className="cx-note-help">Saving may ask for your passkey.</p>
+          <p id="cadence-note-help" className="cx-note-help">Saving asks for your passkey.</p>
 
           {error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>}
 

@@ -6,7 +6,8 @@ per-login advisory lock and checks the session is not revoked
 ``docs/THREAT_MODEL.md``:
 
 * behavior: accumulated low-confidence input;
-* idle: no behavioral evidence and no passkey check for the idle limit;
+* idle: no behavioral evidence and no passkey check for the idle limit
+  (a window that looked like someone else is not evidence of the owner);
 * liveness: a high-confidence replay matches earlier windows.
 
 Restrictions apply to the submitting login. A verified passkey clears a
@@ -378,7 +379,7 @@ class CadenceRepository:
                           EXISTS (SELECT 1 FROM browser_passkeys WHERE user_id = %s)""",
                 (user.id, user.id)).fetchone()
             recent = (session["last_window"] is not None
-                      and now - session["last_window"] < timedelta(seconds=policy.horizon_seconds)
+                      and now - session["last_window"] < timedelta(seconds=policy.recent_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
             fresh = profile is not None and not restriction and self._evidence_fresh(connection, user, session)
             idle_reference = max(value for value in (session["last_evidence"], session["verified"]) if value) \
@@ -612,14 +613,14 @@ class CadenceRepository:
                          AND score IS NOT NULL AND received_at < %s
                          AND received_at > %s - make_interval(secs => %s)
                          AND received_at > COALESCE(%s::timestamptz, '-infinity')
-                       ORDER BY received_at""",
+                       ORDER BY received_at DESC LIMIT %s""",
                     (user.id, user.session_id, self.model_id, revision, at, at, policy.horizon_seconds,
-                     session["verified"])).fetchall()
+                     session["verified"], policy.history_size)).fetchall()[::-1]
                 last_at = session["last_window"].timestamp() if (
                     session["last_window"] and session["last_revision"] == revision) else None
                 state = policy.next_state([(stamp.timestamp(), value) for stamp, value in prior], at.timestamp(),
                                           effective, session["state"], last_at)
-                if effective is not None and verdict == "pass":
+                if effective is not None and verdict == "pass" and observation != "suspicious":
                     values["last_evidence_at"] = at
                 if state == "suspicious":
                     self._restrict(connection, user, "behavior", at)

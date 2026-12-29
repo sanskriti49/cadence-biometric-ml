@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createMonitor } from "../lib/monitor.js";
 
 
-export default function useMonitor({ enabled, durationMs, requestTicket, submit, onResult, onError }) {
+export default function useMonitor({ enabled, durationMs, requestTicket, submit, onResult, onError, submitOnHide = false }) {
   const [phase, setPhase] = useState("off");
   const [receipt, setReceipt] = useState(null);
   const monitor = useRef(null);
@@ -13,6 +13,7 @@ export default function useMonitor({ enabled, durationMs, requestTicket, submit,
     if (!durationMs) return undefined;
     const instance = createMonitor({
       durationMs,
+      submitOnHide,
       requestTicket: (signal) => handlers.current.requestTicket(signal),
       submit: (ticket, recording, signal) => handlers.current.submit(ticket, recording, signal),
       onResult: (result) => {
@@ -30,14 +31,14 @@ export default function useMonitor({ enabled, durationMs, requestTicket, submit,
       instance.destroy();
       monitor.current = null;
     };
-  }, [durationMs]);
+  }, [durationMs, submitOnHide]);
 
   useEffect(() => {
     const instance = monitor.current;
     if (!instance) return;
     if (enabled) instance.start();
     else instance.stop();
-  }, [enabled, durationMs]);
+  }, [enabled, durationMs, submitOnHide]);
 
   const signal = useCallback(() => monitor.current?.signal() ?? null, []);
 

@@ -305,7 +305,7 @@ def main():
         config = replace(population if k is None else DEFAULT_CONFIG, personal_k=1e9 if k is None else k,
                          floor_spreads=0. if k is None else floor,
                          weights=(("keyboard", key_weight), ("pointer", 1.)))
-        policy = RiskPolicy(history_size=4, suspicious_below=low, genuine_at=round(low + .14, 2))
+        policy = RiskPolicy(history_size=4, horizon_seconds=90, suspicious_below=low, genuine_at=round(low + .14, 2))
         result = evaluate(model, calibration, config, policy)
         grid.append(({"personal_k": k, "floor_spreads": None if k is None else floor, "keyboard_weight": key_weight,
                       "suspicious_below": low}, config, policy, result))
@@ -327,7 +327,7 @@ def main():
             "population_threshold_pipeline": evaluate(model, test, best_population[1], best_population[2]),
             "shipped_defaults": evaluate(model, test, DEFAULT_CONFIG, default_policy),
             "previous_statistical_model": statistical_baseline(
-                test, RiskPolicy(history_size=4, suspicious_below=.42, genuine_at=.56)),
+                test, RiskPolicy(history_size=4, horizon_seconds=90, suspicious_below=.42, genuine_at=.56)),
         },
         "limitations": [
             "KMT owners were recorded in one sitting. Cross-day drift is not measured.",

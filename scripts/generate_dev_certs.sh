@@ -2,6 +2,9 @@
 
 set -eu
 
+# Git Bash on Windows would otherwise rewrite the /CN= subject as a file path.
+export MSYS2_ARG_CONV_EXCL="/CN="
+
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
 
@@ -35,12 +38,12 @@ if [ ! -f "$CA_KEY" ] || [ ! -f "$CA_CRT" ]; then
     echo ":: generating local development CA"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$CA_KEY"
     openssl req -x509 -new -key "$CA_KEY" -sha256 -days "$DAYS" \
-        -subj "//CN=Behavioral Biometric Authentication Dev CA" -out "$CA_CRT"
+        -subj "/CN=Behavioral Biometric Authentication Dev CA" -out "$CA_CRT"
 fi
 
 echo ":: generating server certificate (SAN: DNS:localhost + host names)"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$SERVER_KEY"
-openssl req -new -key "$SERVER_KEY" -subj "//CN=localhost" -out "$SERVER_CSR"
+openssl req -new -key "$SERVER_KEY" -subj "/CN=localhost" -out "$SERVER_CSR"
 
 {
     echo "subjectAltName = @alt_names"

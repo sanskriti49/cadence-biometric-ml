@@ -27,8 +27,8 @@ The owner signs in, then walks away or hands over the device. Someone else then 
 
 Cadence responds in two ways:
 
-1. **Behavior.** Every active 15-second window is scored against the owner's enrolled rhythm. Sustained mismatch restricts the session until the owner's passkey is verified.
-2. **Idleness.** A session with no behavioral evidence for the idle limit (10 minutes by default) is restricted. A walk-up after a long absence is therefore caught even if the newcomer never types.
+1. **Behavior.** Every active 15-second window is scored against the owner's enrolled rhythm. Sustained mismatch restricts the session until the owner's passkey is verified. Low scores are remembered for an hour, so pausing between bursts does not clear them.
+2. **Idleness.** A session with no evidence that fits the owner for the idle limit (10 minutes by default) is restricted. A walk-up after a long absence is therefore caught even if the newcomer never types.
 
 ## In scope: a copied access token used from somewhere else
 

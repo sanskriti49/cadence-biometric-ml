@@ -75,6 +75,37 @@ test("script-dispatched input is counted, never recorded, and does not open a wi
   monitor.destroy();
 });
 
+test("switching tabs submits a live check instead of discarding it", async (t) => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const field = { closest: () => null };
+  const run = async ({ submitOnHide, elapsed }) => {
+    const document = new FakeDocument();
+    const submitted = [];
+    const monitor = createMonitor({
+      durationMs: 15_000, submitOnHide, target: document, view: { innerWidth: 100, innerHeight: 100 },
+      requestTicket: async () => "ticket",
+      submit: async (ticket, recording) => { submitted.push(recording); return { ok: true }; },
+    });
+    monitor.start();
+    document.dispatchEvent(key("keydown", field));
+    now += 80;
+    document.dispatchEvent(key("keyup", field));
+    now += elapsed;
+    document.hidden = true;
+    document.dispatchEvent({ type: "visibilitychange" });
+    assert.equal(monitor.phase(), "hidden");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(monitor.phase(), "hidden");
+    monitor.destroy();
+    return submitted;
+  };
+  const [recording] = await run({ submitOnHide: true, elapsed: 5000 });
+  assert.equal(recording.keyboard.length, 1);
+  assert.equal((await run({ submitOnHide: true, elapsed: 500 })).length, 0, "too short for the server to accept");
+  assert.equal((await run({ submitOnHide: false, elapsed: 5000 })).length, 0, "practice windows are still discarded");
+});
+
 test("an operation digest is base64url SHA-256 of the exact text", async () => {
   const { operationDigest } = require("../frontend/src/lib/passkey.js");
   assert.equal(await operationDigest("exact text"), "I8j-fteYUYrAMN2NRk9XMc4lYnmT8HdelXfjpOFrNxY");

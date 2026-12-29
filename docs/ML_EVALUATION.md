@@ -2,6 +2,35 @@
 
 ## Current session policy
 
+### Low scores no longer expire after 90 seconds
+
+A session is restricted when three of its last six scored checks looked different. Until December 2026 those checks also had to fall within 90 seconds. Three checks that each start 45 seconds apart could never add up, so a person who typed in short bursts was never restricted, whatever their scores. Each low score also postponed the 10-minute idle limit.
+
+Low scores now count for an hour (longer if the idle limit is raised), until six newer scores or a passkey check replace them. A low score no longer postpones the idle limit. The browser also submits a check that is in progress when the tab is hidden, instead of dropping it.
+
+Measured on KMT recordings of real people, with the pauses between checks simulated. The totals cover three groups the encoders were not trained on. Two of them helped choose the checkpoint and thresholds, so only the historical test group (last row) is fully separate:
+
+| Time between checks | Takeovers restricted, 90 seconds | Takeovers restricted, one hour |
+|---|---:|---:|
+| 15 s | 360/446 (81%) | 368/446 (83%) |
+| 30 s | 296/446 (66%) | 368/446 (83%) |
+| 45 s, 60 s and 5 min | **0/446** | **368/446 (83%)** |
+| *Historical test group only, 15 s* | *148/182 (81%)* | *152/182 (84%)* |
+
+**Cost to owners.** One of 38 owners was wrongly restricted with the one-hour memory, against none with 90 seconds. That owner is in the calibration group. The historical test group stayed at 0 of 14. These sessions last only a few minutes each, so expect more interruptions over a full working day. A passkey check clears each one.
+
+Slow takeovers also take longer to catch, because a decision still needs three low scores. The median in the historical test group was 60 seconds with checks 15 seconds apart, 195 seconds at one minute apart, and about 15 minutes at five minutes apart.
+
+The one-hour limit follows from the idle limit (five gaps of up to 10 minutes) and was not tuned on these results. The [full comparison](../research/evidence/vote-lifetime.json) includes intruders who could not enroll. Reproduce it with:
+
+```bash
+python -m research.compare_history --data data/raw/kmt --output vote-lifetime.json
+```
+
+### Number of checks remembered
+
+This earlier comparison used the 90-second limit.
+
 The frozen encoders, personal thresholds and passkey checks are unchanged. We compared four, five and six scored windows inside the same 90 seconds. Six retained the most detections on both development groups with zero observed owner restrictions. This changes how long a low score can contribute, without changing any individual prediction.
 
 | Replay at 15-second intervals | Four | Five | Six |
@@ -34,7 +63,7 @@ The model is deliberately small (about 10k parameters per stream). With fewer th
 1. **Enrollment.** About two minutes of free writing, captured as 15-second windows. A window is kept only if it adds a stream that still needs samples, until both streams have five or twelve windows are collected. Keyboard is required; the mouse stream is used when present. Each stream's centroid is the normalized mean embedding.
 2. **Personal threshold.** Each enrollment window is compared with the centroid of the others (leave-one-out). The personal threshold is `mean − 1.5·sd` of those cosines, clipped so it is never stricter than the population equal-error threshold and never more than half a population spread below it.
 3. **Window score.** For each stream with enough evidence, compute `(cosine − personal threshold) / population spread`. Average the streams, weighting by how much evidence each has, then map to 0–1 with `0.5 + 0.5·tanh(m/2)`. 0.5 sits on the personal threshold. A window with typing only, or mouse only, is still scored.
-4. **Session policy.** A window below 0.34 counts as "looked different". The session is restricted when at least 3 of the last 6 scored windows within 90 seconds looked different and the latest one did too. Windows without enough evidence neither count nor reset the count.
+4. **Session policy.** A window below 0.34 counts as "looked different". The session is restricted when at least 3 of the last 6 scored windows looked different and the latest one did too. Windows without enough evidence neither count nor reset the count.
 5. **Adaptation.** Windows scoring at least 0.75 that pass liveness and also clear the personal threshold against the enrollment anchor are staged. They nudge the centroids (5% each, at most six per commit) only when the same session later verifies the passkey while unrestricted. Centroids never move further than cosine 0.97 from the enrollment anchor, and thresholds never move ([anti-spoofing](ANTI_SPOOFING.md)).
 
 ## Protocol
@@ -93,7 +122,7 @@ Use a fresh output filename each time. Check scored coverage, missing windows an
 
 ## What would establish real browser accuracy
 
-Run a small study with the app itself. Set `BBA_RESEARCH_MODE=true` to show the study controls.
+Run a small study with the app itself. The [step-by-step plan](FRIENDS_TEST.md) covers schedule, consent, success criteria and analysis. In short: set `BBA_RESEARCH_MODE=true` to show the study controls.
 
 1. Recruit 8–12 people. Each enrolls on their own computer.
 2. **Control runs:** each owner works normally for 10 minutes on two different days.

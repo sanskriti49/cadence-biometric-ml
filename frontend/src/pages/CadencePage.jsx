@@ -90,6 +90,7 @@ export default function CadencePage({ view }) {
   const monitor = useMonitor({
     enabled: protecting,
     durationMs: status ? status.window_seconds * 1000 : 0,
+    submitOnHide: true,
     requestTicket: async (signal) => (await cadence(token, "/window/options", { method: "POST", signal })).ticket,
     submit: (ticket, recording, signal) => cadence(token, "/window", { body: { ticket, recording, consent: true }, signal }),
     onResult: (result) => {

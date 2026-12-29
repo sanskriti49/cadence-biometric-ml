@@ -15,7 +15,7 @@ const questions = [
   {
     icon: "clock",
     question: "When will it ask for my passkey?",
-    answer: "A sustained change in rhythm or a long idle period can pause the session. Saving a note may also ask for your passkey if Cadence needs a fresh check.",
+    answer: "A sustained change in rhythm or a long idle period can pause the session. Saving a note always asks for your passkey.",
   },
   {
     icon: "wave",

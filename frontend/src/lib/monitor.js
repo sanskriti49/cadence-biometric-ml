@@ -15,7 +15,7 @@ export function viewportPoint(event, view = globalThis) {
 
 
 export function createMonitor({ durationMs, requestTicket, submit, onPhase = () => {}, onResult = () => {},
-  onError = () => {}, target = globalThis.document, view = globalThis }) {
+  onError = () => {}, submitOnHide = false, target = globalThis.document, view = globalThis }) {
   let active = null;
   let enabled = false;
   let phase = "off";
@@ -110,7 +110,10 @@ export function createMonitor({ durationMs, requestTicket, submit, onPhase = () 
 
   function visibility() {
     if (target.hidden) {
-      discard();
+      // Switching tabs must not be a way to throw away a live check.
+      if (submitOnHide && active && (!active.collecting || performance.now() - active.started >= MIN_FLUSH_MS)) {
+        if (active.collecting) close(active);
+      } else discard();
       if (enabled) setPhase("hidden");
     } else if (enabled && !active) setPhase("ready");
   }

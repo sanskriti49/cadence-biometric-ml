@@ -24,7 +24,7 @@ Cadence
     ``BBA_MODEL_PATH``             encoder directory (default ``models/browser-human-kmt``)
     ``BBA_POLICY_PATH``            optional JSON risk policy overriding the built-in defaults
     ``BBA_IDLE_TIMEOUT_SECONDS``   restrict a session after this long without evidence (default 600)
-    ``BBA_EVIDENCE_MAX_AGE_SECONDS``  how recent a check must be to save (default 180)
+    ``BBA_EVIDENCE_MAX_AGE_SECONDS``  how long a good check is reported as fresh (default 180)
     ``BBA_INFERENCE_SLOTS`` / ``BBA_INFERENCE_TIMEOUT_MS``  scoring concurrency and timeout
     ``BBA_RESEARCH_MODE``          ``true`` exposes takeover-study tools (default off)
 

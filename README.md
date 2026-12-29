@@ -4,10 +4,10 @@ A password proves who signed in, not who is using the session ten minutes later.
 
 - **Protected saves require your passkey.** Every changed note needs a one-time confirmation tied to its exact text. Rhythm monitoring runs while you edit.
 - **Spoofed input is checked, not trusted.** The server restricts on replayed windows (including shifted, rescaled, spliced or lightly jittered copies) and machine-regular timing, and only the passkey can commit changes to a learned rhythm, within a fixed bound. See [anti-spoofing](docs/ANTI_SPOOFING.md) for what this stops and what it does not.
-- **Fails closed.** Protection cannot be paused. An idle session is restricted. Saving needs a recent check or a passkey. Restrictions stay with the affected session. A new login has its own checks.
+- **Fails closed.** Protection cannot be paused. An idle session is restricted, and working slowly does not let an intruder outwait earlier low scores. Restrictions stay with the affected session. A new login has its own checks.
 - **A copied token is useless elsewhere.** Every session is bound to a non-extractable key in the browser (DPoP, RFC 9449), and every request is signed with it. This stops token theft. It does not stop someone at the owner's own keyboard (that is what the behavioral check is for) or malicious code running inside the page.
 - **Private by design.** Only key-down/up times and pointer positions are used, never which keys or what was typed, and never anything from a password field.
-- **Measured honestly.** On a previously tested public cohort, 14 of 16 people enrolled. Cadence restricted 0 of 14 owner sessions and 148 of 182 simulated takeovers (81%, median 60 seconds among detections). Including the two people who could not enroll as possible intruders gives 160 of 210 (76%). Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
+- **Measured honestly.** On a previously tested public cohort, 14 of 16 people enrolled. Cadence restricted 0 of 14 owner sessions and 152 of 182 simulated takeovers (84%, median 60 seconds among detections). Including the two people who could not enroll as possible intruders gives 169 of 210 (80%). Across all three groups the model was not trained on, 1 of 38 owners was wrongly restricted. Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
 
 Read [the threat model](docs/THREAT_MODEL.md) for what Cadence does and does not protect against, [anti-spoofing](docs/ANTI_SPOOFING.md) for the attack evaluation, and [the architecture](docs/ARCHITECTURE.md) for how the parts fit.
 
@@ -31,6 +31,8 @@ After upgrading to the DPoP version, existing sessions are signed out once: toke
 
 ## Deploy with Docker
 
+For a real server, follow the [deployment guide](docs/DEPLOYMENT.md). To try the production stack on your own computer:
+
 ```bash
 cp .env.example .env            # fill in the three secrets and your HTTPS origin
 scripts/generate_dev_certs.sh   # or point BBA_TLS_CERT_PATH/BBA_TLS_KEY_PATH at real certificates
@@ -39,7 +41,7 @@ docker compose up --build -d
 
 Only the TLS proxy publishes ports. It sends a strict Content Security Policy, and migrations run before the API starts. The app and API share one origin, so `BBA_API_ORIGIN` stays empty. Set `BBA_ORIGIN` and `BBA_CORS_ORIGINS` to the exact public HTTPS origin. For example, with `HTTPS_PORT=8443`, use `https://localhost:8443` for both. The HTTP listener redirects to that origin and preserves the request path and query.
 
-From an environment with access to PostgreSQL, schedule `python scripts/prune_expired.py` with `BBA_DATABASE_URL` set to sweep expired tickets, sessions and used DPoP proofs.
+The `prune` service sweeps expired tickets, sessions, timing sketches and used DPoP proofs every hour. Outside Docker, schedule `python scripts/prune_expired.py` with `BBA_DATABASE_URL` set.
 
 ## Tests
 

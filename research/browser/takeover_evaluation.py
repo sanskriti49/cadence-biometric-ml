@@ -124,7 +124,7 @@ def replay(run, policy):
     for window in run.windows:
         now = window.recorded_at.timestamp()
         history.append((now, window.score))
-        if now - last >= policy.horizon_seconds:
+        if now - last >= policy.recent_seconds:
             state = "insufficient"
         state = policy.decide(history, now, state)
         if state == "suspicious":
