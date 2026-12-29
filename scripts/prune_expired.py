@@ -27,6 +27,10 @@ DELETIONS = {
         DELETE FROM browser_adaptation_candidates WHERE received_at <= now() - interval '24 hours'
     """,
     "reports": "DELETE FROM session_reports WHERE done_at <= now() - interval '180 days'",
+    # The date stays, so the owner still learns that the app came off.
+    "removed_authenticators": """
+        UPDATE user_authenticators SET secret = NULL, backups = '{}' WHERE removal_at <= now() AND secret IS NOT NULL
+    """,
     "scores": """
         DELETE FROM browser_risk_windows WHERE received_at <= now() - interval '7 days'
     """,

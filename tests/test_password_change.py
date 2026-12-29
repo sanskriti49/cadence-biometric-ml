@@ -1,6 +1,7 @@
 """Changing a password with an authenticator code, against a real PostgreSQL. Passkey signatures are stubbed."""
 from base64 import b32decode
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -364,3 +365,133 @@ def test_setup_recheck_catches_an_app_added_at_the_last_moment(client, clock):  
     with pytest.raises(AppError) as refused:
         parts.records.start(user, (key[0], key[2], key[2] + 1), None, b"another app")
     assert refused.value.code == "authenticator_required"
+
+
+REMOVAL = "/authenticator/removal"
+
+
+def ask_removal(client, headers, name, status_code=200, password=PASSWORD):  # noqa: F811
+    ticket = post(client, headers, REMOVAL + "/options", {"password": password})["ticket"]
+    return verify(client, headers, REMOVAL, ticket, name, status_code)
+
+
+def wait_out(seconds=3 * 24 * 3600):
+    """Move a waiting removal closer, as if that much time had passed."""
+    with psycopg.connect(URL) as connection:
+        connection.execute("UPDATE user_authenticators SET removal_at = removal_at - make_interval(secs => %s)", (seconds,))
+
+
+def test_a_lost_app_comes_off_after_three_days_and_not_before(client, clock):  # noqa: F811
+    ana = enrolled(client, "ana")
+    add_app(client, ana, "ana", clock)
+    forget_limits()
+    due = datetime.fromisoformat(ask_removal(client, ana, "ana")["removal_at"])
+    assert abs((due - datetime.now(timezone.utc)).total_seconds() - 3 * 24 * 3600) < 60
+    wait_out(3 * 24 * 3600 - 60)
+    state = status(client, ana)
+    assert state["has_authenticator"] and state["authenticator_removal_at"]
+    forget_limits()
+    assert code_of(begin(client, ana, APP, None, 403)) == "authenticator_required"
+    assert code_of(reset(client, "ana").json()) == "authenticator_required"
+    wait_out(61)
+    state = status(client, ana)
+    assert not state["has_authenticator"] and state["authenticator_removal_at"], "the owner must still learn it came off"
+    assert code_of(begin(client, ana, CHANGE, "123456", 409)) == "authenticator_missing"
+    secret, _ = add_app(client, ana, "ana", clock)
+    state = status(client, ana)
+    assert state["has_authenticator"] and state["authenticator_removal_at"] is None
+    forget_limits()
+    change(client, ana, "ana", clock.next_code(secret))
+
+
+def test_asking_for_removal_needs_the_password_the_passkey_and_an_open_session(client, clock):  # noqa: F811
+    ana = enrolled(client, "ana")
+    create_passkey(client, account(client, "mallory"), "mallory")
+    assert code_of(post(client, ana, REMOVAL + "/options", {"password": PASSWORD}, 409)) == "authenticator_missing"
+    add_app(client, ana, "ana", clock)
+    forget_limits()
+    assert code_of(post(client, ana, REMOVAL + "/options", {"password": "wrong password"}, 401)) == "invalid_confirmation_password"
+    assert code_of(post(client, ana, REMOVAL + "/options", {}, 403)) == "password_required"
+    assert code_of(ask_removal(client, ana, "mallory", 403)) == "invalid_passkey"
+    ticket = post(client, ana, REMOVAL + "/options", {"password": PASSWORD})["ticket"]
+    assert code_of(verify(client, ana, APP, ticket, "ana", 403)) == "fresh_proof_required", "not a way to replace the app at once"
+    forget_limits()
+    ticket = post(client, ana, REMOVAL + "/options", {"password": PASSWORD})["ticket"]
+    post(client, ana, "/session/lock")
+    assert code_of(verify(client, ana, REMOVAL, ticket, "ana", 403)) == "session_step_up_required"
+    assert code_of(post(client, ana, REMOVAL + "/cancel", status=403)) == "session_step_up_required"
+    assert status(client, ana)["authenticator_removal_at"] is None
+
+
+def test_every_session_sees_the_wait_and_any_can_cancel_it(client, clock):  # noqa: F811
+    thief = enrolled(client, "ana")
+    owner, stranger = sign_in(client, "ana"), enrolled(client, "ben")
+    secret, _ = add_app(client, thief, "ana", clock)
+    forget_limits()
+    due = ask_removal(client, thief, "ana")["removal_at"]
+    assert status(client, owner)["authenticator_removal_at"] == due
+    assert status(client, stranger)["authenticator_removal_at"] is None
+    post(client, stranger, REMOVAL + "/cancel", status=409)
+    assert status(client, owner)["authenticator_removal_at"] == due
+    assert post(client, owner, REMOVAL + "/cancel") == {"cancelled": True}
+    assert status(client, thief)["authenticator_removal_at"] is None
+    forget_limits()
+    begin(client, owner, CHANGE, clock.next_code(secret))
+
+
+def test_asking_again_neither_restarts_nor_shortens_the_wait(client, clock):  # noqa: F811
+    ana = enrolled(client, "ana")
+    add_app(client, ana, "ana", clock)
+    forget_limits()
+    ask_removal(client, ana, "ana")
+    wait_out(24 * 3600)
+    due = status(client, ana)["authenticator_removal_at"]
+    assert ask_removal(client, ana, "ana")["removal_at"] == due
+    post(client, ana, REMOVAL + "/cancel")
+    fresh = datetime.fromisoformat(ask_removal(client, ana, "ana")["removal_at"])
+    assert fresh > datetime.fromisoformat(due) + timedelta(hours=23), "after a cancel the wait starts over"
+
+
+@pytest.mark.parametrize("with_backup", [False, True])
+def test_using_the_app_calls_off_its_removal(client, clock, with_backup):  # noqa: F811
+    ana = enrolled(client, "ana")
+    secret, backups = add_app(client, ana, "ana", clock)
+    forget_limits()
+    ask_removal(client, ana, "ana")
+    change(client, ana, "ana", backups[0] if with_backup else clock.next_code(secret))
+    state = status(client, sign_in(client, "ana", NEW_PASSWORD))
+    assert state["has_authenticator"] and state["authenticator_removal_at"] is None
+
+
+def test_codes_from_a_removed_app_are_dead_even_mid_way(client, clock):  # noqa: F811
+    ana = enrolled(client, "ana")
+    secret, backups = add_app(client, ana, "ana", clock)
+    forget_limits()
+    ask_removal(client, ana, "ana")
+    parts, user = client.app.state.cadence.authenticators, signed_in(ana, "ana")
+    checked = [parts.check(user, code) for code in (clock.next_code(secret), backups[0])]
+    wait_out()
+    for factor in checked:
+        with pytest.raises(AppError) as refused:
+            parts.records.reset_password(user, factor, "new hash")
+        assert refused.value.code == "authenticator_code_used"
+    assert code_of(post(client, ana, REMOVAL + "/cancel", status=409)) == "authenticator_removed", "too late to bring it back"
+    assert login_status(client, "ana", PASSWORD) == 200
+
+
+def test_the_cleanup_job_wipes_a_removed_apps_key_but_keeps_the_date(client, clock):  # noqa: F811
+    from scripts.prune_expired import DELETIONS
+    ana, ben = enrolled(client, "ana"), enrolled(client, "ben")
+    add_app(client, ben, "ben", clock)
+    add_app(client, ana, "ana", clock)
+    forget_limits()
+    ask_removal(client, ana, "ana")
+    with psycopg.connect(URL) as connection:
+        assert connection.execute(DELETIONS["removed_authenticators"]).rowcount == 0, "still waiting"
+    wait_out()
+    with psycopg.connect(URL) as connection:
+        assert connection.execute(DELETIONS["removed_authenticators"]).rowcount == 1
+        assert connection.execute("SELECT count(*) FROM user_authenticators WHERE secret IS NOT NULL").fetchone() == (1,)
+    state = status(client, ana)
+    assert not state["has_authenticator"] and state["authenticator_removal_at"] and state["backup_codes_left"] == 0
+    assert status(client, ben)["has_authenticator"]

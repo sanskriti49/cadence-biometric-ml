@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "../../components/Button.jsx";
 import QrCode from "../../components/QrCode.jsx";
+import SaveCodes, { showCode } from "../../components/SaveCodes.jsx";
 import { errorMessage } from "../../lib/messages.js";
 import { groupKey, newPasswordProblem, tidyCode } from "../../lib/password.js";
 import "./password.css";
@@ -16,7 +17,7 @@ function Secret({ label, value, onChange, disabled, visible, autoComplete }) {
 }
 
 /** Six digits from the app. A lost phone can use a backup code where one is accepted. */
-function CodeField({ value, onChange, disabled, backups = false }) {
+function CodeField({ value, onChange, disabled, backups = false, onLost }) {
   const [backup, setBackup] = useState(false);
   return (
     <div className="code-field">
@@ -32,6 +33,7 @@ function CodeField({ value, onChange, disabled, backups = false }) {
           {backup ? "Use my app instead" : "Lost your phone? Use a backup code"}
         </button>
       )}
+      {backup && onLost && <button type="button" className="cx-linkbutton" disabled={disabled} onClick={onLost}>No backup codes either?</button>}
     </div>
   );
 }
@@ -50,10 +52,11 @@ const complete = (code) => [6, 10].includes(tidyCode(code).length);
 /**
  * Change the password, or add or replace the authenticator app that confirms it.
  * Without an app yet, adding one comes first and leads straight on to the change.
+ * With the phone and backup codes both lost, "rescue" starts the wait that takes the old app off.
  */
-export default function PasswordDialog({ goal, username, hasPassword, hasAuthenticator, onStartApp, onConfirmApp, onChangePassword, onClose }) {
+export default function PasswordDialog({ goal, username, hasPassword, hasAuthenticator, removalAt, onStartApp, onConfirmApp, onChangePassword, onRescue, onClose }) {
   const dialog = useRef(null), heading = useRef(null);
-  const [step, setStep] = useState(goal === "change" && hasAuthenticator ? "change" : "prove");
+  const [step, setStep] = useState(goal === "rescue" ? "rescue" : goal === "change" && hasAuthenticator ? "change" : "prove");
   // Fixed at the start: the account gains an app half way through the guided steps.
   const [guided] = useState(goal === "change" && !hasAuthenticator);
   const [current, setCurrent] = useState("");
@@ -69,8 +72,8 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
   const [error, setError] = useState("");
   useEffect(() => dialog.current.showModal(), []);
   useEffect(() => {
-    if (step === "scan" || step === "backup" || (step === "change" && guided)) heading.current?.focus();
-  }, [step, guided]);
+    if (step === "scan" || step === "backup" || (step === "rescue" && goal !== "rescue") || (step === "change" && guided)) heading.current?.focus();
+  }, [step, guided, goal]);
 
   const askCurrent = hasPassword && !proven;
   const stage = { prove: 1, scan: 1, backup: 2, change: 3 }[step];
@@ -98,6 +101,9 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
         setBackups(await onConfirmApp(code));
         setApp(null);
         go("backup");
+      } else if (step === "rescue") {
+        await onRescue({ password });
+        return;
       } else {
         await onChangePassword({ password, code, newPassword: next });
         return;
@@ -119,13 +125,14 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
 
   const problem = error && <p role="alert" className="cx-notice cx-notice--warn">{error}</p>;
   const close = (label) => <Button disabled={busy} onClick={() => dialog.current.close()}>{label}</Button>;
+  const lost = removalAt ? undefined : () => go("rescue");
   const holdsCodes = step === "backup" && !saved;
 
   return (
     <dialog ref={dialog} className="sheet report" aria-labelledby="password-title" data-cadence-private
       onCancel={(event) => { if (busy || holdsCodes) event.preventDefault(); }} onClose={onClose}>
       <form onSubmit={submit} aria-busy={busy}>
-        {guided && <p className="sheet-note password-stage">Step {stage} of 3</p>}
+        {guided && stage && <p className="sheet-note password-stage">Step {stage} of 3</p>}
         <input className="sr-only" type="text" autoComplete="username" value={username} readOnly tabIndex={-1} aria-hidden="true" />
 
         {step === "prove" && <>
@@ -134,7 +141,7 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
             ? "Your new app takes over once it gives its first code. Until then the old one keeps working."
             : "It’s a free app on your phone that makes a new 6-digit code every 30 seconds. Google Authenticator and Microsoft Authenticator both work."}</p>
           {hasPassword && <Secret label="Your password" value={current} onChange={setCurrent} disabled={busy} autoComplete="current-password" />}
-          {hasAuthenticator && <CodeField value={code} onChange={setCode} disabled={busy} backups />}
+          {hasAuthenticator && <CodeField value={code} onChange={setCode} disabled={busy} backups onLost={lost} />}
           <p className="sheet-note">Your device will ask for your passkey next.</p>
           {problem}
           <div className="cx-actions">
@@ -168,9 +175,10 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
           <h2 id="password-title" ref={heading} tabIndex={-1}>Save your backup codes</h2>
           <p>If you lose your phone, one of these works in place of the app. Each works once, and you won’t see them again. They’re separate from your passkey’s recovery codes.</p>
           <ol className="cx-code-list">
-            {backups.map((item) => <li key={item}><code>{item.slice(0, 5)}-{item.slice(5)}</code></li>)}
+            {backups.map((item) => <li key={item}><code>{showCode(item)}</code></li>)}
           </ol>
-          <Copy text={["Cadence authenticator backup codes", ...backups.map((item) => `${item.slice(0, 5)}-${item.slice(5)}`)].join("\n")}>Copy codes</Copy>
+          <SaveCodes file="cadence-authenticator-backup-codes.txt" title="Cadence authenticator backup codes" codes={backups} username={username}
+            use="Lost the phone with your authenticator app? Use one of these in place of its 6-digit code. Each works once." onSaved={() => setSaved(true)} />
           <label className="cx-check">
             <input type="checkbox" checked={saved} onChange={(event) => setSaved(event.target.checked)} />
             <span>I saved these codes somewhere safe</span>
@@ -179,6 +187,19 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
             {goal === "change"
               ? <Button variant="primary" disabled={!saved} onClick={() => go("change")}>Now change my password</Button>
               : <Button variant="primary" disabled={!saved} onClick={() => dialog.current.close()}>Done</Button>}
+          </div>
+        </>}
+
+        {step === "rescue" && <>
+          <h2 id="password-title" ref={heading} tabIndex={-1}>Lost your phone and codes?</h2>
+          <p>Cadence can take the old app off, but not right away. It waits <b>3 days</b>, and every device you’re signed in on shows a warning with a Cancel button. If someone else is asking, you’ll have time to stop them.</p>
+          <p>You can keep using Cadence while you wait. Found your phone? Use a code from it and the removal is called off.</p>
+          {askCurrent && <Secret label="Your password" value={current} onChange={setCurrent} disabled={busy} autoComplete="current-password" />}
+          <p className="sheet-note">Your device will ask for your passkey next.</p>
+          {problem}
+          <div className="cx-actions">
+            <Button type="submit" variant="primary" disabled={busy || (askCurrent && !current)}>{busy ? "Waiting for your passkey" : "Start the 3-day wait"}</Button>
+            {close("Cancel")}
           </div>
         </>}
 
@@ -191,7 +212,7 @@ export default function PasswordDialog({ goal, username, hasPassword, hasAuthent
             <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
             <span>Show new password</span>
           </label>
-          <CodeField value={code} onChange={setCode} disabled={busy} backups />
+          <CodeField value={code} onChange={setCode} disabled={busy} backups onLost={lost} />
           <p className="sheet-note">Your device will ask for your passkey last. Every other browser and device gets signed out.</p>
           {problem}
           <div className="cx-actions">

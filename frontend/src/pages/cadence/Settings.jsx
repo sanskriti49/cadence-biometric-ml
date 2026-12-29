@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import Button from "../../components/Button.jsx";
+import { removalDay } from "../../lib/password.js";
 import { setTickEnabled, tickEnabled } from "../../components/metronomeAudio.js";
 import "./settings.css";
 
-export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete, onSignOutEverywhere, onDeleteAccount, onPassword, children }) {
+export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete, onSignOutEverywhere, onDeleteAccount, onPassword, onKeepApp, children }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [audible, setAudible] = useState(tickEnabled);
   const confirmation = useRef(null);
@@ -45,15 +46,22 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
           </header>
           <div className="settings-factor">
             <strong>Authenticator app</strong>
-            <span>{status.has_authenticator ? "On" : "Not added yet"}</span>
-            <p>{status.has_authenticator
-              ? `${status.backup_codes_left} backup ${status.backup_codes_left === 1 ? "code" : "codes"} left, in case you lose your phone.`
+            <span>{status.has_authenticator ? status.authenticator_removal_at ? "Coming off" : "On" : "Not added yet"}</span>
+            <p>{status.authenticator_removal_at
+              ? status.has_authenticator
+                ? `It comes off on ${removalDay(status.authenticator_removal_at)}. Then you can add a new one.`
+                : `Your old app came off on ${removalDay(status.authenticator_removal_at)}. You’ll add a new one before changing your password.`
+              : status.has_authenticator ? `${status.backup_codes_left} backup ${status.backup_codes_left === 1 ? "code" : "codes"} left, in case you lose your phone.`
               : "You’ll add one first. It takes a minute, and you only do it once."}</p>
           </div>
           <div className="cx-actions">
             <Button disabled={busy} onClick={() => onPassword("change")}>{status.has_password === false ? "Add a password" : "Change password"}</Button>
             {status.has_authenticator && <Button disabled={busy} onClick={() => onPassword("app")}>Replace authenticator</Button>}
+            {status.has_authenticator && status.authenticator_removal_at && <Button disabled={busy} onClick={onKeepApp}>Keep the old app</Button>}
           </div>
+          {status.has_authenticator && !status.authenticator_removal_at && (
+            <button type="button" className="cx-linkbutton settings-rescue" disabled={busy} onClick={() => onPassword("rescue")}>Lost your phone and backup codes?</button>
+          )}
         </section>
 
         <section className="cx-panel setup-card" aria-labelledby="settings-rhythm">

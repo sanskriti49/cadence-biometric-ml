@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "../../components/Button.jsx";
 import { RESTRICTIONS } from "../../lib/messages.js";
+import { removalDay } from "../../lib/password.js";
 import Critter from "../../critters/Critter.jsx";
 import CreatePasskey from "./CreatePasskey.jsx";
 
@@ -37,6 +38,10 @@ export default function Locked({ status, busy, onVerify, onRecover, onCreatePass
         </Button>
       </div>
       <p className="sheet-note">Your work is hidden until then. Anything unsaved stays in this tab.</p>
+
+      {status.has_authenticator && status.authenticator_removal_at && (
+        <p className="sheet-note">Someone asked to take your authenticator app off on {removalDay(status.authenticator_removal_at)}. Wasn’t you? Unlock to cancel it.</p>
+      )}
 
       {!recovering ? (
         <div className="lock-links">

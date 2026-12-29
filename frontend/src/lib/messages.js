@@ -30,6 +30,7 @@ const ERRORS = {
   invalid_authenticator_code: "That code isn’t right. Check that your phone sets its time automatically, then try the newest code.",
   authenticator_code_used: "That code was already used. Wait for the next one in your app.",
   authenticator_required: "Enter a code from your authenticator app too.",
+  authenticator_removed: "The old app already came off. Add a new one in Settings.",
   authenticator_missing: "Add an authenticator app first.",
   authenticator_setup_expired: "Setup took too long, so it stopped. Start again.",
   password_unchanged: "That is already your password. Choose a new one.",

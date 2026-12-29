@@ -22,6 +22,7 @@ from backend.app.auth.schemas import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from backend.app.auth.security import hash_password, verify_password
 from backend.app.dependencies import get_user_repository
 from backend.app.errors import AppError
+from backend.app.repositories.errors import iso_timestamp
 from backend.app.repositories.authenticator import CODE_USED, CODE_WRONG, AuthenticatorRepository
 from backend.app.services import totp
 from ml.cadence.events import StrictModel
@@ -39,6 +40,11 @@ BACKUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 class Start(StrictModel):
     password: SecretStr | None = Field(default=None, min_length=1, max_length=MAX_PASSWORD_LENGTH)
     code: Code | None = None
+
+
+class Lost(StrictModel):
+    password: SecretStr | None = Field(default=None, min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    code: None = None
 
 
 class Proof(StrictModel):
@@ -110,14 +116,15 @@ def install_password(api, settings, cadence, check_password, authentication_opti
     authenticators = cadence.authenticators
     records = authenticators.records
 
-    def begin(user, users, body, purpose, *, required):
+    def begin(user, users, body, purpose, *, app):
+        """``app`` says what a missing authenticator means: "optional", "required", or "lost" (no code to give)."""
         store.rate(user, "password-change", 5, 900)
         key = store.passkey(user)
         if key is None:
             raise AppError("passkey_required", "Create a passkey first.", 403)
         check_password(user, users, body.password)
-        factor = authenticators.check(user, body.code)
-        if factor is None and required:
+        factor = None if app == "lost" else authenticators.check(user, body.code)
+        if (factor is None and app == "required") or (app == "lost" and records.get(user.id) is None):
             raise AppError("authenticator_missing", "Set up an authenticator app first.", 409)
         options = authentication_options(key)
         # A password change deletes every ticket, so this one can't outlive the password just checked.
@@ -147,7 +154,7 @@ def install_password(api, settings, cadence, check_password, authentication_opti
     @api.post("/authenticator/options")
     def authenticator_options(body: Start, user: Authenticated, users=Depends(get_user_repository)):
         """Add an authenticator app, or replace one. Replacing needs a code from the current app or a backup code."""
-        return begin(user, users, body, "authenticator", required=False)
+        return begin(user, users, body, "authenticator", app="optional")
 
     @api.post("/authenticator/verify")
     def authenticator_verify(body: Proof, user: Authenticated):
@@ -171,9 +178,28 @@ def install_password(api, settings, cadence, check_password, authentication_opti
         logger.info("authenticator_added")
         return {"backup_codes": backups}
 
+    @api.post("/authenticator/removal/options")
+    def removal_options(body: Lost, user: Authenticated, users=Depends(get_user_repository)):
+        """For someone who lost the phone and the backup codes. The password and passkey only start a wait."""
+        return begin(user, users, body, "authenticator_removal", app="lost")
+
+    @api.post("/authenticator/removal/verify")
+    def removal_verify(body: Proof, user: Authenticated):
+        key, _ = confirm(user, body, "authenticator_removal")
+        removal_at = records.request_removal(user, key)
+        logger.info("authenticator_removal_requested")
+        return {"removal_at": iso_timestamp(removal_at)}
+
+    @api.post("/authenticator/removal/cancel")
+    def removal_cancel(user: Authenticated):
+        """Any unlocked session can stop it. Stopping keeps the account as safe as it was, so no proof is asked."""
+        records.cancel_removal(user)
+        logger.info("authenticator_removal_cancelled")
+        return {"cancelled": True}
+
     @api.post("/password/options")
     def password_options(body: Start, user: Authenticated, users=Depends(get_user_repository)):
-        return begin(user, users, body, "password", required=True)
+        return begin(user, users, body, "password", app="required")
 
     @api.post("/password/verify")
     def password_verify(body: NewPassword, user: Authenticated, users=Depends(get_user_repository)):

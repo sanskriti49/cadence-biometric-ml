@@ -12,7 +12,9 @@ import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
 import { canDispute } from "../lib/reports.js";
 import { DELETED_NOTICE, deleteAccount, grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
-import { changePassword, confirmAuthenticator, startAuthenticator } from "../lib/password.js";
+import {
+  cancelRemoval, changePassword, confirmAuthenticator, markRemovalSeen, removalDay, removalSeen, requestRemoval, startAuthenticator,
+} from "../lib/password.js";
 import CreatePasskey from "./cadence/CreatePasskey.jsx";
 import DeleteAccountDialog from "./cadence/DeleteAccountDialog.jsx";
 import Locked from "./cadence/Locked.jsx";
@@ -221,6 +223,27 @@ export default function CadencePage({ view }) {
     setNotice({ kind: "ok", text: "Your password is changed. Everywhere else is signed out." });
   });
 
+  const removalAt = status?.authenticator_removal_at ?? null;
+  const removalKey = removalAt && `${removalAt}|${status.has_authenticator ? "coming" : "gone"}`;
+  const [answeredRemoval, setAnsweredRemoval] = useState(null);
+  const answerRemoval = (key) => {
+    markRemovalSeen(key);
+    setAnsweredRemoval(key);
+  };
+
+  const rescue = (answers) => fromDialog(async () => {
+    const at = await requestRemoval(token, answers);
+    answerRemoval(`${at}|coming`);
+    setPasswordGoal(null);
+    setNotice({ kind: "ok", text: `Your old app comes off on ${removalDay(at)}.` });
+    refresh();
+  });
+
+  const keepApp = () => perform(async () => {
+    await cancelRemoval(token);
+    await refresh();
+  }, "Cancelled. If you didn’t ask for it, change your password and replace your passkey now.");
+
   const signOutEverywhere = () => perform(async () => {
     const result = await endSessions({ token });
     if (!result.ok) throw Object.assign(new Error(result.message || ""), result);
@@ -281,7 +304,7 @@ export default function CadencePage({ view }) {
     ) : <p role="status" className="cx-muted">Opening Cadence…</p>;
 
   } else if (codes) {
-    body = <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />;
+    body = <RecoveryCodes codes={codes} username={user} onDone={() => setCodes(null)} />;
 
   } else if (status.restricted) {
     body = <Locked status={status} busy={busy} onVerify={verify} onRecover={recover} onCreatePasskey={createPasskey}
@@ -305,7 +328,7 @@ export default function CadencePage({ view }) {
   } else if (view === "settings") {
     body = <Settings status={status} busy={busy} onReplacePasskey={replacePasskey}
       onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} onSignOutEverywhere={signOutEverywhere}
-      onDeleteAccount={() => setLeaving(true)} onPassword={setPasswordGoal}>
+      onDeleteAccount={() => setLeaving(true)} onPassword={setPasswordGoal} onKeepApp={keepApp}>
       {status.reports && <MyReports token={token} version={reportsSent} onReport={() => setReporting({})} onSeen={refresh} />}
     </Settings>;
 
@@ -342,6 +365,18 @@ export default function CadencePage({ view }) {
       <Nudge actions={<Button variant="primary" disabled={busy} onClick={verify}>Stay unlocked</Button>}>
         Still there? It’s been quiet, so Cadence locks in {quietLeft > 60 ? "2 minutes" : "less than a minute"}. Type a little or use your passkey to stay.
       </Nudge>
+    );
+  } else if (tabs && removalKey && answeredRemoval !== removalKey && !removalSeen(removalKey)) {
+    nudge = status.has_authenticator ? (
+      <Nudge actions={<>
+        <Button variant="primary" disabled={busy} onClick={keepApp}>Wasn’t me, cancel it</Button>
+        <Button onClick={() => answerRemoval(removalKey)}>It was me</Button>
+      </>}>Someone asked to take your authenticator app off. It happens on {removalDay(removalAt)}.</Nudge>
+    ) : (
+      <Nudge actions={<>
+        <Button variant="primary" onClick={() => { answerRemoval(removalKey); navigate("/app/settings"); setPasswordGoal("app"); }}>Add a new app</Button>
+        <Button onClick={() => answerRemoval(removalKey)}>Later</Button>
+      </>}>Your authenticator app came off on {removalDay(removalAt)}. Didn’t ask for that? Change your password.</Nudge>
     );
   } else if (tabs && disputable) {
     nudge = (
@@ -389,12 +424,12 @@ export default function CadencePage({ view }) {
       </main>
 
       {(status || activity) && <CadenceFooter workspace />}
-      {nudge}
+      {notice?.kind !== "ok" && nudge}
       {leaving && (tabs || settingUp) && <DeleteAccountDialog username={user} hasPassword={status.has_password !== false}
         hasPasskey={status.has_passkey} onDelete={removeAccount} onClose={() => setLeaving(false)} />}
       {passwordGoal && tabs && <PasswordDialog goal={passwordGoal} username={user} hasPassword={status.has_password !== false}
         hasAuthenticator={Boolean(status.has_authenticator)} onStartApp={(answers) => fromDialog(() => startAuthenticator(token, answers))}
-        onConfirmApp={confirmApp} onChangePassword={savePassword} onClose={() => setPasswordGoal(null)} />}
+        removalAt={removalAt} onRescue={rescue} onConfirmApp={confirmApp} onChangePassword={savePassword} onClose={() => setPasswordGoal(null)} />}
       {reporting && <ReportDialog token={token} about={reporting.about} locked={Boolean(status?.restricted)}
         onClose={() => setReporting(null)}
         onSent={() => {

@@ -1,21 +1,126 @@
 # Cadence
 
-A password proves who signed in, not who is using the session ten minutes later. Cadence keeps checking. It learns the rhythm of a person's typing and mouse movement, scores every 15 seconds of activity against it, and asks for that person's passkey when the rhythm stops matching or the session sits idle.
+**Your password proves who signed in. Cadence checks who is still there.**
 
-- **Protected saves require your passkey.** Every changed note needs a one-time confirmation tied to its exact text. Rhythm monitoring runs while you edit.
-- **Spoofed input is checked, not trusted.** The server restricts on replayed windows (including shifted, rescaled, spliced or lightly jittered copies) and machine-regular timing, and only the passkey can commit changes to a learned rhythm, within a fixed bound. See [anti-spoofing](docs/ANTI_SPOOFING.md) for what this stops and what it does not.
-- **Fails closed.** Protection cannot be paused. An idle session is restricted, and working slowly does not let an intruder outwait earlier low scores. Restrictions stay with the affected session. A new login has its own checks.
-- **A copied token is useless elsewhere.** Every session is bound to a non-extractable key in the browser (DPoP, RFC 9449), and every request is signed with it. This stops token theft. It does not stop someone at the owner's own keyboard (that is what the behavioral check is for) or malicious code running inside the page.
-- **Private by design.** Only key-down/up times and pointer positions are used, never which keys or what was typed, and never anything from a password field.
-- **Measured honestly.** On a previously tested public cohort, 14 of 16 people enrolled. Cadence restricted 0 of 14 owner sessions and 152 of 182 simulated takeovers (84%, median 60 seconds among detections). Including the two people who could not enroll as possible intruders gives 169 of 210 (80%). Across all three groups the model was not trained on, 1 of 38 owners was wrongly restricted. Browser accuracy with real users is not yet established. See [ML evaluation](docs/ML_EVALUATION.md).
+[**Try the live demo →**](https://cadence-demo.duckdns.org)
 
-Read [the threat model](docs/THREAT_MODEL.md) for what Cadence does and does not protect against, [anti-spoofing](docs/ANTI_SPOOFING.md) for the attack evaluation, and [the architecture](docs/ARCHITECTURE.md) for how the parts fit.
+![The Cadence home page](docs/images/home.png)
 
-## Run it locally
+## What is it?
 
-You need Python 3.12+, Node.js 20+, PostgreSQL installed (it doesn't need to be running), and a browser with passkey support.
+You sign in and walk away from your desk. Someone else sits down. Most apps can't tell.
+
+Cadence can notice. It learns **how** you type and move your mouse, and keeps checking while you work. If the rhythm stops looking like you, or nobody has been there for a while, it locks and asks for your passkey (your fingerprint, face or PIN).
+
+It looks only at timing and movement. **What you type is never used to recognise you.**
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Create a passkey,<br/>then type for<br/>2 minutes"] --> D["Work as usual"]
+    D -->|"Every 15 seconds"| E{"Looks<br/>like you?"}
+    E -->|Yes| D
+    E -->|"No, several times"| F["Locked"]
+    D -->|"Quiet for 10 minutes"| F
+    F -->|"Your passkey"| D
+```
+
+One odd check won't lock you out. It usually takes three before Cadence asks.
+
+## What you can do
+
+- **Write a protected note.** Every save needs your passkey.
+- **Lock it yourself**, or sign out on every device at once.
+- **Sign in with a password or Google**, and reset a forgotten password with your passkey.
+- **Change your password** with a 6-digit code from an authenticator app plus your passkey.
+- **See your check history**, and report a lock that was wrong.
+- **Delete your rhythm or your whole account** whenever you like.
+
+![The lock screen](docs/images/locked.png)
+
+## System architecture
+
+```mermaid
+flowchart TB
+    subgraph browser["Your browser"]
+        UI["React app"]
+        CAP["Rhythm capture<br/>timing only"]
+        KEY["Session key<br/>can't be exported"]
+    end
+
+    subgraph server["Server, in Docker"]
+        PROXY["Nginx proxy"]
+        WEB["Web files"]
+        API["FastAPI backend<br/>accounts, passkeys, locks"]
+        ML["PyTorch model<br/>scores each check"]
+        DB[("PostgreSQL<br/>encrypted rhythms")]
+        JOB["Hourly cleanup"]
+    end
+
+    GOOGLE["Google sign-in<br/>optional"]
+
+    CAP --> UI
+    KEY -->|"signs every request"| UI
+    UI -->|HTTPS| PROXY
+    PROXY --> WEB
+    PROXY --> API
+    API <--> ML
+    API <--> DB
+    JOB --> DB
+    API <--> GOOGLE
+```
+
+### What happens in one check
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as API
+    participant M as Model
+    participant D as Database
+    B->>A: Ask for a one-time ticket
+    A-->>B: Ticket
+    Note over B: 15 seconds of typing and mouse timing
+    B->>A: Timing + ticket, signed with the session key
+    A->>A: Is it a replay or a script?
+    A->>D: Get your encrypted rhythm
+    A->>M: Compare the two
+    M-->>A: Score
+    A->>D: Save the result, not the raw timing
+    A-->>B: Carry on, or lock
+```
+
+## How it stays safe
+
+| If someone… | Cadence… |
+|---|---|
+| sits down at your open session | notices the different rhythm and asks for your passkey |
+| copies your session token | refuses it, because the matching key never leaves your browser ([DPoP](https://datatracker.ietf.org/doc/html/rfc9449)) |
+| replays a recording of your typing | compares it with earlier samples to catch the copy |
+| knows your password | still needs your passkey to save, and your authenticator code as well to change the password |
+
+It isn't perfect. It can miss someone, especially if they type very little or imitate you well, and it can lock you by mistake. The [threat model](docs/THREAT_MODEL.md) lists what it does and doesn't stop.
+
+## How well does it work?
+
+On a public dataset of people the model wasn't trained on:
+
+| | Result |
+|---|---|
+| People who could set up a rhythm | 14 of 16 |
+| Owners locked by mistake | 0 of 14 |
+| Simulated takeovers caught | 152 of 182 (84%), typically in about a minute of steady use |
+
+Across all three groups we measured, 1 of 38 owners was locked by mistake. These takeovers were simulated from recorded data. Accuracy with real users in a browser isn't known yet. The [full evaluation](docs/ML_EVALUATION.md) has the method, the limits and the slower cases.
+
+## Run it on your computer
+
+You need Python 3.12+, Node.js 20+, PostgreSQL installed, and a browser that supports passkeys.
 
 ```bash
+git clone https://github.com/sanskriti49/cadence-biometric-ml.git
+cd cadence-biometric-ml
 python -m venv .venv
 source .venv/bin/activate          # Windows Git Bash: source .venv/Scripts/activate
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -23,66 +128,31 @@ python -m pip install -r requirements.txt
 python scripts/start_cadence.py
 ```
 
-The launcher creates a private local database under `study-private/local-runtime/`, applies migrations, installs frontend packages, and starts the API and web app. Open <http://localhost:5193>, create an account, create a passkey, write for about two minutes, and you're protected. Set `CADENCE_PG_BIN` if PostgreSQL isn't found automatically.
+Then open <http://localhost:5193>. The script sets up its own private database for you.
 
-Use `localhost` (or HTTPS): browsers only offer Web Crypto and passkeys in a secure context. If you run the API yourself on another address, set `BBA_API_ORIGIN` to the exact origin the browser calls (for example `http://127.0.0.1:8019`). DPoP proofs are checked against it.
+To put it on a real server, follow the [deployment guide](docs/DEPLOYMENT.md) or the [Azure guide](docs/DEPLOY_AZURE.md).
 
-After upgrading to the DPoP version, existing sessions are signed out once: tokens issued before it have no key binding and are refused.
-
-## Deploy with Docker
-
-For a real server, follow the [deployment guide](docs/DEPLOYMENT.md). To try the production stack on your own computer:
+## Run the tests
 
 ```bash
-cp .env.example .env            # fill in the three secrets and your HTTPS origin
-scripts/generate_dev_certs.sh   # or point BBA_TLS_CERT_PATH/BBA_TLS_KEY_PATH at real certificates
-docker compose up --build -d
+python -m pytest -q
+npm --prefix frontend test
 ```
 
-Only the TLS proxy publishes ports. It sends a strict Content Security Policy, and migrations run before the API starts. The app and API share one origin, so `BBA_API_ORIGIN` stays empty. Set `BBA_ORIGIN` and `BBA_CORS_ORIGINS` to the exact public HTTPS origin. For example, with `HTTPS_PORT=8443`, use `https://localhost:8443` for both. The HTTP listener redirects to that origin and preserves the request path and query.
+Database and browser tests need a little setup. See the [development notes](docs/DEVELOPMENT.md).
 
-The `prune` service sweeps expired tickets, sessions, timing sketches and used DPoP proofs every hour. Outside Docker, schedule `python scripts/prune_expired.py` with `BBA_DATABASE_URL` set.
+## Built with
 
-## Tests
+**Frontend:** React, Vite, GSAP · **Backend:** Python, FastAPI, PostgreSQL · **ML:** PyTorch (a small Conv1D + BiGRU network) · **Security:** WebAuthn passkeys, DPoP, Argon2id · **Hosting:** Docker, Nginx, Azure
 
-```bash
-python -m pytest -q                                                  # unit + research tests
-TEST_DATABASE_URL=postgresql://…/disposable python -m pytest -q      # also the PostgreSQL API tests
-npm --prefix frontend test && npm --prefix frontend run build
-python scripts/e2e_smoke.py                                          # full journey in Chromium, app running
-python scripts/e2e_dpop.py                                           # stolen token in a second browser, app running
-```
+## Find your way around
 
-`scripts/e2e_smoke.py` signs up, creates a passkey with a virtual authenticator, enrolls, works, hands the session to scripted "someone else" behavior, checks that a save without authorization fails, unlocks with a passkey if restricted, then signs out and back in. `scripts/e2e_dpop.py` copies the owner's token into a second, isolated browser and a plain HTTP client, checks every use of it is refused, and checks the owner's session keeps working through reloads, concurrent calls, a second tab, sign-out and key loss.
-
-## Evaluate on your own
-
-See the [solo check](docs/ML_EVALUATION.md#solo-check) to measure how often Cadence interrupts your own work across days.
-
-## Reproduce the evaluation
-
-Download the 88 `raw_kmt_user_*.json` files of the [KMT dataset](https://doi.org/10.17632/fnf8b85kr6.1) into `data/raw/kmt/`, install `requirements-research.txt`, then:
-
-```bash
-python -m research.compare_history --output history.json
-python -m research.evaluate_kmt_liveness --data data/raw/kmt --split test --output history-liveness.json
-```
-
-Attack evaluation (simulated behavior; mechanics, not real-world accuracy) and the API attack matrix (real API and PostgreSQL, run from any checkout):
-
-```bash
-python -m research.evaluate_attacks --output research/evidence/attack-evaluation.json
-TEST_DATABASE_URL=postgresql://…/disposable python research/attack_matrix.py
-```
-
-## Layout
-
-| Path | Contents |
+| Folder | What's inside |
 |---|---|
-| `frontend/` | React app: setup, protected workspace, lock and settings screens |
-| `backend/` | FastAPI service: accounts, passkeys, live checks, restrictions |
-| `ml/cadence/` | Runtime ML: feature extraction, encoders, scoring, session policy |
-| `models/browser-human-kmt/` | The shipped encoder weights and calibration (checksummed) |
-| `db/migrations/` | PostgreSQL schema, idempotent |
-| `research/` | KMT training, earlier browser research, evaluation scripts and evidence |
-| `docs/` | Threat model, architecture, ML evaluation |
+| `frontend/` | The React app |
+| `backend/` | The API |
+| `ml/cadence/` | Learning and scoring a rhythm, and spotting fakes |
+| `models/browser-human-kmt/` | The trained model Cadence uses |
+| `db/migrations/` | Database tables |
+| `research/` | Training and evaluation |
+| `docs/` | The details: [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [anti-spoofing](docs/ANTI_SPOOFING.md), [evaluation](docs/ML_EVALUATION.md) |

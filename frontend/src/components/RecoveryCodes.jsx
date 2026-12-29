@@ -1,20 +1,11 @@
 import { useState } from "react";
 import Button from "./Button.jsx";
+import SaveCodes, { showCode } from "./SaveCodes.jsx";
 import Critter from "../critters/Critter.jsx";
 
 
-export default function RecoveryCodes({ codes, onDone }) {
+export default function RecoveryCodes({ codes, username, onDone }) {
   const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const text = codes.join("\n");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
   return (
     <section className="setup cx-codes" aria-labelledby="codes-title">
       <header className="hero">
@@ -25,13 +16,11 @@ export default function RecoveryCodes({ codes, onDone }) {
       <div className="sheet">
       <Critter who="latch" extra="key" className="sheet-critter" />
       <ol className="cx-code-list" data-cadence-private>
-        {codes.map((code) => <li key={code}><code>{code.slice(0, 5)}-{code.slice(5)}</code></li>)}
+        {codes.map((code) => <li key={code}><code>{showCode(code)}</code></li>)}
       </ol>
 
-      <div className="cx-actions">
-        <Button onClick={copy}>{copied ? "Copied" : "Copy codes"}</Button>
-
-      </div>
+      <SaveCodes file="cadence-recovery-codes.txt" title="Cadence recovery codes" codes={codes} username={username}
+        use="Lost your passkey? Sign in, then use one of these. Each works once." onSaved={() => setSaved(true)} />
 
       <label className="cx-check">
         <input type="checkbox" checked={saved} onChange={(event) => setSaved(event.target.checked)} />

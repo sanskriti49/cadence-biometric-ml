@@ -26,6 +26,34 @@ export const startAuthenticator = (token, { password, code }) =>
 export const confirmAuthenticator = async (token, code) =>
   (await cadence(token, "/authenticator/confirm", { body: { code: tidyCode(code) } })).backup_codes;
 
+/** Password and passkey only start the wait. Resolves to when the app comes off. */
+export const requestRemoval = async (token, { password }) =>
+  (await passkeyCeremony(token, "/authenticator/removal", { body: { password } })).removal_at;
+
+export const cancelRemoval = (token) => cadence(token, "/authenticator/removal/cancel", { method: "POST" });
+
+const day = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+export const removalDay = (at) => day.format(new Date(at));
+
+const SEEN = "cadence.removal.v1";
+
+/** Answered on this browser only, so every other device still asks. The state is part of it: "coming off" and "came off" are two messages. */
+export function removalSeen(key) {
+  try {
+    return localStorage.getItem(SEEN) === key;
+  } catch {
+    return false;
+  }
+}
+
+export function markRemovalSeen(key) {
+  try {
+    localStorage.setItem(SEEN, key);
+  } catch {
+    // Without storage the reminder simply comes back.
+  }
+}
+
 /**
  * Change the password and carry on in this browser. The change ends every session, this one
  * included, so it signs in again with the new password. Returns false if that needs doing by hand.

@@ -47,6 +47,10 @@ def iso(value):
     return iso_timestamp(value) if value is not None else None
 
 
+# An app counts once its first code was checked, and until a requested removal takes effect.
+APP_COUNTS = "secret IS NOT NULL AND (removal_at IS NULL OR removal_at > clock_timestamp())"
+
+
 def digest(value):
     return sha256(value.encode() if isinstance(value, str) else value).digest()
 
@@ -400,13 +404,14 @@ class CadenceRepository:
             restriction = self._restriction(connection, user, session)
             if restriction and session["pending"] is None:
                 session = {**session, "state": "suspicious"}
-            now, codes, passkey, backups = connection.execute(
-                """SELECT clock_timestamp(),
+            now, codes, passkey, backups, removal_at = connection.execute(
+                f"""SELECT clock_timestamp(),
                           (SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s),
                           EXISTS (SELECT 1 FROM browser_passkeys WHERE user_id = %s),
                           (SELECT cardinality(backups) FROM user_authenticators
-                           WHERE user_id = %s AND secret IS NOT NULL)""",
-                (user.id, user.id, user.id)).fetchone()
+                           WHERE user_id = %s AND {APP_COUNTS}),
+                          (SELECT removal_at FROM user_authenticators WHERE user_id = %s)""",
+                (user.id,) * 4).fetchone()
             recent = (session["last_window"] is not None
                       and now - session["last_window"] < timedelta(seconds=policy.recent_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
@@ -418,6 +423,8 @@ class CadenceRepository:
         return {
             "has_passkey": bool(passkey), "recovery_codes_left": codes,
             "has_authenticator": backups is not None, "backup_codes_left": backups or 0,
+            # In the future: the app comes off then unless someone cancels. In the past: it already did.
+            "authenticator_removal_at": iso(removal_at),
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
             "restricted": restriction is not None, "restriction_reason": restriction,
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",
