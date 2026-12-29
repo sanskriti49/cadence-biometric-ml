@@ -12,11 +12,13 @@ import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
 import { canDispute } from "../lib/reports.js";
 import { DELETED_NOTICE, deleteAccount, grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
+import { changePassword, confirmAuthenticator, startAuthenticator } from "../lib/password.js";
 import CreatePasskey from "./cadence/CreatePasskey.jsx";
 import DeleteAccountDialog from "./cadence/DeleteAccountDialog.jsx";
 import Locked from "./cadence/Locked.jsx";
 import MyReports from "./cadence/MyReports.jsx";
 import { Nudge, useCountdown } from "./cadence/Nudge.jsx";
+import PasswordDialog from "./cadence/PasswordDialog.jsx";
 import ReportDialog from "./cadence/ReportDialog.jsx";
 import Research from "./cadence/Research.jsx";
 import Settings from "./cadence/Settings.jsx";
@@ -57,13 +59,17 @@ export default function CadencePage({ view }) {
 
   useEffect(() => {
     if (status && !status.revision) pendingNote.current = null;
-    // A lock cancels an account deletion. It must not reopen for whoever unlocks.
-    if (status?.restricted) setLeaving(false);
+    // A lock cancels an account deletion or password change. It must not reopen for whoever unlocks.
+    if (status?.restricted) {
+      setLeaving(false);
+      setPasswordGoal(null);
+    }
   }, [status]);
   const [lastCheck, setLastCheck] = useState(null);
   const action = useRef(false);
   const [reporting, setReporting] = useState(null);
   const [leaving, setLeaving] = useState(false);
+  const [passwordGoal, setPasswordGoal] = useState(null);
   const [reportsSent, setReportsSent] = useState(0);
   const alreadyReported = useRef(false);
   const [disputable, setDisputable] = useState(false);
@@ -183,14 +189,12 @@ export default function CadencePage({ view }) {
   });
 
   // Errors go back to the dialog, which sits on top of the page's own notices.
-  async function removeAccount(answers) {
-    if (action.current) return;
+  async function fromDialog(operation) {
+    if (action.current) throw Object.assign(new Error("Cadence is still finishing something else. Try again."), { code: null });
     action.current = true;
     statusRequest.current?.abort();
     try {
-      await deleteAccount(token, { ...answers, hasPasskey: status.has_passkey });
-      pendingNote.current = null;
-      logOut({ reason: DELETED_NOTICE });
+      return await operation();
     } catch (error) {
       if (["session_step_up_required", "passkey_changed"].includes(error.code)) refresh();
       throw error;
@@ -198,6 +202,24 @@ export default function CadencePage({ view }) {
       action.current = false;
     }
   }
+
+  const removeAccount = (answers) => fromDialog(async () => {
+    await deleteAccount(token, { ...answers, hasPasskey: status.has_passkey });
+    pendingNote.current = null;
+    logOut({ reason: DELETED_NOTICE });
+  });
+
+  const confirmApp = (code) => fromDialog(async () => {
+    const backups = await confirmAuthenticator(token, code);
+    refresh();
+    return backups;
+  });
+
+  const savePassword = (answers) => fromDialog(async () => {
+    if (!await changePassword(token, user, answers)) return;
+    setPasswordGoal(null);
+    setNotice({ kind: "ok", text: "Your password is changed. Everywhere else is signed out." });
+  });
 
   const signOutEverywhere = () => perform(async () => {
     const result = await endSessions({ token });
@@ -283,7 +305,7 @@ export default function CadencePage({ view }) {
   } else if (view === "settings") {
     body = <Settings status={status} busy={busy} onReplacePasskey={replacePasskey}
       onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} onSignOutEverywhere={signOutEverywhere}
-      onDeleteAccount={() => setLeaving(true)}>
+      onDeleteAccount={() => setLeaving(true)} onPassword={setPasswordGoal}>
       {status.reports && <MyReports token={token} version={reportsSent} onReport={() => setReporting({})} onSeen={refresh} />}
     </Settings>;
 
@@ -370,6 +392,9 @@ export default function CadencePage({ view }) {
       {nudge}
       {leaving && (tabs || settingUp) && <DeleteAccountDialog username={user} hasPassword={status.has_password !== false}
         hasPasskey={status.has_passkey} onDelete={removeAccount} onClose={() => setLeaving(false)} />}
+      {passwordGoal && tabs && <PasswordDialog goal={passwordGoal} username={user} hasPassword={status.has_password !== false}
+        hasAuthenticator={Boolean(status.has_authenticator)} onStartApp={(answers) => fromDialog(() => startAuthenticator(token, answers))}
+        onConfirmApp={confirmApp} onChangePassword={savePassword} onClose={() => setPasswordGoal(null)} />}
       {reporting && <ReportDialog token={token} about={reporting.about} locked={Boolean(status?.restricted)}
         onClose={() => setReporting(null)}
         onSent={() => {

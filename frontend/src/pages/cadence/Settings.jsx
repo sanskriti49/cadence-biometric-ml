@@ -4,7 +4,7 @@ import Button from "../../components/Button.jsx";
 import { setTickEnabled, tickEnabled } from "../../components/metronomeAudio.js";
 import "./settings.css";
 
-export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete, onSignOutEverywhere, onDeleteAccount, children }) {
+export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete, onSignOutEverywhere, onDeleteAccount, onPassword, children }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [audible, setAudible] = useState(tickEnabled);
   const confirmation = useRef(null);
@@ -37,6 +37,24 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
 
         </section>
 
+
+        <section className="cx-panel setup-card" aria-labelledby="settings-password">
+          <header className="setup-card-heading">
+            <h2 id="settings-password">Your password</h2>
+            <p>Changing it takes a code from your authenticator app, then your passkey.</p>
+          </header>
+          <div className="settings-factor">
+            <strong>Authenticator app</strong>
+            <span>{status.has_authenticator ? "On" : "Not added yet"}</span>
+            <p>{status.has_authenticator
+              ? `${status.backup_codes_left} backup ${status.backup_codes_left === 1 ? "code" : "codes"} left, in case you lose your phone.`
+              : "You’ll add one first. It takes a minute, and you only do it once."}</p>
+          </div>
+          <div className="cx-actions">
+            <Button disabled={busy} onClick={() => onPassword("change")}>{status.has_password === false ? "Add a password" : "Change password"}</Button>
+            {status.has_authenticator && <Button disabled={busy} onClick={() => onPassword("app")}>Replace authenticator</Button>}
+          </div>
+        </section>
 
         <section className="cx-panel setup-card" aria-labelledby="settings-rhythm">
           <header className="setup-card-heading">

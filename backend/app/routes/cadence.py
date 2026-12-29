@@ -35,6 +35,7 @@ from backend.app.auth.security import verify_password
 from backend.app.dependencies import get_user_repository
 from backend.app.errors import AppError, error_response
 from backend.app.repositories.cadence import CadenceRepository
+from backend.app.routes.password import Authenticators, install_password
 from backend.app.routes.reports import install_reports
 from backend.app.services.scoring import ScoringService
 from backend.app.services.vault import ProfileVault, canonical
@@ -312,6 +313,7 @@ class Cadence:
         self._sketch_cache = _SketchCache(getattr(settings, "sketch_cache_size", 4096))
         self.store = CadenceRepository(settings.database_url, settings)
         self.store.model_id = self.model_id
+        self.authenticators = Authenticators(self)
 
     def binding(self, user):
         return f"{user.id}:{self.model_id}"
@@ -419,6 +421,7 @@ def build_router(settings, cadence):
 
 
     report_summary = install_reports(api, settings, cadence)
+    install_password(api, settings, cadence, check_password, authentication_options, verify_assertion, password_slots)
 
     @api.get("/status")
     def status(user: Authenticated):

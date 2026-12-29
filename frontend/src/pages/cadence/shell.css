@@ -45,6 +45,8 @@
   --cadence-paper: #ffe07a; --field-ink: var(--ink); --field-soft: #5a2a20; --mark: var(--ink); --rule: rgba(36, 7, 13, .22);
   background: var(--you);
 }
+/* Native controls follow the card they sit on, not the page. On a yellow card a dark empty tick box looks ticked. */
+:root[data-theme="dark"] .app-shell .sheet { color-scheme: light; }
 .app-shell .setup > .sheet { margin-block-start: clamp(3.5rem, 6vw, 4.5rem); }
 .sheet > *, .sheet .cx-field { margin: 0; }
 .sheet > :is(form, .cx-field, .live-print) { width: 100%; }

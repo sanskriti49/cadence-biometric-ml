@@ -128,6 +128,18 @@ For everyday development, `python scripts/start_cadence.py` is simpler and needs
 
 The Compose project is named `cadence`. Versions before December 2026 used `behavioral-biometric-auth`. A stack started under the old name keeps its own containers and its own database volume, and this version does not read them.
 
+## Password changes
+
+Nothing to set up. People add a free authenticator app the first time they change their password, so no email or SMS service is needed.
+
+- **The server's clock must be right**, or every code is refused. Ubuntu keeps it right by default. Check with `timedatectl`, which should say `System clock synchronized: yes`.
+- **`BBA_PROFILE_KEY` also encrypts the apps' keys.** If you lose it, nobody's codes work.
+- **Lost phone and lost backup codes:** there is no way around this in the app. After checking who is asking, the server's owner can remove the app from one account, which also lets a password reset work with the passkey alone:
+
+  ```bash
+  sudo docker compose exec db psql -U cadence cadence -c "DELETE FROM user_authenticators WHERE user_id = (SELECT id FROM users WHERE username = 'their-username')"
+  ```
+
 ## Read problem reports (optional)
 
 People can report a wrong lock from the lock screen or Settings. Reports are off until someone is named to read them.

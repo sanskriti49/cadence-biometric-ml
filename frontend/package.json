@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test ../tests/frontend.test.js ../tests/dpop.test.js ../tests/browserTiming.test.js ../tests/monitor.test.js tests/activity.test.js tests/rhythmPrint.test.js tests/critters.test.js tests/error-page.test.js tests/reports.test.js"
+    "test": "node --test ../tests/frontend.test.js ../tests/dpop.test.js ../tests/browserTiming.test.js ../tests/monitor.test.js tests/activity.test.js tests/rhythmPrint.test.js tests/critters.test.js tests/error-page.test.js tests/reports.test.js tests/password.test.js"
   },
   "dependencies": {
     "@fontsource-variable/anybody": "6.0.1",
@@ -21,7 +21,8 @@
     "gsap": "^3.15.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router": "^7.18.7"
+    "react-router": "^7.18.7",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

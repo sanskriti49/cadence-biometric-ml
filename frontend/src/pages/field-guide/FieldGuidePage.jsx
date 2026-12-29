@@ -132,6 +132,10 @@ const controls = [
     text: "Use Settings and confirm with your passkey. You can set up a new rhythm afterward.",
   },
   {
+    title: "Change your password",
+    text: "In Settings. You need your password, a code from an authenticator app and your passkey. Everywhere else gets signed out.",
+  },
+  {
     title: "Delete your account",
     text: "It’s at the end of Settings. You type your username and password, then confirm with your passkey. There’s no way back.",
   },

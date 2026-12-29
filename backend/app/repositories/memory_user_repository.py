@@ -74,14 +74,11 @@ class InMemoryUserRepository(UserRepository):
             self._google[subject] = user.id
             return user
 
-    def change_password(self, user_id: str, password_hash: str) -> None:
+    def end_sessions(self, user_id: str) -> None:
         with self._lock:
             user = self._by_id[user_id]
-            changed = replace(user, password_hash=password_hash, session_epoch=user.session_epoch + 1)
+            changed = replace(user, session_epoch=user.session_epoch + 1)
             self._by_id[user_id] = self._by_username[user.username] = changed
-
-    def end_sessions(self, user_id: str) -> None:
-        self.change_password(user_id, self._by_id[user_id].password_hash)
 
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:
         with self._lock:

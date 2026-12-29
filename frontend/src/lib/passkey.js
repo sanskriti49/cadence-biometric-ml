@@ -16,7 +16,7 @@ export async function askPasskey(options, { create = false, signal } = {}) {
   return credential;
 }
 
-export async function passkeyCeremony(token, path, { body, create = false, signal, onCancel } = {}) {
+export async function passkeyCeremony(token, path, { body, proof, create = false, signal, onCancel } = {}) {
   if (!passkeysSupported()) {
     throw Object.assign(new Error("Passkeys are not available in this browser."), { name: "NotSupportedError" });
   }
@@ -28,7 +28,7 @@ export async function passkeyCeremony(token, path, { body, create = false, signa
     if (onCancel) await onCancel(ticket).catch(() => {});
     throw error;
   }
-  return cadence(token, path + "/verify", { body: { ticket, credential: credential.toJSON() }, signal });
+  return cadence(token, path + "/verify", { body: { ticket, credential: credential.toJSON(), ...proof }, signal });
 }
 
 

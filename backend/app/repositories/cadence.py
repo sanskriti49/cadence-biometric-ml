@@ -400,11 +400,13 @@ class CadenceRepository:
             restriction = self._restriction(connection, user, session)
             if restriction and session["pending"] is None:
                 session = {**session, "state": "suspicious"}
-            now, codes, passkey = connection.execute(
+            now, codes, passkey, backups = connection.execute(
                 """SELECT clock_timestamp(),
                           (SELECT count(*) FROM browser_recovery_codes WHERE user_id = %s),
-                          EXISTS (SELECT 1 FROM browser_passkeys WHERE user_id = %s)""",
-                (user.id, user.id)).fetchone()
+                          EXISTS (SELECT 1 FROM browser_passkeys WHERE user_id = %s),
+                          (SELECT cardinality(backups) FROM user_authenticators
+                           WHERE user_id = %s AND secret IS NOT NULL)""",
+                (user.id, user.id, user.id)).fetchone()
             recent = (session["last_window"] is not None
                       and now - session["last_window"] < timedelta(seconds=policy.recent_seconds)
                       and profile is not None and session["last_revision"] == profile[0])
@@ -415,6 +417,7 @@ class CadenceRepository:
             locks_in = quiet_since + self.settings.idle_timeout_seconds - now.timestamp()
         return {
             "has_passkey": bool(passkey), "recovery_codes_left": codes,
+            "has_authenticator": backups is not None, "backup_codes_left": backups or 0,
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
             "restricted": restriction is not None, "restriction_reason": restriction,
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",

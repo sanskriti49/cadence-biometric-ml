@@ -101,11 +101,6 @@ INSERT INTO users
 VALUES (%s, %s, %s, %s, %s, %s)
 """
 
-CHANGE_PASSWORD_SQL = """
-UPDATE users SET password_hash = %s, session_epoch = session_epoch + 1, updated_at = now()
-WHERE id = %s
-"""
-
 SELECT_USER_EXISTS_SQL = "SELECT 1 FROM users WHERE username = %s"
 
 CLAIM_DPOP_PROOF_SQL = """
@@ -322,9 +317,6 @@ class PostgresUserRepository(UserRepository):
         self._run(lambda conn: conn.execute(INSERT_GOOGLE_USER_SQL, (*user_to_values(user), subject)),
                   unique_username=user.username)
         return user
-
-    def change_password(self, user_id: str, password_hash: str) -> None:
-        self._run(lambda conn: conn.execute(CHANGE_PASSWORD_SQL, (password_hash, user_id)))
 
     def end_sessions(self, user_id: str) -> None:
         self._run(lambda conn: conn.execute(

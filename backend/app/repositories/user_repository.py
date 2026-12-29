@@ -85,10 +85,6 @@ class UserRepository(ABC):
         """Insert ``user`` linked to a Google account id; raise :class:`UsernameExistsError` if either is taken."""
 
     @abstractmethod
-    def change_password(self, user_id: str, password_hash: str) -> None:
-        """Replace the password hash and raise the session epoch, which ends every existing session."""
-
-    @abstractmethod
     def end_sessions(self, user_id: str) -> None:
         """Raise the session epoch, which ends every existing session."""
 

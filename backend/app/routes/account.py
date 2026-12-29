@@ -2,7 +2,8 @@
 
 Neither one can be used to walk around the passkey:
 
-* a password reset is confirmed by the account's passkey and ends every existing session;
+* a password reset is confirmed by the account's passkey, plus a code if the account has an
+  authenticator app, and ends every existing session;
 * Google sign-in to an account with a passkey starts locked until that passkey is verified,
   because a browser left signed in to Google would otherwise let anyone at the desk back in.
 """
@@ -48,6 +49,7 @@ class ResetFinish(StrictModel):
     ticket: str = Field(min_length=1, max_length=2000)
     credential: dict
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+    code: str | None = Field(default=None, min_length=6, max_length=32, pattern=r"^[A-Za-z0-9\- ]+$")
 
 
 class GoogleFinish(StrictModel):
@@ -114,6 +116,8 @@ def build_router(settings, cadence):
         except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
             raise rejected from None
         store.record_passkey_use(user, key[0], key[2], verified.new_sign_count)
+        # Only the passkey's holder gets this far, so asking for a code tells a stranger nothing.
+        factor = cadence.authenticators.check(user, body.code)
         if not password_slots.acquire(timeout=1.5):
             raise AppError("auth_busy", "Try again in a moment.", 503, headers={"Retry-After": "1"})
         try:
@@ -122,8 +126,7 @@ def build_router(settings, cadence):
             raise AppError("invalid_password", "Choose a different password.", 422) from None
         finally:
             password_slots.release()
-        users.change_password(user.id, password_hash)
-        users.clear_login_failures(user.username)
+        cadence.authenticators.records.reset_password(user, factor, password_hash)
         return Response(status_code=204)
 
     @api.post("/sessions/end", status_code=204, response_class=Response,
