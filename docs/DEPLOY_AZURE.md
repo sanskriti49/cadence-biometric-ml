@@ -32,23 +32,57 @@ az account show --query name
 
 The last command should show your student subscription.
 
-## 2. Check that the server size is available
+## 2. Check which regions you may use
 
-**PC:**
+Student accounts can only create servers in a few regions. **PC:**
+
+```powershell
+az policy assignment list --disable-scope-strict-match --query "[].parameters.listOfAllowedLocations.value"
+```
+
+Use only a region from that list. A size that looks available anywhere else will still be refused. Then check the size:
 
 ```powershell
 az vm list-skus --location centralindia --size Standard_B2als_v2 --all --output table
 ```
 
-`Restrictions` should say `None`. If it says `NotAvailableForSubscription`, try another region, such as `eastus`, and use it in every command below. Check its price first: the same server costs about $27 a month in East US and $39 in South India, plus about $6 for the disk and address.
+| Restrictions | Meaning |
+|---|---|
+| `None` | Available |
+| `type: Zone` only | You can't choose a specific zone. These steps don't choose one, so the size may still work. The test in step 3 tells you |
+| `type: Location` | Blocked in this region. Use another size or region |
+
+If you change region or size, use the new one in every command below, and check its price first.
 
 ## 3. Create the server
 
-**PC**, one at a time:
+**PC**, one at a time. New subscriptions must first switch on Azure's server features. This is free and can take a few minutes:
+
+```powershell
+az provider register --namespace Microsoft.Compute --wait
+```
+
+```powershell
+az provider register --namespace Microsoft.Network --wait
+```
+
+```powershell
+az provider register --namespace Microsoft.DevTestLab --wait
+```
+
+Create an empty, free container for everything:
 
 ```powershell
 az group create --name cadence-rg --location centralindia
 ```
+
+Test the server settings. `--validate` creates nothing and costs nothing:
+
+```powershell
+az vm create --resource-group cadence-rg --name cadence-vm --location centralindia --image Canonical:ubuntu-24_04-lts:server:latest --size Standard_B2als_v2 --storage-sku StandardSSD_LRS --public-ip-sku Standard --admin-username azureuser --generate-ssh-keys --validate
+```
+
+If that shows no error, create the server:
 
 ```powershell
 az vm create --resource-group cadence-rg --name cadence-vm --location centralindia --image Canonical:ubuntu-24_04-lts:server:latest --size Standard_B2als_v2 --storage-sku StandardSSD_LRS --public-ip-sku Standard --admin-username azureuser --generate-ssh-keys
@@ -181,14 +215,14 @@ cd ~/cadence
 sudo docker compose exec -T db pg_dump -U cadence cadence | gzip > backup.sql.gz
 ```
 
-Then copy the backup and the settings to your computer. **PC:**
+Type `exit` to leave the server, then copy the backup and the settings to your computer. Your key exists only on your computer, so these fail with `Permission denied` if you run them on the server. **PC:**
 
 ```powershell
-scp azureuser@203.0.113.10:cadence/backup.sql.gz .
+scp azureuser@203.0.113.10:cadence/backup.sql.gz "$HOME/cadence-backup.sql.gz"
 ```
 
 ```powershell
-scp azureuser@203.0.113.10:cadence/.env cadence-server.env
+scp azureuser@203.0.113.10:cadence/.env "$HOME/cadence-server.env"
 ```
 
 Keep both private, in separate places, and out of Git. A backup is no use for saved rhythms without the `BBA_PROFILE_KEY` in the settings file.
@@ -197,8 +231,8 @@ Keep both private, in separate places, and out of Git. A backup is no use for sa
 
 | Problem | What to do |
 |---|---|
-| `RequestDisallowedByAzure` or a policy error | Your student account can't use that region. Try another one |
-| `SkuNotAvailable` or a quota error | Try another region, and check its price first |
+| `RequestDisallowedByAzure` or a policy error | Your student account can't use that region. Use one from the list in step 2 |
+| `SkuNotAvailable` or a quota error | Try another allowed region or size, and check its price first |
 | Certbot fails | Check that the DuckDNS name shows the right IP, port 80 is open, and Cadence is not running yet |
 | `ssh` times out | The server is probably stopped. Start it |
 | The page doesn't open | On the server, run `sudo docker compose ps -a`, then `sudo docker compose logs --tail 100 proxy backend` |
