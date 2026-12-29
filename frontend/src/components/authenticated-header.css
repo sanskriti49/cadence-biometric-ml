@@ -19,7 +19,7 @@
   color: var(--cadence-ink);
   text-decoration: none;
   font-size: 1.22rem;
-  letter-spacing: -.04em;
+  letter-spacing: -.02em;
 }
 .cadence-header .auth-controls {
   display: flex;

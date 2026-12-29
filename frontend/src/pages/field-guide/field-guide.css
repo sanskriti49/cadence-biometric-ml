@@ -24,16 +24,18 @@
   color: var(--cadence-muted);
   font: 650 .72rem/1.35 var(--cadence-mono);
   letter-spacing: .07em;
-  text-transform: uppercase;
 }
 .field-guide-hero h1 {
   margin: 0;
   max-width: 12ch;
-  font: 430 clamp(3.75rem, 7.9vw, 7.5rem)/.91 var(--cadence-display);
+  text-wrap: balance;
+  font: 900 clamp(3.4rem, 7.9vw, 7.25rem)/.95 var(--cadence-display);
+  font-stretch: 80%;
 }
 .field-guide-hero h1 em {
-  font-weight: 430;
-  color: var(--field-accent);
+  font-style: normal;
+  font-stretch: 130%;
+  color: inherit;
 }
 .field-guide-lede {
   max-width: 39rem;
@@ -75,15 +77,15 @@
   outline: 0;
 }
 .field-guide-section:focus-visible .field-guide-heading h2 {
-  word-spacing: .08em;
   text-decoration: underline .08em var(--field-accent);
   text-underline-offset: .16em;
 }
 .field-guide-heading { margin-bottom: 1.15rem; }
 .field-guide-heading h2 {
   margin: 0;
-  font: 450 clamp(2.15rem, 4.3vw, 3.5rem)/1.01 var(--cadence-display);
-  letter-spacing: -.052em;
+  font: 800 clamp(2.15rem, 4.3vw, 3.5rem)/1.05 var(--cadence-display);
+  font-stretch: 80%;
+  letter-spacing: -.02em;
   text-wrap: balance;
 }
 .field-guide-heading p {
@@ -237,8 +239,9 @@
 }
 .field-guide-metrics dd {
   margin: 0 0 .24rem;
-  font: 430 clamp(2rem, 5vw, 3.5rem)/1 var(--cadence-display);
-  letter-spacing: -.055em;
+  font: 900 clamp(2rem, 5vw, 3.5rem)/1 var(--cadence-display);
+  font-stretch: 80%;
+  letter-spacing: -.02em;
 }
 .field-guide-metrics small {
   font-size: .47em;
@@ -341,7 +344,7 @@
   padding: 0;
   list-style: none;
 }
-.guide-model-steps h3 { margin: .6rem 0 .25rem; font: 400 1.85rem/1.1 var(--cadence-display); }
+.guide-model-steps h3 { margin: .6rem 0 .25rem; font: 800 1.85rem/1.1 var(--cadence-display); }
 .guide-model-steps p { margin: 0; color: var(--cadence-muted); }
 .guide-model-plate { aspect-ratio: 15 / 7; border-block: 1px solid var(--cadence-line); background: var(--cadence-input); }
 .guide-replay-meter { max-width: 16rem; margin-top: .65rem; }

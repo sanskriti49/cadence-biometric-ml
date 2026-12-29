@@ -28,86 +28,6 @@
 .public-button-secondary { color: var(--cadence-ink); border-color: var(--cx-line-strong); background: transparent; }
 .public-button-secondary:hover { border-color: var(--cadence-accent); color: var(--cadence-accent); }
 .public-text-link { color: var(--cadence-accent); font-weight: 650; text-underline-offset: .2em; }
-.public-page .landing-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
-  gap: clamp(2rem, 6vw, 6rem);
-  align-items: center;
-  padding-block: clamp(3.6rem, 8vw, 8.5rem);
-}
-.public-page .landing-copy h1 {
-  margin: 0;
-  color: var(--cadence-ink);
-  font: 400 clamp(3.75rem, 7.25vw, 7.15rem)/.98 var(--cadence-display);
-}
-.public-page .landing-copy h1 em {
-  display: block;
-  color: var(--cadence-accent);
-  font-weight: inherit;
-}
-.public-page .landing-lede { max-width: 44ch; color: var(--cadence-muted); margin: 1.4rem 0 1.65rem; }
-.public-page .landing-capture {
-  min-width: 0;
-  margin: 0;
-  padding: clamp(.9rem, 2.7vw, 1.55rem);
-  border: 1px solid var(--rule);
-  border-top: 3px solid var(--signal);
-  border-radius: 8px;
-  background: var(--cadence-surface);
-  color: var(--cadence-ink);
-  box-shadow: .65rem .65rem 0 var(--cadence-offset);
-}
-.landing-capture .capture-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .2rem .7rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.landing-capture .capture-header h2 { margin: 0; font: 400 1.65rem/1.1 var(--cadence-display); color: var(--cadence-ink); }
-.landing-capture .capture-status { font: .75rem/1.35 var(--cadence-mono); color: var(--cadence-muted); background: transparent; padding: 0; }
-.landing-capture .rhythm-lane { min-height: clamp(3.5rem, 7vw, 5.4rem); }
-.landing-capture .capture-body { display: grid; gap: .45rem; margin-top: 1rem; padding: 0; }
-.capture-body label { font-size: .875rem; color: var(--cadence-ink); }
-.capture-body input {
-  min-height: 2.75rem;
-  width: 100%;
-  border: 1px solid var(--cx-line-strong);
-  border-radius: 4px;
-  background: var(--cadence-input);
-  color: var(--cadence-ink);
-  padding: .4rem .7rem;
-  font: inherit;
-}
-.capture-body input::placeholder { color: var(--cadence-muted); }
-.capture-body input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-.capture-body p { margin: 0; font-size: .82rem; color: var(--cadence-muted); }
-
-.public-page .landing-section, .public-page .landing-details {
-  border-top: 1px solid var(--cadence-line);
-  padding-block: clamp(1.65rem, 4vw, 3.6rem);
-}
-.landing-section h2, .landing-details h2 {
-  margin: 0 0 1rem;
-  font: 400 clamp(1.95rem, 4vw, 3.15rem)/1.06 var(--cadence-display);
-  letter-spacing: -.04em;
-}
-.public-page .landing-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .75rem 1.8rem;
-  margin: 0;
-  padding: 0 0 0 1.4rem;
-}
-.landing-steps li::marker { color: var(--cadence-accent); font-weight: 700; }
-.landing-steps h3 { margin: 0; font-size: 1rem; }
-.landing-steps p, .landing-details p { color: var(--cadence-muted); margin: .35rem 0 0; }
-.public-page .landing-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem 2rem; }
-
 .access-layout {
   display: grid;
   grid-template-columns: minmax(0, 29rem) minmax(0, 20rem);
@@ -119,7 +39,6 @@
 .access-panel {
   padding: clamp(1.1rem, 4vw, 2.35rem);
   border: 1px solid var(--cadence-line);
-  border-top: 3px solid var(--cadence-accent);
   border-radius: 8px;
   background: var(--cadence-surface);
   box-shadow: .45rem .45rem 0 var(--cadence-offset);
@@ -128,8 +47,8 @@
 .access-back:hover { color: var(--cadence-accent); }
 .access-panel h1, .access-context h2 {
   margin: 0 0 .65rem;
-  font: 400 clamp(2.05rem, 4.5vw, 3.15rem)/1.04 var(--cadence-display);
-  letter-spacing: -.045em;
+  font: 800 clamp(2.05rem, 4.5vw, 3.15rem)/1.04 var(--cadence-display);
+  letter-spacing: -.02em;
 }
 .access-panel p { color: var(--cadence-muted); }
 .access-panel > p, .access-success > p { margin: 0 0 1.15rem; overflow-wrap: anywhere; }
@@ -192,12 +111,27 @@
 
 @media (max-width: 49rem) {
   .public-wrap { width: calc(100% - 2rem); }
-  .public-page .landing-intro, .public-page .landing-details, .access-layout { grid-template-columns: minmax(0, 1fr); }
-  .public-page .landing-intro { padding-block: 2.85rem 3.1rem; }
+  .access-layout { grid-template-columns: minmax(0, 1fr); }
   .access-layout { max-width: 31rem; }
 }
-@media (max-width: 36rem) {
-  .public-page .landing-steps { grid-template-columns: minmax(0, 1fr); }
-  .public-page .landing-copy h1 { font-size: clamp(3.15rem, 11.3vw, 4.6rem); }
-}
 
+
+/* Sign-in and registration sit on the "you" colour, like the home page. */
+.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) > .public-page {
+  --field-ink: var(--ink);
+  background: var(--you);
+}
+.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) .site-nav {
+  --cadence-ink: var(--ink); --cadence-muted: var(--ink); --cadence-accent: var(--ink);
+  background: transparent; color: var(--ink); border: 0;
+}
+.route-scope .access-context { color: var(--ink); border-color: var(--ink); }
+.route-scope .access-context :is(p, span) { color: var(--ink); }
+.route-scope .access-context li { border-color: rgba(27, 20, 32, .3); }
+.route-scope .access-panel { padding: clamp(1.4rem, 4vw, 2.6rem); border: 0; }
+.route-scope:is([data-page="Sign in"], [data-page="Create an account"]) .site-nav :is(.theme-toggle, .site-nav-action) {
+  --cap: #fff; --cap-ink: var(--ink);
+}
+.access-panel h1 { font-stretch: 90%; }
+.access-context h2 { font-stretch: 80%; }
+.access-panel .public-button { width: 100%; }

@@ -18,8 +18,23 @@ const localhostOriginRedirect = {
   },
 };
 
+/** The two main fonts are otherwise only discovered after the stylesheet loads. */
+const preloadFonts = {
+  name: "cadence-preload-fonts",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, { bundle }) => Object.keys(bundle ?? {})
+      .filter((file) => /(anybody|instrument-sans).*\.woff2$/.test(file))
+      .map((file) => ({
+        tag: "link",
+        attrs: { rel: "preload", as: "font", type: "font/woff2", href: "/" + file, crossorigin: "" },
+        injectTo: "head",
+      })),
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), localhostOriginRedirect],
+  plugins: [react(), localhostOriginRedirect, preloadFonts],
   build: {
     outDir: "dist",
   },

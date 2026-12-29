@@ -5,8 +5,7 @@ import ThemeToggle from "./ThemeToggle.jsx";
 import "./public-access.css";
 
 const homeSections = [
-  ["how-it-works", "How it works"], ["why-cadence", "Why Cadence"],
-  ["security", "Security"], ["faq", "FAQ"],
+  ["how-it-works", "How it works"], ["why-cadence", "Results"], ["security", "Limits"], ["faq", "FAQ"],
 ];
 
 export default function PublicHeader() {

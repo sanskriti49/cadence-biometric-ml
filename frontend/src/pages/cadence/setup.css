@@ -64,7 +64,6 @@
   margin: 0;
   color: var(--cadence-accent);
   font: .72rem/1.4 var(--cadence-mono);
-  text-transform: uppercase;
   letter-spacing: .075em;
 }
 
@@ -143,7 +142,7 @@
 
 .setup-card .setup-prompt-text {
   margin: .25rem 0 0;
-  font: 400 clamp(1.45rem, 3vw, 1.9rem)/1.15 var(--cadence-display);
+  font: 800 clamp(1.45rem, 3vw, 1.9rem)/1.15 var(--cadence-display);
 }
 
 .setup-practice {

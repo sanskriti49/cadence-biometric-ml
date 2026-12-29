@@ -1,14 +1,15 @@
 
 @font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
-  font-weight: 200 800;
+  font-family: "Anybody";
+  src: url("@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
   font-display: swap;
 }
 @font-face {
-  font-family: "Hanken Grotesk";
-  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Instrument Sans";
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 @font-face {
@@ -18,36 +19,40 @@
   font-display: swap;
 }
 :root {
-  color-scheme: dark;
-  --ink: #0D1015;
-  --bone: #E8E3D6;
-  --signal: #FF4A2B;
-  --match: #7FD6E6;
-  --drift: #F2B84B;
-  --rule: rgba(232,227,214,.14);
-  --cadence-display: "Bricolage Grotesque", "Hanken Grotesk", sans-serif;
-  --cadence-sans: "Hanken Grotesk", Arial, sans-serif;
+  color-scheme: light;
+  /* Same in both themes: yellow is you, pink is someone else, blue is the passkey. */
+  --you: #ffd029;
+  --other: #ff7eb0;
+  --key: #2b39e0;
+  --ink: #1b1420;
+  --bone: #ffffff;
+  --signal: var(--you);
+  --rule: rgba(27,20,32,.16);
+  --cadence-display: "Anybody", "Arial Black", sans-serif;
+  --cadence-sans: "Instrument Sans", Arial, sans-serif;
   --cadence-mono: "JetBrains Mono", monospace;
-  --cadence-canvas: var(--ink);
-  --cadence-surface: #12161c;
-  --cadence-paper: #1c222a;
-  --cadence-input: #10141a;
-  --cadence-ink: var(--bone);
-  --cadence-muted: #aaa9a2;
+  --cadence-canvas: #ffffff;
+  --cadence-surface: #ffffff;
+  --cadence-paper: #efedf2;
+  --cadence-input: #f7f6f9;
+  --cadence-ink: var(--ink);
+  --cadence-muted: #5b5263;
   --cadence-line: var(--rule);
-  --cadence-accent: #ff694e;
-  --cadence-action: var(--signal);
+  --cadence-accent: var(--key);
+  --cadence-action: var(--you);
   --cadence-on-action: var(--ink);
-  --primary-hover: #ff795e;
-  --cadence-offset: #22262e;
-  --cx-line-strong: #777770;
-  --cx-accent-soft: #241b1c;
-  --cx-warn-soft: #302616;
-  --cx-warn-ink: var(--drift);
-  --cx-danger-soft: #321e20;
+  --primary-hover: #ffdc5c;
+  --cadence-offset: #e4e1e9;
+  --cx-line-strong: #857c8d;
+  --cx-accent-soft: #e6e8ff;
+  --cx-warn-soft: #fff0c2;
+  --cx-warn-ink: #6b4600;
+  --cx-danger-soft: #ffe1ec;
+  --match: #07705a;
+  --drift: #8a5200;
   --success: var(--match);
   --warn: var(--drift);
-  --danger: #ff8872;
+  --danger: #b30b50;
   --cadence-dark: var(--cadence-ink);
   --bg: var(--cadence-canvas);
   --card-bg: var(--cadence-surface);
@@ -55,28 +60,28 @@
   --muted: var(--cadence-muted);
   --border: var(--cadence-line);
   --primary: var(--cadence-accent);
-  --radius: 2px;
+  --radius: 12px;
   --shadow: none;
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --rule: rgba(13,16,21,.18);
-  --cadence-canvas: var(--bone);
-  --cadence-surface: #f0ede5;
-  --cadence-paper: #ddd8ca;
-  --cadence-input: #f6f3eb;
-  --cadence-ink: var(--ink);
-  --cadence-muted: #4e4d47;
-  --cadence-accent: #a52815;
-  --primary-hover: #ee3e20;
-  --cx-line-strong: #75736a;
-  --cx-accent-soft: #ebd8ce;
-  --cx-warn-soft: #f3e1bb;
-  --cx-warn-ink: #734900;
-  --cx-danger-soft: #f1d9cf;
-  --success: #075c70;
-  --warn: #754d05;
-  --danger: #a52815;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --rule: rgba(255,255,255,.17);
+  --cadence-canvas: var(--ink);
+  --cadence-surface: #251c2b;
+  --cadence-paper: #372c3f;
+  --cadence-input: #140f18;
+  --cadence-ink: var(--bone);
+  --cadence-muted: #c3b9cb;
+  --cadence-accent: var(--you);
+  --cadence-offset: #0f0b12;
+  --cx-line-strong: #8d8198;
+  --cx-accent-soft: #3a2f22;
+  --cx-warn-soft: #3b2d12;
+  --cx-warn-ink: #ffd98a;
+  --cx-danger-soft: #481b30;
+  --match: #7fe0bd;
+  --drift: #ffc861;
+  --danger: #ff9dc2;
 }
 .theme-icon { position: relative; width: 1rem; height: 1rem; display: inline-grid; place-items: center; }
 .theme-icon::before { content: ""; display: block; border-radius: 50%; }
@@ -103,7 +108,6 @@ body {
 	background: var(--bg);
 	color: var(--text);
 	line-height: 1.55;
-	font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -169,9 +173,8 @@ body {
 }
 
 .collector-workspace .app-header h1 {
-	font: 400 clamp(2.1rem, 4vw, 3.1rem) / 1.08 var(--cadence-display);
+	font: 800 clamp(2.1rem, 4vw, 3.1rem) / 1.08 var(--cadence-display);
 	letter-spacing: normal;
-	word-spacing: .08em;
 }
 
 .collector-workspace .footer a {

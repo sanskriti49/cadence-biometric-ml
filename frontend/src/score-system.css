@@ -3,22 +3,11 @@
     to bottom, transparent 0 8px, var(--rule) 8px 9px, transparent 9px 13px
   );
 }
-:root[data-theme="light"] body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.09'/%3E%3C/svg%3E");
-}
-:root[data-theme="light"] .public-page { background: transparent; }
-:root :is(a, button, input, textarea, select, summary):focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 3px;
-}
-:root[data-theme="light"] :is(a, button, input, textarea, select, summary):focus-visible {
-  box-shadow: 0 0 0 2px var(--ink);
-}
 :root :is(.cx-button, .public-button, .site-nav-action, .site-nav-switch, .site-nav-switch > a,
   .theme-toggle, .cx-panel, .cx-lock, .cx-status, .cx-note, .access-panel, .access-field input,
-  .access-toggle, .capture-play, .field-guide-reader, .field-guide-selector label > span,
+  .access-toggle, .field-guide-reader, .field-guide-selector label > span,
   .setup-prompt, .setup-sample-track, .setup-danger, .cx-note textarea) {
-  border-radius: 2px;
+  border-radius: .8rem;
   box-shadow: none;
 }
 :root :is(.cx-button, .public-button):is(:hover, :active):not(:disabled) {
@@ -29,21 +18,16 @@
 :root .site-nav-switch > [aria-current="page"] { border-bottom-color: var(--signal); }
 :root .site-nav .site-nav-inner { min-height: 4rem; }
 :root :is(.cx-monitor-label, .cx-signal-heading, .score-legend, .score-tempo,
-  .cx-note-count, .capture-status, .field-guide-topic, .verdict-measure figcaption, .verdict-legend) {
+  .cx-note-count, .field-guide-topic, .verdict-measure figcaption, .verdict-legend) {
   font-family: var(--cadence-mono);
-  font-size: .68rem;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: .78rem;
+  letter-spacing: 0;
 }
-:root :is(.cx-head h1, .landing-copy h1, .field-guide-hero h1) {
+:root :is(.cx-head h1, .field-guide-hero h1) {
   letter-spacing: normal;
-  word-spacing: .08em;
 }
 :root .cx-head h1 { font-size: clamp(3.15rem, 7vw, 6rem); }
-:root .public-page .landing-intro { align-items: center; }
-:root .public-page .landing-capture,
-:root .access-panel { box-shadow: none; border-radius: 2px; }
-:root .landing-stage [data-route-reveal] { animation: none; }
+:root .access-panel { box-shadow: none; border-radius: 1.1rem; }
 :root .cx-workbench { animation: none; }
 :root .cx-app--session .cx-head { padding-bottom: .8rem; border-bottom: 1px solid var(--rule); }
 :root .cx-workbench { align-items: start; }
@@ -106,7 +90,7 @@
 :root .setup-sample-cells i[data-filled="true"] { opacity: 1; background: var(--signal); }
 :root .setup-sample-track[data-kind="pointer"] i[data-filled="true"] { background: var(--success); }
 .setup-sample-cells i::after { content: ""; position: absolute; right: 0; top: -.58rem; height: .8rem; width: 1px; background: inherit; }
-:root .setup-prompt-text { font-family: var(--cadence-display); font-style: italic; font-size: clamp(1.9rem, 4vw, 3.2rem); }
+:root .setup-prompt-text { font-family: var(--cadence-display); font-size: clamp(1.9rem, 4vw, 3.2rem); }
 :root .settings-layout .setup-card {
   border: 0;
   border-top: 1px solid var(--cx-line-strong);
@@ -125,48 +109,39 @@
 }
 
 
-:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button) {
-  --control-ink: var(--cadence-ink);
-  position: relative;
-  min-height: 2.85rem;
+/* Buttons are keycaps: they sit up, and go down when pressed. */
+:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button) {
+  --cap: var(--cadence-paper);
+  --cap-ink: var(--cadence-ink);
+  min-height: 2.9rem;
+  padding-inline: 1.15rem;
   border: 0;
-  border-radius: 0;
-  padding-inline: 1.05rem 1.4rem;
-  color: var(--control-ink);
-  background: var(--cadence-paper);
-  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
-  box-shadow: none;
-  transition: background-color 150ms ease, color 150ms ease;
+  border-radius: .75rem;
+  color: var(--cap-ink);
+  background: var(--cap);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--cap), #000 32%);
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 150ms ease;
 }
-:root :is(.cx-button--primary, .public-button-primary, .site-nav-action--accent) {
-  --control-ink: var(--ink);
-  background: var(--signal);
+:root:root :is(.cx-button--primary, .public-button-primary, .site-nav-action--accent) { --cap: var(--you); --cap-ink: var(--ink); }
+:root:root .cx-button--danger { --cap: var(--cx-danger-soft); --cap-ink: var(--danger); }
+:root:root :is(.stage, .home > .site-nav) :is(.public-button-primary, .site-nav-action--accent) { --cap: var(--ink); --cap-ink: #fff; box-shadow: 0 4px 0 #6a5a75; }
+:root:root :is(.stage, .home > .site-nav) :is(.public-button-secondary, .theme-toggle) { --cap: #fff; --cap-ink: var(--ink); }
+:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button):hover:not(:disabled) {
+  color: var(--cap-ink);
+  background: color-mix(in srgb, var(--cap), #fff 18%);
+  transform: translateY(1px);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--cap), #000 32%);
 }
-:root .cx-button--danger { --control-ink: var(--danger); }
-:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button):is(:hover, :focus-visible):not(:disabled) {
-  background: var(--cadence-ink);
-  color: var(--cadence-canvas);
+:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button):active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #000;
 }
-:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button):focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 3px var(--signal);
-}
-:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button):disabled {
+:root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button):disabled {
   color: var(--cadence-muted);
   background: var(--cadence-paper);
-  opacity: .6;
+  box-shadow: none;
+  opacity: .7;
   cursor: not-allowed;
-}
-:root :is(.cx-button, .public-button, .recording-controls button)::after {
-  content: "";
-  flex: none;
-  align-self: center;
-  width: .42rem;
-  height: .42rem;
-  margin-inline-start: .65rem;
-  border-block-start: 1.5px solid currentColor;
-  border-inline-end: 1.5px solid currentColor;
-  transform: rotate(45deg);
 }
 :root .cx-button--save::before { display: none; }
 :root .field-guide-selector label span {
@@ -183,7 +158,7 @@
   color: var(--cadence-canvas);
 }
 :root .field-guide-selector input:focus-visible + span {
-  outline: 2px solid var(--signal);
+  outline: 3px solid var(--cadence-accent);
   outline-offset: 2px;
 }
 :root .site-nav-switch > :is(a, button) {
@@ -198,5 +173,5 @@
   background: var(--cadence-paper);
 }
 @media (prefers-reduced-motion: reduce) {
-  :root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .capture-play, .recording-controls button) { transition: none; }
+  :root :is(.cx-button, .public-button, .site-nav-action, .theme-toggle, .recording-controls button) { transition: none; }
 }

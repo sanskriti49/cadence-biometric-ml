@@ -301,16 +301,16 @@ function GuideContent() {
         <div className="field-guide-heading">
           <h2 id="evidence-title">What we measured</h2>
 
-          <p>A replay of the scoring and session logic on public KMT typing and mouse data. The study used held-out people and constructed handovers.</p>
+          <p>A replay of the scoring and session logic on public KMT typing and mouse data. The study used held-out people and constructed handovers. Across all three groups the model wasn’t trained on, it restricted 368 of 446 handovers and wrongly restricted 1 of 38 owners.</p>
 
         </div>
 
         <dl className="field-guide-metrics">
-          <ReplayRate label="Takeover replays restricted" count={134} total={182} />
+          <ReplayRate label="Takeover replays restricted" count={152} total={182} />
 
           <ReplayRate label="Genuine sessions restricted" count={0} total={14} />
 
-          <div><dt>Median time among detected replays</dt><dd>45 <small>sec</small></dd></div>
+          <div><dt>Median time among detected replays</dt><dd>60 <small>sec</small></dd></div>
         </dl>
 
         <p className="field-guide-method">

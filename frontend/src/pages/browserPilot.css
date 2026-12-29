@@ -25,12 +25,12 @@
 .practice-capture p { font-size: .86rem; }
 
 .security-workspace { width: min(75rem, 100% - 3rem); margin-inline: auto; padding: 2rem 0 3.2rem; }
-.security-workspace h1, .security-workspace h2 { margin: 0; color: #162823; letter-spacing: -.03em; }
+.security-workspace h1, .security-workspace h2 { margin: 0; color: #162823; letter-spacing: -.02em; }
 .security-workspace p { margin: .4rem 0 .85rem; }
 .security-workspace a { color: #17634d; text-underline-offset: .18em; }
 .security-intro { display: flex; align-items: end; justify-content: space-between; gap: 1.1rem; margin-bottom: 1.3rem; }
 .security-intro .security-breadcrumb { font-size: .79rem; color: #51635c; margin: 0 0 .45rem; }
-.security-intro h1 { font: 500 clamp(2.1rem, 4vw, 3.1rem)/1.08 var(--cadence-display); letter-spacing: -.045em; }
+.security-intro h1 { font: 500 clamp(2.1rem, 4vw, 3.1rem)/1.08 var(--cadence-display); letter-spacing: -.02em; }
 .security-intro p:last-child { color: #51635c; margin-bottom: 0; }
 .security-workspace .security-jump { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; white-space: nowrap; }
 .security-mode {
@@ -132,15 +132,7 @@
 .rhythm-history .security-activity { padding: .8rem 0 0; margin: 0; border: none; }
 .cadence-takeover { margin-top: 1.25rem; }
 .cadence-takeover select { max-width: 100%; }
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
-
 .cx-pilot {
-  --cadence-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
   --cx-radius: .65rem;
   --cx-radius-lg: 1rem;
 }
@@ -164,7 +156,7 @@
 .cx-pilot-hero h1 {
   margin: 0;
   font: 680 clamp(2.35rem, 5.4vw, 4.25rem)/1.04 var(--cadence-display);
-  letter-spacing: -.045em;
+  letter-spacing: -.02em;
   text-wrap: balance;
 }
 .cx-pilot-hero p {

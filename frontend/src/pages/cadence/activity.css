@@ -12,7 +12,6 @@
   gap: 1.15rem 2rem;
   padding-bottom: 0;
 }
-.activity-head h1 { font-style: italic; }
 .activity p { margin-block: 0; }
 .activity-caption, .activity-filter legend, .activity-days h3, .activity-session-label,
 .activity-counts dd, .activity-total dt, .activity-row time {
@@ -20,7 +19,6 @@
 }
 .activity-caption, .activity-filter legend, .activity-total dt {
   color: var(--cadence-muted);
-  text-transform: uppercase;
   letter-spacing: .07em;
 }
 .activity-filter { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
@@ -46,8 +44,7 @@
 .activity-summary-copy { padding-block: clamp(1rem, 3vw, 1.75rem); }
 .activity-summary h2, .activity-section-head h2, .activity-detail h2 {
   margin: .15em 0;
-  font: 400 clamp(2.15rem, 4vw, 4.05rem)/.99 var(--cadence-display);
-  word-spacing: .08em;
+  font: 800 clamp(2.15rem, 4vw, 4.05rem)/.99 var(--cadence-display);
 }
 .activity-summary-copy h2 + p, .activity-section-head p { color: var(--cadence-muted); }
 .activity-attention {

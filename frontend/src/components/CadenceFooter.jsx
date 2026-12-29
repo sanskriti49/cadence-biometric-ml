@@ -2,8 +2,6 @@ import { useAuth } from "../auth.js";
 import CadenceWordmark from "./CadenceWordmark.jsx";
 import { Link } from "react-router";
 
-const bars = [12, 26, 16, 36, 58, 90, 66, 42, 20, 10, 18, 28, 48, 77, 100, 62, 34, 18, 12, 22, 34, 18, 10, 5];
-
 export default function CadenceFooter({ workspace = false }) {
   const session = useAuth();
   const linkProps = workspace ? { target: "_blank", rel: "noopener", "aria-label": "Cadence home (opens in a new tab)" } : { "aria-label": "Cadence home" };
@@ -16,11 +14,6 @@ export default function CadenceFooter({ workspace = false }) {
           {!workspace && <p>Session protection that checks your typing and mouse rhythm.</p>}
 
         </div>
-
-        {!workspace && <div className="site-footer-trace" aria-hidden="true">
-          {bars.map((height, index) => <i key={index} style={{ "--bar-height": height + "%" }} />)}
-
-        </div>}
 
         <nav className="site-footer-nav" aria-label="Footer">
           <Link to="/guide" target={workspace ? "_blank" : undefined} rel={workspace ? "noopener" : undefined}

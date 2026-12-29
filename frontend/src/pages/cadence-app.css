@@ -9,8 +9,9 @@
 .cx-head h1, .route-message h1 {
   margin: 0;
   color: var(--cadence-ink);
-  font: 400 clamp(2.8rem, 6vw, 5rem)/.98 var(--cadence-display);
-  letter-spacing: -.055em;
+  font: 900 clamp(2.8rem, 6vw, 5rem)/1 var(--cadence-display);
+  font-stretch: 80%;
+  letter-spacing: -.02em;
 }
 .cx-head p, .route-message p { max-width: 52ch; color: var(--cadence-muted); margin: .65rem 0 0; }
 .cx-button {
@@ -68,8 +69,8 @@
 .cx-panel > * + *, .cx-lock > * + * { margin-top: .8rem; }
 .cx-panel h2, .cx-lock h2 {
   margin: 0;
-  font: 400 clamp(1.6rem, 3vw, 2.15rem)/1.11 var(--cadence-display);
-  letter-spacing: -.035em;
+  font: 800 clamp(1.6rem, 3vw, 2.15rem)/1.11 var(--cadence-display);
+  letter-spacing: -.02em;
 }
 .cx-panel p, .cx-lock p { max-width: 66ch; margin-bottom: 0; }
 .cx-panel ul { list-style: none; display: grid; gap: .45rem; padding-left: 0; }
