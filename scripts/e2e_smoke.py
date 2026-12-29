@@ -187,7 +187,15 @@ def main():
 
         if locked:
             page.get_by_role("button", name="Use my passkey").click()
-            expect(page.get_by_text("Thanks, you’re verified.")).to_be_visible(timeout=20_000)
+            # With an admin to read reports, Cadence asks whether the lock was right instead of only saying thanks.
+            asked = page.get_by_text("Was that lock a mistake?")
+            expect(asked.or_(page.get_by_text("Thanks, you’re verified."))).to_be_visible(timeout=20_000)
+            if asked.count():
+                page.get_by_role("button", name="Yes, tell the admin").click()
+                page.get_by_role("button", name="Send to the admin").click()
+                expect(page.get_by_role("heading", name="Sent. Thank you.")).to_be_visible(timeout=20_000)
+                page.get_by_role("button", name="Done").click()
+                print("   wrong lock reported")
         print("7. sign out and back in")
         page.get_by_role("button", name="Sign out").click()
         expect(page).to_have_url(args.origin + "/login", timeout=20_000)

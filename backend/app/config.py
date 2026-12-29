@@ -22,6 +22,8 @@ Cadence
                                    Forwarded headers are never used to derive it.
     ``BBA_GOOGLE_CLIENT_ID`` / ``BBA_GOOGLE_CLIENT_SECRET``  optional; both turn on Google sign-in.
                                    Its redirect URI is ``<BBA_ORIGIN>/login/google``.
+    ``BBA_ADMIN_USERNAMES``        comma-separated accounts that can read problem reports. Create the
+                                   account before naming it here, so nobody else can take the name.
     ``BBA_PROFILE_KEY``            Fernet key that encrypts behavioral profiles
     ``BBA_MODEL_PATH``             encoder directory (default ``models/browser-human-kmt``)
     ``BBA_POLICY_PATH``            optional JSON risk policy overriding the built-in defaults
@@ -111,6 +113,7 @@ class Settings:
     research_mode: bool = False
     google_client_id: str = ""
     google_client_secret: str = ""
+    admin_usernames: Tuple[str, ...] = ()
 
     @property
     def cadence_enabled(self) -> bool:
@@ -241,6 +244,7 @@ class Settings:
             research_mode=_parse_bool(env("BBA_RESEARCH_MODE", "false")),
             google_client_id=env("BBA_GOOGLE_CLIENT_ID", "").strip(),
             google_client_secret=env("BBA_GOOGLE_CLIENT_SECRET", "").strip(),
+            admin_usernames=tuple(name.strip() for name in env("BBA_ADMIN_USERNAMES", "").split(",") if name.strip()),
         )
 
     def __repr__(self) -> str:

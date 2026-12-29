@@ -326,6 +326,10 @@ class PostgresUserRepository(UserRepository):
     def change_password(self, user_id: str, password_hash: str) -> None:
         self._run(lambda conn: conn.execute(CHANGE_PASSWORD_SQL, (password_hash, user_id)))
 
+    def end_sessions(self, user_id: str) -> None:
+        self._run(lambda conn: conn.execute(
+            "UPDATE users SET session_epoch = session_epoch + 1, updated_at = now() WHERE id = %s", (user_id,)))
+
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:
         row = self._run(lambda conn: conn.execute(
             """
@@ -345,6 +349,8 @@ class PostgresUserRepository(UserRepository):
         def revoke(connection):
             with connection.transaction():
                 lock_session(connection, user_id, session_id)
+                if connection.execute("SELECT 1 FROM users WHERE id = %s FOR KEY SHARE", (user_id,)).fetchone() is None:
+                    return  # A deleted account has no session left to end.
                 connection.execute(
                     """
                     INSERT INTO revoked_auth_sessions (user_id, session_id, expires_at)

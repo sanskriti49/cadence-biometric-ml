@@ -24,6 +24,11 @@ const ERRORS = {
   fresh_passkey_required: "Confirm with your passkey to save.",
   grant_mismatch: "That confirmation was for a different change. Please try again.",
   enrollment_rejected: "Some of that activity did not look like live typing. Keep writing and try again.",
+  username_mismatch: "That isn’t this account’s username. Check the capitals.",
+  admin_account: "This account reads problem reports. Take it off the admin list first.",
+  account_busy: "Your account is busy, so nothing was deleted. Try again in a moment.",
+  reports_off: "Reports are turned off here.",
+  report_not_found: "That report is gone. Its account may have been deleted.",
   timeout: "The server took too long to answer. Check your connection and try again.",
 };
 
@@ -56,6 +61,10 @@ export const RESTRICTIONS = {
   sign_in: {
     title: "One more step",
     body: "Your Google sign-in worked. Your passkey makes sure it’s you, not someone using a browser you left open.",
+  },
+  manual: {
+    title: "Locked. See you soon.",
+    body: "You locked this before stepping away. Your passkey opens it again.",
   },
   account: {
     title: "Confirm it’s you to continue",

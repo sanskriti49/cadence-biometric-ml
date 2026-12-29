@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { cadence } from "../../api.js";
 import Button from "../../components/Button.jsx";
+import Filter from "../../components/Filter.jsx";
 import OutcomeBadge from "../../components/OutcomeBadge.jsx";
 import { activityPath } from "../../lib/activity.js";
 import { OUTCOMES } from "../../lib/outcomes.js";
@@ -19,25 +20,6 @@ const number = new Intl.NumberFormat();
 
 function sessionLabel(check) {
   return check.current_session ? "This session" : "Session " + check.session_ref;
-}
-
-function Filter({ legend, options, value, onChange, className = "" }) {
-  return (
-    <fieldset className={"activity-filter " + className}>
-      <legend>{legend}</legend>
-
-      <div>
-        {options.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>
-            {label}
-          </button>
-
-        ))}
-      </div>
-
-    </fieldset>
-
-  );
 }
 
 function Summary({ summary, onReview }) {

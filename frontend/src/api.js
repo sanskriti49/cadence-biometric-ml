@@ -29,7 +29,7 @@ export function normalizeApiBaseUrl(raw) {
 export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
 
-async function request(path, { method = "GET", token = null, dpopKey = null, body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) {
+async function request(path, { method = "GET", token = null, dpopKey = null, body, timeoutMs = DEFAULT_TIMEOUT_MS, signal, endedNotice } = {}) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal?.aborted) cancel();
@@ -67,7 +67,7 @@ async function request(path, { method = "GET", token = null, dpopKey = null, bod
       const message = typeof data?.error?.message === "string" ? data.error.message : null;
       if (code === "use_dpop_nonce" && key && nonce && attempt === 0) continue;
       if (token && response.status === 401 && code !== "invalid_confirmation_password" && code !== "use_dpop_nonce") {
-        expireSession(token);
+        expireSession(token, endedNotice);
       }
       return { ok: false, status: response.status, code, message };
     }
@@ -186,13 +186,18 @@ export async function finishGoogleSignIn({ code, state }) {
   return session.ok ? { ...session, username: result.data.username } : session;
 }
 
+/** Sign out every browser, this one included. */
+export function endSessions({ token }) {
+  return request("/auth/sessions/end", { method: "POST", token });
+}
+
 export function logoutAccount({ token }) {
   return request("/auth/logout", { method: "POST", token, timeoutMs: 5000 });
 }
 
 
-export async function cadence(token, path, { body, method = body === undefined ? "GET" : "POST", signal, timeoutMs } = {}) {
-  const response = await request("/cadence" + path, { method, token, body, signal, timeoutMs });
+export async function cadence(token, path, { body, method = body === undefined ? "GET" : "POST", signal, timeoutMs, endedNotice } = {}) {
+  const response = await request("/cadence" + path, { method, token, body, signal, timeoutMs, endedNotice });
   if (response.ok) return response.data;
   const error = new Error(response.message || "");
   error.code = response.code;

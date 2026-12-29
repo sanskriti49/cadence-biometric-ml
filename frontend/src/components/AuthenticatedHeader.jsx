@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import CadenceWordmark from "./CadenceWordmark.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
-export default function AuthenticatedHeader({ children }) {
+export default function AuthenticatedHeader({ children, onLock }) {
 	const session = useAuth();
 	const pending = useRef(false);
 	const [signingOut, setSigningOut] = useState(false);
@@ -41,6 +41,12 @@ export default function AuthenticatedHeader({ children }) {
 					</span>
 
 					<ThemeToggle />
+					{onLock && (
+						<button type="button" className="site-nav-action auth-logout" onClick={onLock}
+							title="Lock this session before you step away">
+							Lock
+						</button>
+					)}
 					<button
 						type="button"
 						className="site-nav-action auth-logout"

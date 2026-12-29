@@ -4,7 +4,7 @@ import { RESTRICTIONS } from "../../lib/messages.js";
 import Critter from "../../critters/Critter.jsx";
 import CreatePasskey from "./CreatePasskey.jsx";
 
-export default function Locked({ status, busy, onVerify, onRecover, onCreatePasskey }) {
+export default function Locked({ status, busy, onVerify, onRecover, onCreatePasskey, onDispute }) {
   const [recovering, setRecovering] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -36,12 +36,15 @@ export default function Locked({ status, busy, onVerify, onRecover, onCreatePass
           {busy ? "Waiting for your passkey" : "Use my passkey"}
         </Button>
       </div>
-      <p className="sheet-note">Your work is hidden until then, and nothing is lost.</p>
+      <p className="sheet-note">Your work is hidden until then. Anything unsaved stays in this tab.</p>
 
       {!recovering ? (
-        <button type="button" ref={recoveryTrigger} className="cx-linkbutton" onClick={() => setRecovering(true)}>
-          Lost your passkey?
-        </button>
+        <div className="lock-links">
+          {onDispute && <button type="button" className="cx-linkbutton" onClick={onDispute}>This lock is a mistake</button>}
+          <button type="button" ref={recoveryTrigger} className="cx-linkbutton" onClick={() => setRecovering(true)}>
+            Lost your passkey?
+          </button>
+        </div>
 
       ) : (
         <form className="sheet setup-recover" onSubmit={async (event) => {

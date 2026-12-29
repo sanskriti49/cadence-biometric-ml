@@ -26,6 +26,7 @@ DELETIONS = {
     "adaptation_candidates": """
         DELETE FROM browser_adaptation_candidates WHERE received_at <= now() - interval '24 hours'
     """,
+    "reports": "DELETE FROM session_reports WHERE done_at <= now() - interval '180 days'",
     "scores": """
         DELETE FROM browser_risk_windows WHERE received_at <= now() - interval '7 days'
     """,

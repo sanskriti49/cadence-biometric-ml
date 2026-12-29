@@ -43,6 +43,34 @@ export async function operationDigest(text) {
   return btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+export const DELETED_NOTICE = "Your account is deleted, along with everything in it.";
+
+/** Ask the device to forget a passkey its site no longer knows. Not every browser can. */
+async function forgetPasskey(options) {
+  const credentialId = options?.allowCredentials?.[0]?.id;
+  if (!credentialId) return;
+  await globalThis.PublicKeyCredential?.signalUnknownCredential?.({ rpId: options.rpId, credentialId });
+}
+
+/** Delete the signed-in account. Resolves only once the server has really deleted it. */
+export async function deleteAccount(token, { username, password, hasPasskey }) {
+  if (hasPasskey && !passkeysSupported()) {
+    throw Object.assign(new Error("Passkeys are not available in this browser."), { name: "NotSupportedError" });
+  }
+  const { options, ticket } = await cadence(token, "/account/delete/options", { body: { username, password } });
+  const credential = options ? (await askPasskey(options)).toJSON() : undefined;
+  try {
+    await cadence(token, "/account/delete/verify", { body: { ticket, credential } });
+  } catch (error) {
+    // The answer can get lost after the work is done. The account's own session settles it.
+    if (error.status !== 0 && !(error.status >= 500)) throw error;
+    const gone = await cadence(token, "/status", { timeoutMs: 10_000, endedNotice: DELETED_NOTICE })
+      .then(() => false, (reason) => reason.status === 401);
+    if (!gone) throw error;
+  }
+  await forgetPasskey(options).catch(() => {});
+}
+
 export function sessionCheck(token, signal) {
   return passkeyCeremony(token, "/session-check", {
     signal,

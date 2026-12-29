@@ -9,7 +9,8 @@ per-login advisory lock and checks the session is not revoked
 * idle: no behavioral evidence and no passkey check for the idle limit
   (a window that looked like someone else is not evidence of the owner);
 * liveness: a high-confidence replay matches earlier windows;
-* sign_in: a Google sign-in to an account with a passkey, until that passkey is verified.
+* sign_in: a Google sign-in to an account with a passkey, until that passkey is verified;
+* manual: the person locked the session themselves.
 
 Restrictions apply to the submitting login. A verified passkey clears a
 restriction. Saving the note requires a single-use WebAuthn grant bound to
@@ -23,13 +24,15 @@ from hashlib import sha256
 from hmac import compare_digest
 from secrets import token_urlsafe
 
-from psycopg.errors import UniqueViolation
+from psycopg.errors import ForeignKeyViolation, LockNotAvailable, QueryCanceled, UniqueViolation
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from backend.app.auth.errors import InvalidTokenError
 from backend.app.errors import AppError
 from backend.app.repositories.errors import iso_timestamp
 from backend.app.repositories.session_guard import assert_active
+from backend.app.repositories.user_repository import login_key
 from ml.cadence.policy import WINDOW_SECONDS
 
 CAPTURE_TICKET_SECONDS = 90
@@ -80,27 +83,31 @@ class CadenceRepository:
         self.pool.close()
 
     @contextmanager
-    def _active(self, user):
+    def _active(self, user, *, exclusive=False):
         with self.pool.connection() as connection:
-            assert_active(connection, user)
+            assert_active(connection, user, exclusive=exclusive)
             yield connection
 
 
     def rate(self, user, scope, count, seconds, *, per_session=False):
         if per_session:
             scope = f"{scope}:{user.session_id}"
-        with self.pool.connection() as connection:
-            row = connection.execute(
-                """
-                INSERT INTO browser_limits (user_id, scope, until_at, uses)
-                VALUES (%s, %s, now() + make_interval(secs => %s), 1)
-                ON CONFLICT (user_id, scope) DO UPDATE SET
-                  uses = CASE WHEN browser_limits.until_at <= now() THEN 1 ELSE browser_limits.uses + 1 END,
-                  until_at = CASE WHEN browser_limits.until_at <= now() THEN excluded.until_at
-                                  ELSE browser_limits.until_at END
-                WHERE browser_limits.until_at <= now() OR browser_limits.uses < %s
-                RETURNING uses
-                """, (user.id, scope, seconds, count)).fetchone()
+        try:
+            with self.pool.connection() as connection:
+                row = connection.execute(
+                    """
+                    INSERT INTO browser_limits (user_id, scope, until_at, uses)
+                    VALUES (%s, %s, now() + make_interval(secs => %s), 1)
+                    ON CONFLICT (user_id, scope) DO UPDATE SET
+                      uses = CASE WHEN browser_limits.until_at <= now() THEN 1 ELSE browser_limits.uses + 1 END,
+                      until_at = CASE WHEN browser_limits.until_at <= now() THEN excluded.until_at
+                                      ELSE browser_limits.until_at END
+                    WHERE browser_limits.until_at <= now() OR browser_limits.uses < %s
+                    RETURNING uses
+                    """, (user.id, scope, seconds, count)).fetchone()
+        except ForeignKeyViolation:
+            # The account was deleted after this request signed in.
+            raise InvalidTokenError() from None
         if row is None:
             raise AppError("rate_limited", "Too many requests. Wait a moment and try again.", 429)
 
@@ -310,11 +317,11 @@ class CadenceRepository:
                 ON CONFLICT (user_id, session_id) DO UPDATE SET {updates}""",
             (user.id, user.session_id, user.expires_at, *values.values()))
 
-    def _event(self, connection, user, outcome, recorded_at=None):
+    def _event(self, connection, user, outcome, recorded_at=None, reason=None):
         connection.execute(
-            """INSERT INTO browser_step_up_events (user_id, session_id, outcome, recorded_at)
-               VALUES (%s, %s, %s, COALESCE(%s, clock_timestamp()))""",
-            (user.id, user.session_id, outcome, recorded_at))
+            """INSERT INTO browser_step_up_events (user_id, session_id, outcome, recorded_at, reason)
+               VALUES (%s, %s, %s, COALESCE(%s, clock_timestamp()), %s)""",
+            (user.id, user.session_id, outcome, recorded_at, reason))
 
     def _has_profile(self, connection, user):
         return connection.execute("SELECT 1 FROM browser_profiles WHERE user_id = %s AND bundle_id = %s",
@@ -328,7 +335,7 @@ class CadenceRepository:
         connection.execute(
             """DELETE FROM browser_tokens WHERE user_id = %s AND session_id = %s
                AND purpose IN ('grant:note_write', 'webauthn:note_write')""", (user.id, user.session_id))
-        self._event(connection, user, "required", at)
+        self._event(connection, user, "required", at, reason)
         connection.execute(
             """UPDATE browser_takeover_runs SET ended_at = %s,
                    assignment = assignment || jsonb_build_object('restriction', %s::text)
@@ -358,6 +365,14 @@ class CadenceRepository:
         with self._active(user) as connection:
             if connection.execute("SELECT 1 FROM browser_passkeys WHERE user_id = %s", (user.id,)).fetchone():
                 self._restrict(connection, user, "sign_in")
+
+    def lock(self, user):
+        """Lock this session now. Only its passkey opens it again, so an account without one can't lock."""
+        with self._active(user) as connection:
+            if connection.execute("SELECT 1 FROM browser_passkeys WHERE user_id = %s", (user.id,)).fetchone() is None:
+                raise AppError("passkey_required", "Create a passkey first.", 403)
+            if not self._restriction(connection, user):
+                self._restrict(connection, user, "manual")
 
     def _require_unrestricted(self, connection, user):
         if self._restriction(connection, user):
@@ -396,6 +411,8 @@ class CadenceRepository:
             fresh = profile is not None and not restriction and self._evidence_fresh(connection, user, session)
             idle_reference = max(value for value in (session["last_evidence"], session["verified"]) if value) \
                 if (session["last_evidence"] or session["verified"]) else None
+            quiet_since = max(user.issued_at, idle_reference.timestamp() if idle_reference else 0)
+            locks_in = quiet_since + self.settings.idle_timeout_seconds - now.timestamp()
         return {
             "has_passkey": bool(passkey), "recovery_codes_left": codes,
             "revision": profile[0] if profile else None, "sample_count": profile[1] if profile else 0,
@@ -403,6 +420,7 @@ class CadenceRepository:
             "risk": "suspicious" if restriction else session["state"] if recent else "insufficient",
             "evidence_fresh": fresh, "last_evidence_at": iso(idle_reference),
             "verified_at": iso(session["verified"]),
+            "idle_lock_in_seconds": max(0, int(locks_in)) if profile and not restriction else None,
         }
 
     def activity(self, user):
@@ -496,14 +514,39 @@ class CadenceRepository:
             return row[0]
 
     def delete_profiles(self, user, expected_key):
-        with self._active(user) as connection:
+        with self._active(user, exclusive=True) as connection:
             self._require_unrestricted(connection, user)
             self._require_current_key(connection, user, expected_key)
-            connection.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user.id,))
             for table in ("browser_profiles", "browser_risk_windows", "browser_recording_digests",
                           "browser_takeover_runs", "browser_workspace_notes", "browser_replay_sketches",
                           "browser_adaptation_candidates"):
                 connection.execute(f"DELETE FROM {table} WHERE user_id = %s", (user.id,))
+            # Reports already sent stay readable, without the check results that came with them.
+            connection.execute("UPDATE session_reports SET facts = '{}' WHERE user_id = %s", (user.id,))
+
+    def delete_account(self, user, proof):
+        """Delete the account and everything stored for it, or nothing at all.
+
+        ``proof`` is the passkey just verified, as (id, old sign count, new sign count), or None for
+        an account that has no passkey. Both are checked again here, under the lock, because the
+        session or the passkey may have changed while the person was answering the prompt.
+        Every table that holds account data references users with ON DELETE CASCADE.
+        """
+        try:
+            with self.pool.connection() as connection:
+                connection.execute("SET LOCAL statement_timeout = '15s'")
+                connection.execute("SET LOCAL lock_timeout = '5s'")
+                assert_active(connection, user, exclusive=True)
+                self._require_unrestricted(connection, user)
+                if proof is not None:
+                    self._update_sign_count(connection, user, *proof)
+                elif connection.execute("SELECT 1 FROM browser_passkeys WHERE user_id = %s", (user.id,)).fetchone():
+                    raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
+                connection.execute("DELETE FROM auth_login_failures WHERE key = %s", (login_key(user.username),))
+                connection.execute("DELETE FROM users WHERE id = %s", (user.id,))
+        except (LockNotAvailable, QueryCanceled):
+            raise AppError("account_busy", "Your account is busy, so nothing was deleted. Try again in a moment.",
+                           503, headers={"Retry-After": "2"}) from None
 
     @staticmethod
     def _claim_recordings(connection, user, digests):

@@ -25,10 +25,11 @@ The owner signs in, then walks away or hands over the device. Someone else then 
 - does not know the owner's typing and pointer rhythm and cannot reproduce it on demand;
 - may try the obvious workarounds: avoid typing, only use the mouse, wait, reload, sign in again with a known password, or press a "pause" button.
 
-Cadence responds in two ways:
+Cadence responds in three ways:
 
 1. **Behavior.** Every active 15-second window is scored against the owner's enrolled rhythm. Sustained mismatch restricts the session until the owner's passkey is verified. Low scores are remembered for an hour, so pausing between bursts does not clear them.
-2. **Idleness.** A session with no evidence that fits the owner for the idle limit (10 minutes by default) is restricted. A walk-up after a long absence is therefore caught even if the newcomer never types.
+2. **By hand.** The Lock button locks the session at once, for someone about to walk away.
+3. **Idleness.** A session with no evidence that fits the owner for the idle limit (10 minutes by default) is restricted. A walk-up after a long absence is therefore caught even if the newcomer never types. The page warns two minutes ahead; only matching activity or the passkey postpones the lock.
 
 ## In scope: a copied access token used from somewhere else
 
@@ -53,6 +54,9 @@ What that buys, and what was tested:
 | Replayed or scripted behavioral input | Recorded timings can be resubmitted, shifted, rescaled or spliced; scripts produce machine-regular timing. | Server-side liveness checks (`ml/cadence/liveness.py`): high-confidence replay matches restrict the submitting session immediately. Scripted timing is evaluated across multiple windows. The detector still misses heavily modified replays and statistical generators. |
 | Password guessing | Not a session-takeover problem. | Per-username sign-in rate limiting, Argon2id hashing. |
 | Password reset by someone at the desk | A reset needs the account's passkey, never an email or a recovery code alone. It ends every existing session. | Unknown usernames get a made-up passkey ID so the reply looks the same. |
+| Someone at the desk writing to the admin | A report changes nothing: it can't unlock, delete or reveal earlier reports. Reports sent without a passkey check are marked for the admin. | Six reports an hour per account. Exact scores go only to the admin, never back to the sender. |
+| Someone else deleting the account | Deleting can't be undone, so one stolen factor must not be enough. | It needs an unlocked session, the typed username, the password (or a Google sign-in from the last 10 minutes) and the passkey, on a ticket that works once, in that session, for 90 seconds. Everything is rechecked inside the transaction that deletes. Accounts named in `BBA_ADMIN_USERNAMES` are refused, because freeing the name would give the inbox to whoever registers it next. |
+| An admin account taken over | Admins are named by `BBA_ADMIN_USERNAMES` and see other people's usernames, messages and check results. | The inbox needs a passkey on the account and an unlocked session, and checks the admin's rhythm while it is open. |
 | A browser left signed in to Google | Google sign-in to an account with a passkey starts locked (`sign_in`) until that passkey is verified. | Before a passkey exists, a Google sign-in is let in so setup can finish. |
 
 Describe the two protections separately. **DPoP** makes a copied token useless on another client. **Cadence's behavioral check** detects a different human at the keyboard of the owner's own session and asks for the passkey. Neither stops malicious code running inside the owner's browser.

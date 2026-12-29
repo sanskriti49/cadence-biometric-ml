@@ -22,7 +22,7 @@ from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import PublicKeyCredentialDescriptor, UserVerificationRequirement
 
 from backend.app.auth.dependencies import (
-    CurrentUser, _session_id_from_token, claim_sign_in_proof, require_dpop_proof,
+    CurrentUser, _session_id_from_token, claim_sign_in_proof, get_current_user, require_dpop_proof,
 )
 from backend.app.auth.schemas import (
     MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH, TokenResponse,
@@ -124,6 +124,12 @@ def build_router(settings, cadence):
             password_slots.release()
         users.change_password(user.id, password_hash)
         users.clear_login_failures(user.username)
+        return Response(status_code=204)
+
+    @api.post("/sessions/end", status_code=204, response_class=Response,
+              summary="Sign out everywhere, this session included")
+    def end_sessions(user: CurrentUser = Depends(get_current_user), users=Depends(get_user_repository)) -> Response:
+        users.end_sessions(user.id)
         return Response(status_code=204)
 
     def require_google():

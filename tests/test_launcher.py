@@ -38,6 +38,12 @@ def test_google_keys_are_the_only_settings_read_from_env_file(env_file):
         "BBA_GOOGLE_CLIENT_ID": "an-id", "BBA_GOOGLE_CLIENT_SECRET": "a=secret"}
 
 
+def test_admins_are_read_from_env_file(env_file, monkeypatch):
+    monkeypatch.delenv("BBA_ADMIN_USERNAMES", raising=False)
+    path = env_file("BBA_ADMIN_USERNAMES=ana,ben\nBBA_JWT_SECRET_KEY=unused\n")
+    assert start_cadence.settings(("BBA_ADMIN_USERNAMES",), path) == {"BBA_ADMIN_USERNAMES": "ana,ben"}
+
+
 def test_environment_wins_over_env_file(env_file, monkeypatch):
     monkeypatch.setenv("BBA_GOOGLE_CLIENT_ID", "from-shell")
     path = env_file("BBA_GOOGLE_CLIENT_ID=from-file\nBBA_GOOGLE_CLIENT_SECRET=secret\n")

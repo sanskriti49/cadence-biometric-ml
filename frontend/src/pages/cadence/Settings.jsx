@@ -4,7 +4,7 @@ import Button from "../../components/Button.jsx";
 import { setTickEnabled, tickEnabled } from "../../components/metronomeAudio.js";
 import "./settings.css";
 
-export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete }) {
+export default function Settings({ status, busy, onReplacePasskey, onTeachAgain, onDelete, onSignOutEverywhere, onDeleteAccount, children }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [audible, setAudible] = useState(tickEnabled);
   const confirmation = useRef(null);
@@ -63,6 +63,19 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
 
       </div>
 
+      <section className="cx-panel setup-card" aria-labelledby="settings-sessions">
+        <header className="setup-card-heading">
+          <h2 id="settings-sessions">Signed in somewhere else?</h2>
+
+          <p>This signs you out of every browser, this one included.</p>
+
+        </header>
+
+        <Button disabled={busy} onClick={onSignOutEverywhere}>Sign out everywhere</Button>
+
+      </section>
+
+      {children}
 
       <section className="cx-panel setup-card settings-data" aria-labelledby="settings-privacy">
         <header className="setup-card-heading">
@@ -126,6 +139,20 @@ export default function Settings({ status, busy, onReplacePasskey, onTeachAgain,
           </div>
 
         )}
+      </section>
+
+      <section className="cx-panel setup-card" aria-labelledby="settings-account">
+        <header className="setup-card-heading">
+          <h2 id="settings-account">Delete your account</h2>
+
+          <p>Removes you from Cadence completely, on every device.</p>
+
+        </header>
+
+        {status.reports?.admin
+          ? <p>This account reads problem reports, so it can’t be deleted yet. Take it off the admin list first.</p>
+          : <Button variant="danger" disabled={busy} onClick={onDeleteAccount}>Delete my account</Button>}
+
       </section>
 
     </div>

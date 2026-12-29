@@ -92,6 +92,8 @@ sudo certbot reconfigure --cert-name cadence.example.com \
 sudo docker compose exec -T db pg_dump -U cadence cadence | gzip > cadence-$(date +%F).sql.gz
 ```
 
+**People can delete their own account.** It leaves the database at once, but not the backups you already made. Delete old backups regularly, and if you ever restore one, remove accounts that were deleted after it was made.
+
 **Update** (migrations run automatically; take a backup first):
 
 ```bash
@@ -125,6 +127,16 @@ Open <https://localhost>. Browsers refuse passkeys on a page with a certificate 
 For everyday development, `python scripts/start_cadence.py` is simpler and needs no certificate.
 
 The Compose project is named `cadence`. Versions before December 2026 used `behavioral-biometric-auth`. A stack started under the old name keeps its own containers and its own database volume, and this version does not read them.
+
+## Read problem reports (optional)
+
+People can report a wrong lock from the lock screen or Settings. Reports are off until someone is named to read them.
+
+1. Create your account on the site and add a passkey. Do this first, so nobody else can take the name.
+2. Add your username to `.env`. It must match exactly, including capitals: `BBA_ADMIN_USERNAMES=your-username`. Separate several with commas.
+3. Run `sudo docker compose up -d`. On your own computer, restart `python scripts/start_cadence.py` instead.
+
+An **Inbox** link then appears for you, with a count of reports waiting. Answers show up in the sender's Settings.
 
 ## Turn on "Continue with Google" (optional, free)
 

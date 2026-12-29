@@ -39,6 +39,7 @@ export default function LivePrint({ phase, signal, seconds, countdown = "Checkin
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, notes, baton;
     const draw = () => {
+      if (!stage.current) return;
       const now = signal();
       if (Number.isFinite(now?.windowStart)) {
         if (now.notes !== notes) bars.current.setAttribute("d", barsFor(notes = now.notes));

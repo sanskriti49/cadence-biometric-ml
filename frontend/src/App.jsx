@@ -77,7 +77,7 @@ function AccountRoute({ page: Page, title }) {
   const arrivedSignedIn = useRef(Boolean(session));
   let redirect = null;
   if (session) {
-    const returnTo = ["/app", "/app/settings", "/app/teach", "/activity", "/risk-pilot", "/dashboard"].includes(state?.returnTo)
+    const returnTo = ["/app", "/app/settings", "/app/teach", "/app/inbox", "/activity", "/risk-pilot", "/dashboard"].includes(state?.returnTo)
       ? state.returnTo : "/app";
     redirect = <Navigate to={returnTo} replace />;
     if (arrivedSignedIn.current) return redirect;
@@ -101,15 +101,17 @@ function MissingPage() {
   return <PageFrame title="Page not found" page="missing"><NotFound /></PageFrame>;
 }
 
+const SECTIONS = { settings: "Settings", teach: "Practice", inbox: "Inbox" };
+
 function WorkspaceRoute({ activity = false }) {
   const session = useAuth();
   const { pathname } = useLocation();
   const { section } = useParams();
-  if (section && section !== "settings" && section !== "teach") return <MissingPage />;
+  if (section && !SECTIONS[section]) return <MissingPage />;
   if (!session) return <Navigate to="/login" replace state={{ returnTo: pathname }} />;
 
   return (
-    <PageFrame title={activity ? "Activity" : section === "settings" ? "Settings" : section === "teach" ? "Practice" : "Desk"} page="workspace">
+    <PageFrame title={activity ? "Activity" : SECTIONS[section] ?? "Desk"} page="workspace">
       <Cadence view={activity ? "activity" : section ?? "session"} />
 
     </PageFrame>
@@ -118,7 +120,7 @@ function WorkspaceRoute({ activity = false }) {
 }
 
 /** Every signed-in screen counts as one page, so moving between them doesn't reload the workspace. */
-const pageOf = (pathname) => /^\/(?:app(?:\/(?:settings|teach))?|activity|risk-pilot|dashboard)\/?$/i.test(pathname)
+const pageOf = (pathname) => /^\/(?:app(?:\/(?:settings|teach|inbox))?|activity|risk-pilot|dashboard)\/?$/i.test(pathname)
   ? "/app" : pathname;
 
 function renderPage(pathname) {

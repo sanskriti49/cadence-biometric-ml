@@ -89,6 +89,10 @@ class UserRepository(ABC):
         """Replace the password hash and raise the session epoch, which ends every existing session."""
 
     @abstractmethod
+    def end_sessions(self, user_id: str) -> None:
+        """Raise the session epoch, which ends every existing session."""
+
+    @abstractmethod
     def get_session_user(self, user_id: str, session_id: str) -> Optional[UserRecord]:
         """Look up a user only if this session remains active."""
 

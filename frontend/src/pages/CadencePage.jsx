@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { cadence } from "../api.js";
-import { useAuth } from "../auth.js";
+import { cadence, endSessions } from "../api.js";
+import { logOut, useAuth } from "../auth.js";
 import AuthenticatedHeader from "../components/AuthenticatedHeader.jsx";
 import NavSwitch from "../components/NavSwitch.jsx";
 import CadenceFooter from "../components/CadenceFooter.jsx";
@@ -10,18 +10,27 @@ import RecoveryCodes from "../components/RecoveryCodes.jsx";
 import { useHoldCurtain } from "../transition/PageTransition.jsx";
 import useMonitor from "../hooks/useMonitor.js";
 import { errorMessage } from "../lib/messages.js";
-import { grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
+import { canDispute } from "../lib/reports.js";
+import { DELETED_NOTICE, deleteAccount, grantFor, operationDigest, passkeyCeremony, sessionCheck } from "../lib/passkey.js";
 import CreatePasskey from "./cadence/CreatePasskey.jsx";
+import DeleteAccountDialog from "./cadence/DeleteAccountDialog.jsx";
 import Locked from "./cadence/Locked.jsx";
+import MyReports from "./cadence/MyReports.jsx";
+import { Nudge, useCountdown } from "./cadence/Nudge.jsx";
+import ReportDialog from "./cadence/ReportDialog.jsx";
 import Research from "./cadence/Research.jsx";
 import Settings from "./cadence/Settings.jsx";
 import Teach from "./cadence/Teach.jsx";
 import Workspace from "./cadence/Workspace.jsx";
 import "./cadence.css";
 import "./cadence/shell.css";
+import "./cadence/reports.css";
 
 const STATUS_POLL_MS = 15_000, GOOD_NEWS_MS = 6000;
+// A check needs about 15 seconds of typing, so this leaves time to notice and answer.
+const IDLE_WARNING_SECONDS = 120;
 const Activity = lazy(() => import("./cadence/ActivityPage.jsx"));
+const Inbox = lazy(() => import("./cadence/InboxPage.jsx"));
 
 function Steps({ status }) {
   const steps = [["Create a passkey", status.has_passkey], ["Teach your rhythm", Boolean(status.revision)], ["Start working", false]];
@@ -36,7 +45,7 @@ function Steps({ status }) {
 }
 
 export default function CadencePage({ view }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [status, setStatus] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,10 +56,19 @@ export default function CadencePage({ view }) {
   const statusRequest = useRef(null);
 
   useEffect(() => {
-    if (status?.restricted || !status?.revision) pendingNote.current = null;
-  }, [status?.restricted, status?.revision]);
+    if (status && !status.revision) pendingNote.current = null;
+    // A lock cancels an account deletion. It must not reopen for whoever unlocks.
+    if (status?.restricted) setLeaving(false);
+  }, [status]);
   const [lastCheck, setLastCheck] = useState(null);
   const action = useRef(false);
+  const [reporting, setReporting] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const [reportsSent, setReportsSent] = useState(0);
+  const alreadyReported = useRef(false);
+  const [disputable, setDisputable] = useState(false);
+  const [repliesLater, setRepliesLater] = useState(false);
+  const [quietDeadline, setQuietDeadline] = useState(null);
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet === true && statusRequest.current) return null;
@@ -61,6 +79,7 @@ export default function CadencePage({ view }) {
       const next = await cadence(token, "/status", { signal: request.signal });
       if (request.signal.aborted) return null;
       setStatus(next);
+      setQuietDeadline(next.idle_lock_in_seconds == null ? null : Date.now() + next.idle_lock_in_seconds * 1000);
       setLoadError("");
       return next;
     } catch (error) {
@@ -83,7 +102,9 @@ export default function CadencePage({ view }) {
     };
   }, [refresh]);
 
-  const protecting = Boolean(status?.revision && !status.restricted && view === "session" && !codes);
+  const inbox = view === "inbox";
+  // The inbox shows other people's reports, so the admin's rhythm is checked there too.
+  const protecting = Boolean(status?.revision && !status.restricted && (view === "session" || inbox) && !codes);
   const monitor = useMonitor({
     enabled: protecting,
     durationMs: status ? status.window_seconds * 1000 : 0,
@@ -93,6 +114,7 @@ export default function CadencePage({ view }) {
     onResult: (result) => {
       setLastCheck(result);
       if (result.restricted) {
+        setQuietDeadline(null);
         setStatus((current) => current && {
           ...current, restricted: true, restriction_reason: result.restriction_reason, risk: result.risk,
         });
@@ -141,11 +163,47 @@ export default function CadencePage({ view }) {
     await refresh();
   }, "Your rhythm is saved. Protection is on.");
 
-  const verify = () => perform(async () => {
-    await sessionCheck(token);
-    setLastCheck(null);
+  const verify = async () => {
+    const ask = Boolean(status.restricted && status.reports && canDispute(status.restriction_reason)
+      && status.restriction_reason !== "idle" && !alreadyReported.current);
+    const opened = await perform(async () => {
+      await sessionCheck(token);
+      setLastCheck(null);
+      await refresh();
+    }, ask ? null : "Thanks, you’re verified.");
+    if (!opened) return;
+    alreadyReported.current = false;
+    setDisputable(ask);
+  };
+
+  const lock = () => perform(async () => {
+    await cadence(token, "/session/lock", { method: "POST" });
+    navigate("/app");
     await refresh();
-  }, "Thanks, you’re verified.");
+  });
+
+  // Errors go back to the dialog, which sits on top of the page's own notices.
+  async function removeAccount(answers) {
+    if (action.current) return;
+    action.current = true;
+    statusRequest.current?.abort();
+    try {
+      await deleteAccount(token, { ...answers, hasPasskey: status.has_passkey });
+      pendingNote.current = null;
+      logOut({ reason: DELETED_NOTICE });
+    } catch (error) {
+      if (["session_step_up_required", "passkey_changed"].includes(error.code)) refresh();
+      throw error;
+    } finally {
+      action.current = false;
+    }
+  }
+
+  const signOutEverywhere = () => perform(async () => {
+    const result = await endSessions({ token });
+    if (!result.ok) throw Object.assign(new Error(result.message || ""), result);
+    logOut();
+  });
 
   const recover = (password, code) => perform(async () => {
     await cadence(token, "/passkey/recover", { body: { password, code } });
@@ -204,7 +262,8 @@ export default function CadencePage({ view }) {
     body = <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />;
 
   } else if (status.restricted) {
-    body = <Locked status={status} busy={busy} onVerify={verify} onRecover={recover} onCreatePasskey={createPasskey} />;
+    body = <Locked status={status} busy={busy} onVerify={verify} onRecover={recover} onCreatePasskey={createPasskey}
+      onDispute={status.reports && canDispute(status.restriction_reason) ? () => setReporting({ about: "wrong_lock" }) : undefined} />;
 
   } else if (!status.has_passkey) {
     body = <><Steps status={status} /><CreatePasskey busy={busy} onCreate={createPasskey}
@@ -223,7 +282,15 @@ export default function CadencePage({ view }) {
     );
   } else if (view === "settings") {
     body = <Settings status={status} busy={busy} onReplacePasskey={replacePasskey}
-      onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} />;
+      onTeachAgain={() => navigate("/app/teach")} onDelete={deleteRhythm} onSignOutEverywhere={signOutEverywhere}
+      onDeleteAccount={() => setLeaving(true)}>
+      {status.reports && <MyReports token={token} version={reportsSent} onReport={() => setReporting({})} onSeen={refresh} />}
+    </Settings>;
+
+  } else if (inbox) {
+    body = status.reports?.admin
+      ? <Suspense fallback={<p role="status" className="cx-muted">Opening your inbox…</p>}><Inbox token={token} onChange={refresh} /></Suspense>
+      : <header className="hero"><h1>Admins only</h1><p>This page is for the person who runs Cadence. <Link to="/app">Go to your desk</Link></p></header>;
 
   } else {
     body = (
@@ -238,19 +305,48 @@ export default function CadencePage({ view }) {
     );
   }
 
+  const settingUp = Boolean(status && !status.revision && !status.restricted && !codes && !activity);
   const tabs = Boolean(status?.revision && !status.restricted && !codes);
   const desk = tabs && view === "session";
   // Colour says who's here, as on the home page: yellow is you, pink is someone else, blue is the passkey.
-  const field = activity || (tabs && view === "settings") ? "plain" : status?.restricted && !codes ? "key"
+  const field = activity || (tabs && (view === "settings" || inbox)) ? "plain" : status?.restricted && !codes ? "key"
     : desk && lastCheck?.observation === "suspicious" ? "other" : "you";
+  const quietLeft = useCountdown(tabs ? quietDeadline : null, IDLE_WARNING_SECONDS);
+  const replies = status?.reports?.replies ?? 0;
+  const waiting = status?.reports?.waiting ?? 0;
+  let nudge = null;
+  if (quietLeft !== null) {
+    nudge = (
+      <Nudge actions={<Button variant="primary" disabled={busy} onClick={verify}>Stay unlocked</Button>}>
+        Still there? It’s been quiet, so Cadence locks in {quietLeft > 60 ? "2 minutes" : "less than a minute"}. Type a little or use your passkey to stay.
+      </Nudge>
+    );
+  } else if (tabs && disputable) {
+    nudge = (
+      <Nudge actions={<>
+        <Button variant="primary" onClick={() => setReporting({ about: "wrong_lock" })}>Yes, tell the admin</Button>
+        <Button onClick={() => setDisputable(false)}>No</Button>
+      </>}>You’re back in. Was that lock a mistake?</Nudge>
+    );
+  } else if (tabs && replies > 0 && view !== "settings" && !repliesLater) {
+    nudge = (
+      <Nudge actions={<>
+        <Button variant="primary" onClick={() => navigate("/app/settings#reports")}>Read it</Button>
+        <Button onClick={() => setRepliesLater(true)}>Later</Button>
+      </>}>The admin answered your report.</Nudge>
+    );
+  }
   return (
     <div className="app-shell" data-field={field}>
-      <AuthenticatedHeader>
+      <AuthenticatedHeader onLock={tabs ? lock : undefined}>
         {!codes && (
           <NavSwitch className="workspace-nav" aria-label="Sections">
             <Link to="/app" aria-current={view === "session" ? "page" : undefined}>{status && !tabs ? status.restricted ? "Locked" : "Setup" : "Desk"}</Link>
             <Link to="/activity" aria-current={activity ? "page" : undefined}>Activity</Link>
-            {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>Settings</Link>}
+            {tabs && status.reports?.admin && <Link to="/app/inbox" aria-current={inbox ? "page" : undefined}>Inbox
+              {waiting > 0 && <span className="nav-count">{waiting}<span className="sr-only"> waiting</span></span>}</Link>}
+            {tabs && <Link to="/app/settings" aria-current={view === "settings" || view === "teach" ? "page" : undefined}>Settings
+              {replies > 0 && <span className="nav-count">{replies}<span className="sr-only"> new</span></span>}</Link>}
           </NavSwitch>
         )}
       </AuthenticatedHeader>
@@ -264,9 +360,23 @@ export default function CadencePage({ view }) {
             role={notice.kind === "ok" ? "status" : "alert"}>{notice.text}</p>
         )}
         {body}
+        {settingUp && !status.reports?.admin && (
+          <p className="setup-leave">Changed your mind? <button type="button" className="cx-linkbutton" disabled={busy}
+            onClick={() => setLeaving(true)}>Delete this account</button></p>
+        )}
       </main>
 
       {(status || activity) && <CadenceFooter workspace />}
+      {nudge}
+      {leaving && (tabs || settingUp) && <DeleteAccountDialog username={user} hasPassword={status.has_password !== false}
+        hasPasskey={status.has_passkey} onDelete={removeAccount} onClose={() => setLeaving(false)} />}
+      {reporting && <ReportDialog token={token} about={reporting.about} locked={Boolean(status?.restricted)}
+        onClose={() => setReporting(null)}
+        onSent={() => {
+          setDisputable(false);
+          alreadyReported.current = Boolean(status?.restricted);
+          setReportsSent((count) => count + 1);
+        }} />}
     </div>
   );
 }

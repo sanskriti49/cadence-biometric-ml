@@ -132,6 +132,18 @@ const controls = [
     text: "Use Settings and confirm with your passkey. You can set up a new rhythm afterward.",
   },
   {
+    title: "Delete your account",
+    text: "It’s at the end of Settings. You type your username and password, then confirm with your passkey. There’s no way back.",
+  },
+  {
+    title: "Lock it before you leave",
+    text: "Press Lock at the top of the page. Only your passkey opens it again, so nobody gets those first few minutes.",
+  },
+  {
+    title: "Report a wrong lock",
+    text: "Use the link on the lock screen, or Settings. The admin sees why it locked and can answer you. A report never unlocks anything.",
+  },
+  {
     title: "Keep a recovery code",
     text: "Store your one-time recovery codes somewhere separate from this browser. If you lose your passkey, use your usual sign-in and a code to remove it, then create a new passkey.",
   },

@@ -4,7 +4,7 @@ Creates a password-protected PostgreSQL cluster under study-private/local-runtim
 on first run, applies migrations, installs frontend packages if needed, then
 runs the API on 127.0.0.1:8019 and the web app on http://localhost:5193/app.
 Secrets are generated once and kept in study-private/local-runtime/secrets.json.
-The Google sign-in keys are the only settings read from .env; the rest of that file is for Docker.
+Only the Google sign-in keys and BBA_ADMIN_USERNAMES are read from .env; the rest of that file is for Docker.
 """
 import argparse
 from base64 import urlsafe_b64encode
@@ -60,15 +60,20 @@ def local_secrets():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def google_keys(path=ROOT / ".env"):
-    """The Google keys from the environment, else from .env. They work only as a pair."""
+def settings(names, path):
+    """These settings from the environment, else from the file. No other line of it is used."""
     saved = {}
     if path.is_file():
         for line in path.read_text(encoding="utf-8-sig").splitlines():
             name, found, value = line.partition("=")
-            if found and name.strip() in GOOGLE_KEYS:
+            if found and name.strip() in names:
                 saved[name.strip()] = value.strip().strip("\"'")
-    keys = {name: os.environ.get(name, "").strip() or saved.get(name, "") for name in GOOGLE_KEYS}
+    return {name: os.environ.get(name, "").strip() or saved.get(name, "") for name in names}
+
+
+def google_keys(path=ROOT / ".env"):
+    """The Google keys. They work only as a pair."""
+    keys = settings(GOOGLE_KEYS, path)
     missing = [name for name, value in keys.items() if not value]
     if len(missing) == 1:
         raise RuntimeError(f"Google sign-in needs both keys. {missing[0]} is empty.")
@@ -137,7 +142,7 @@ def existing_backend():
             schema = json.load(response)
         with urlopen("http://127.0.0.1:8019/api/v1/health", timeout=2) as response:
             has_dpop_nonce = bool(response.headers.get("DPoP-Nonce"))
-        return health.get("status") == "ok" and "/api/v1/cadence/status" in schema.get("paths", {}) and has_dpop_nonce
+        return health.get("status") == "ok" and "/api/v1/cadence/reports" in schema.get("paths", {}) and has_dpop_nonce
     except (OSError, ValueError):
         return False
 
@@ -181,6 +186,7 @@ def main():
     if backend_running and not existing_backend():
         raise RuntimeError("Port 8019 is in use, but it is not a ready Cadence API. Stop it before starting Cadence.")
     google = google_keys()
+    admins = settings(("BBA_ADMIN_USERNAMES",), ROOT / ".env")
     if backend_running and backend_offers_google() is not all(google.values()):
         raise RuntimeError("Cadence is already running with older code or settings. "
                            "Press Ctrl+C in its window, then run this command again.")
@@ -195,7 +201,7 @@ def main():
                    f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres",
                    "BBA_ORIGIN": origin, "BBA_CORS_ORIGINS": origin,
                    "BBA_JWT_SECRET_KEY": credentials["jwt"], "BBA_PROFILE_KEY": credentials["profile"],
-                   "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1", **google}
+                   "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1", **google, **admins}
     environment.setdefault("OMP_NUM_THREADS", "1")
     processes = []
     try:

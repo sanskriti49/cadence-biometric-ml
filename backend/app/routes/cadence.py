@@ -35,6 +35,7 @@ from backend.app.auth.security import verify_password
 from backend.app.dependencies import get_user_repository
 from backend.app.errors import AppError, error_response
 from backend.app.repositories.cadence import CadenceRepository
+from backend.app.routes.reports import install_reports
 from backend.app.services.scoring import ScoringService
 from backend.app.services.vault import ProfileVault, canonical
 from ml.cadence.events import Recording, StrictModel
@@ -97,6 +98,15 @@ class Window(StrictModel):
     consent: Literal[True]
     ticket: Token
     recording: Recording
+
+
+class Removal(Password):
+    username: str = Field(min_length=1, max_length=64)
+
+
+class RemovalProof(StrictModel):
+    ticket: Token
+    credential: dict | None = None
 
 
 class Note(StrictModel):
@@ -408,6 +418,8 @@ def build_router(settings, cadence):
             authenticator_selection=AuthenticatorSelectionCriteria(user_verification=uv, resident_key=resident))
 
 
+    report_summary = install_reports(api, settings, cadence)
+
     @api.get("/status")
     def status(user: Authenticated):
         state = store.status(user, cadence.policy)
@@ -417,7 +429,8 @@ def build_router(settings, cadence):
                 "enrollment_windows": {"minimum_per_input": MIN_ENROLL_WINDOWS, "maximum": MAX_ENROLL_WINDOWS},
                 "idle_timeout_seconds": settings.idle_timeout_seconds,
                 "evidence_max_age_seconds": settings.evidence_max_age_seconds,
-                "research_mode": settings.research_mode}
+                "research_mode": settings.research_mode,
+                "reports": report_summary(user)}
 
     def without_scores(body):
         """Outside research mode the client sees only coarse observations.
@@ -532,6 +545,12 @@ def build_router(settings, cadence):
         return {"rotated": True, "recovery_codes": codes}
 
 
+    @api.post("/session/lock")
+    def lock_session(user: Authenticated):
+        store.rate(user, "manual-lock", 20, 300, per_session=True)
+        store.lock(user)
+        return {"locked": True}
+
     @api.post("/session-check/options")
     def session_check_options(user: Authenticated):
         store.rate(user, "session-check", 12, 300, per_session=True)
@@ -595,6 +614,47 @@ def build_router(settings, cadence):
         key = store.consume_grant(user, "profile_delete", body.grant)
         store.delete_profiles(user, key)
         cadence.evict_user_cache(user)
+        return {"deleted": True}
+
+
+    def refuse_admin(user):
+        # Admins are recognised by name. Freeing the name would hand the inbox to whoever registers it next.
+        if user.username in settings.admin_usernames:
+            raise AppError("admin_account", "This account reads problem reports. Take it off the admin list first.", 409)
+
+    @api.post("/account/delete/options")
+    def delete_account_options(body: Removal, user: Authenticated, users=Depends(get_user_repository)):
+        """First half: an open session, the typed username and the password. The passkey comes next."""
+        store.rate(user, "account-delete", 5, 900)
+        refuse_admin(user)
+        if body.username != user.username:
+            raise AppError("username_mismatch", "That is not this account's username.", 422)
+        check_password(user, users, body.password)
+        key = store.passkey(user)
+        if key is None:
+            return {"ticket": store.issue(user, "webauthn:account_delete", 90), "options": None}
+        options = authentication_options(key)
+        ticket = store.issue(user, "webauthn:account_delete", 90, options.challenge + key[0], expected_key=key[0])
+        return {"ticket": ticket, "options": json.loads(options_to_json(options))}
+
+    @api.post("/account/delete/verify")
+    def delete_account(body: RemovalProof, user: Authenticated):
+        """Second half: burn the ticket, check the passkey, then delete everything in one transaction."""
+        refuse_admin(user)
+        proof = store.consume(user, "webauthn:account_delete", body.ticket)
+        key = store.passkey(user)
+        if (key is None) != (proof is None) or (key is not None and key[0] != proof[32:]):
+            raise AppError("passkey_changed", "Your passkey changed. Verify it again.", 409)
+        used = None
+        if key is not None:
+            try:
+                verified = verify_assertion(user, body.credential or {}, proof[:32], key)
+            except (WebAuthnException, ValueError, TypeError, KeyError, AttributeError):
+                raise AppError("invalid_passkey", "The passkey could not be verified.", 403) from None
+            used = (key[0], key[2], verified.new_sign_count)
+        store.delete_account(user, used)
+        cadence.evict_user_cache(user)
+        logger.info("account_deleted")
         return {"deleted": True}
 
 
