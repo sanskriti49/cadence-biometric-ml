@@ -17,7 +17,7 @@ It looks only at timing and movement. **What you type is never used to recognise
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["Create a passkey,<br/>then type for<br/>2 minutes"] --> D["Work as usual"]
     D -->|"Every 15 seconds"| E{"Looks<br/>like you?"}
     E -->|Yes| D
