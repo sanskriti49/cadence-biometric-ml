@@ -14,6 +14,12 @@ Only the TLS proxy publishes ports. It sends a strict Content Security Policy, a
 
 The `prune` service sweeps expired tickets, sessions, timing sketches and used DPoP proofs every hour. Outside Docker, schedule `python scripts/prune_expired.py` with `BBA_DATABASE_URL` set.
 
+## Changing the database
+
+Add a new numbered file to `db/migrations`. `scripts/migrate.py` runs each file once, so editing one that has already run changes nothing on existing databases. Wrap it in `BEGIN`/`COMMIT` and keep it safe to repeat (`IF NOT EXISTS`), because a deploy that stops halfway runs its last file again. The previous version of the API keeps running while migrations apply, so don't remove anything it still uses.
+
+A new encrypted column also belongs in the list in `backend/app/rotate_key.py`.
+
 ## Tests
 
 ```bash

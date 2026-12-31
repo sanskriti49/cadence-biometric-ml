@@ -34,6 +34,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = app.state.settings
     logger.info("%s v%s starting (environment=%s)", app.title, app.version, settings.environment)
     cadence = getattr(app.state, "cadence", None)
+    if cadence is not None and hasattr(cadence, "encrypt_saved_notes"):
+        cadence.encrypt_saved_notes()
     if cadence is not None and getattr(settings, "eager_model_load", True):
         warmup = getattr(cadence.scoring, "warmup", None)
         if callable(warmup):

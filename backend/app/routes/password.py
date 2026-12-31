@@ -111,7 +111,7 @@ def pack(factor):
     return (b"s" + value.to_bytes(8, "big") if kind == "step" else b"b" + value) + sha256(sealed).digest()
 
 
-def install_password(api, settings, cadence, check_password, authentication_options, verify_assertion, password_slots):
+def install_password(api, settings, cadence, check_password, authentication_options, verify_assertion, password_gate):
     store = cadence.store
     authenticators = cadence.authenticators
     records = authenticators.records
@@ -206,17 +206,14 @@ def install_password(api, settings, cadence, check_password, authentication_opti
         key, factor = confirm(user, body, "password")
         account = users.get_by_id(user.id)
         new_password = body.new_password.get_secret_value()
-        if not password_slots.acquire(timeout=1.5):
-            raise AppError("auth_busy", "Try again in a moment.", 503, headers={"Retry-After": "1"})
         try:
-            # Only after the passkey, so this can't be used to test guesses at the current password.
-            if account and account.password_hash and verify_password(new_password, account.password_hash):
-                raise AppError("password_unchanged", "That is already your password. Choose a new one.", 422)
-            new_hash = hash_password(new_password)
+            with password_gate:
+                # Only after the passkey, so this can't be used to test guesses at the current password.
+                if account and account.password_hash and verify_password(new_password, account.password_hash):
+                    raise AppError("password_unchanged", "That is already your password. Choose a new one.", 422)
+                new_hash = hash_password(new_password)
         except ValueError:
             raise AppError("invalid_password", "Choose a different password.", 422) from None
-        finally:
-            password_slots.release()
         records.change_password(user, key, factor, account.password_hash if account else "", new_hash)
         logger.info("password_changed")
         return {"changed": True}

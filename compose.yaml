@@ -21,25 +21,20 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Applies each new file in db/migrations once, then exits.
   migrate:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     depends_on:
       db:
         condition: service_healthy
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-cadence}
+      BBA_DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:-cadence}
     volumes:
-      - ./db/migrations:/migrations:ro
-    command: >
-      sh -c 'set -eu;
-      for f in /migrations/*.sql; do
-        echo ">> applying $$f";
-        psql -v ON_ERROR_STOP=1 -h db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f "$$f";
-      done;
-      echo "all migrations applied"'
+      - ./scripts:/app/scripts:ro
+      - ./db:/app/db:ro
+    command: ["python", "scripts/migrate.py"]
     restart: "no"
 
   backend:
@@ -67,7 +62,7 @@ services:
       BBA_INFERENCE_SLOTS: ${BBA_INFERENCE_SLOTS:-4}
       BBA_INFERENCE_QUEUE_SIZE: ${BBA_INFERENCE_QUEUE_SIZE:-32}
       BBA_EAGER_MODEL_LOAD: ${BBA_EAGER_MODEL_LOAD:-true}
-      BBA_SKETCH_CACHE_SIZE: ${BBA_SKETCH_CACHE_SIZE:-4096}
+      BBA_SKETCH_CACHE_SIZE: ${BBA_SKETCH_CACHE_SIZE:-16384}
       BBA_DB_POOL_MIN_SIZE: ${BBA_DB_POOL_MIN_SIZE:-1}
       BBA_DB_POOL_MAX_SIZE: ${BBA_DB_POOL_MAX_SIZE:-12}
       BBA_DB_POOL_TIMEOUT_SECONDS: ${BBA_DB_POOL_TIMEOUT_SECONDS:-5}

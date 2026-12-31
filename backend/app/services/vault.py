@@ -1,7 +1,7 @@
-"""Encrypt behavioral profiles at rest, bound to the account and model they belong to."""
+"""Encrypt rhythms, notes and authenticator keys at rest, bound to the account they belong to."""
 import json
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from backend.app.errors import AppError
 
@@ -11,8 +11,14 @@ def canonical(payload):
 
 
 class ProfileVault:
+    """``key`` may list several keys separated by commas: the first encrypts, and all of them can decrypt."""
+
     def __init__(self, key):
-        self._cipher = Fernet(key)
+        self._cipher = MultiFernet([Fernet(item.strip()) for item in key.split(",")])
+
+    def rekey(self, sealed):
+        """The same contents, encrypted with the first key."""
+        return self._cipher.rotate(bytes(sealed))
 
     def seal(self, binding, payload):
         return self._cipher.encrypt(canonical({"binding": binding, "data": payload}))

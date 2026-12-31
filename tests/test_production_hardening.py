@@ -18,8 +18,10 @@ from backend.app.config import Settings
 from backend.app.errors import AppError
 from backend.app.main import create_app
 from backend.app.observability import MetricsRegistry
-from backend.app.routes.cadence import BoundedBody, _SketchCache
+from backend.app.routes.cadence import BoundedBody
+from backend.app.services.passwords import PasswordGate
 from backend.app.services.scoring import ScoringService
+from backend.app.services.sketches import SketchCache
 from ml.cadence import liveness as L
 from ml.cadence.encoder import TemporalEncoder
 from ml.cadence.model import extract, load_model
@@ -152,45 +154,93 @@ class TestMetricsAndLifecycle:
         assert closed == [True]
 
 
-class TestSketchCacheIsolation:
-    def test_cache_scopes_by_user_and_evicts(self):
-        cache = _SketchCache(max_entries=2, max_prepared=2)
-        calls = {"n": 0}
+class TestSketchCache:
+    @staticmethod
+    def check(cache, scope, ids):
+        """One check, as the window route does it. Returns (hits, misses)."""
+        held = cache.held(scope)
+        sealed = {row_id: b"sealed" for row_id in ids if row_id not in held}
+        return cache.prepare(scope, ids, held, sealed, lambda raw: {"v": 1, "k": [[90., None]], "p": []})[1:]
 
-        def opener(raw):
-            calls["n"] += 1
-            return {"v": 1, "k": [[float(raw[0]), None]], "p": []}
+    def test_scopes_by_session_and_evicts_an_account(self):
+        cache = SketchCache(100)
+        assert self.check(cache, "ana:1", [1, 2]) == (0, 2)
+        assert self.check(cache, "ana:1", [1, 2, 3]) == (2, 1)
+        assert self.check(cache, "ben:1", [1, 2]) == (0, 2)
+        cache.evict_user("ana:")
+        assert self.check(cache, "ana:1", [1, 2]) == (0, 2)
+        assert self.check(cache, "ben:1", [1, 2]) == (2, 0)
 
-        blob = b"\x55payload"
-        out1, h1, m1 = cache.get_many("user-a:key1", [blob], opener)
-        out2, h2, m2 = cache.get_many("user-a:key1", [blob], opener)
-        assert (h1, m1) == (0, 1)
-        assert (h2, m2) == (1, 0)
-        assert calls["n"] == 1
-        assert out1 == out2
+    def test_keeps_only_what_the_last_check_used(self):
+        cache = SketchCache(100)
+        self.check(cache, "ana:1", [1, 2, 3])
+        self.check(cache, "ana:1", [3, 4])
+        assert set(cache.held("ana:1")) == {3, 4} and cache._size == 2
 
-        _, h3, m3 = cache.get_many("user-b:key1", [blob], opener)
-        _, h4, m4 = cache.get_many("user-a:key2", [blob], opener)
-        assert (h3, m3) == (0, 1)
-        assert (h4, m4) == (0, 1)
-        assert calls["n"] == 3
+    def test_disabled_when_zero(self):
+        cache = SketchCache(0)
+        assert self.check(cache, "ana:1", [1]) == self.check(cache, "ana:1", [1]) == (0, 1)
 
-        cache.evict_user("user-a:")
-        _, h5, m5 = cache.get_many("user-a:key2", [blob], opener)
-        assert (h5, m5) == (0, 1)
+    def test_one_session_too_many_does_not_empty_the_cache(self):
+        """Evicting the oldest gave 0 hits here, because sessions take turns."""
+        cache, hits, misses = SketchCache(300), 0, 0
+        for turn in range(60):
+            for session in range(33):
+                found, missed = self.check(cache, f"{session}:s", range(10))
+                if turn >= 10:
+                    hits, misses = hits + found, misses + missed
+        assert hits / (hits + misses) > .6
+        assert cache._size <= 300
 
-    def test_cache_disabled_when_zero(self):
-        cache = _SketchCache(max_entries=0)
-        calls = 0
+    def test_quiet_sessions_make_room_first_and_are_forgotten(self):
+        now = [0.]
+        cache = SketchCache(30, clock=lambda: now[0])
+        self.check(cache, "quiet:1", range(10))
+        now[0] = 100.
+        self.check(cache, "busy:1", range(10))
+        self.check(cache, "busy:2", range(10))
+        self.check(cache, "busy:3", range(10))
+        assert not cache.held("quiet:1") and cache.held("busy:1") and cache.held("busy:2")
+        now[0] = 1100.
+        self.check(cache, "new:1", [1])
+        assert list(cache._sessions) == ["new:1"]
 
-        def opener(raw):
-            nonlocal calls
-            calls += 1
-            return {"raw": raw}
 
-        cache.get_many("u:k", [b"abc"], opener)
-        cache.get_many("u:k", [b"abc"], opener)
-        assert calls == 2
+class TestPasswordGate:
+    def test_a_crowd_is_turned_away_at_once(self):
+        gate, release, entered = PasswordGate(1, waiting=1, timeout=5), threading.Event(), threading.Event()
+
+        def hold():
+            with gate:
+                entered.set()
+                release.wait(5)
+
+        def wait():
+            with gate:
+                return "done"
+
+        with ThreadPoolExecutor(2) as pool:
+            pool.submit(hold)
+            assert entered.wait(2)
+            waiting = pool.submit(wait)
+            while gate._room:
+                time.sleep(.005)
+            started = time.perf_counter()
+            with pytest.raises(AppError) as refused, gate:
+                pass
+            assert time.perf_counter() - started < .5
+            assert refused.value.code == "auth_busy" and refused.value.headers == {"Retry-After": "1"}
+            release.set()
+            assert waiting.result(2) == "done"
+        with gate:
+            pass
+
+    def test_the_place_is_given_back_after_an_error(self):
+        gate = PasswordGate(1, waiting=0)
+        with pytest.raises(ValueError), gate:
+            raise ValueError
+        with gate:
+            pass
 
 
 class TestBoundedBodyContentLength:

@@ -13,6 +13,7 @@ const ERRORS = {
   insufficient_evidence: "Cadence needs a little more typing to learn your rhythm. Keep writing.",
   profile_changed: "Your saved rhythm changed in another tab. The page has been refreshed.",
   profile_unavailable: "Your saved rhythm could not be opened. Please set it up again.",
+  note_unavailable: "Your saved note could not be opened. Nothing was changed. Try again later.",
   rate_limited: "Too many attempts. Wait a moment and try again.",
   too_many_attempts: "Too many sign-in attempts. Wait a few minutes and try again.",
   scoring_busy: "Cadence is busy. It will check again as you keep working.",

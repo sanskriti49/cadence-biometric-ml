@@ -25,7 +25,7 @@ any route runs and records it in dpop_proof_jtis (replay protection).
 2. **Setup.** A new account creates its first passkey without repeating its password if it signed in within the last 10 minutes. After that, or once a rhythm exists, the password (or a recent Google sign-in) is needed. The user receives 8 one-time recovery codes. Enrollment windows go to `/enrollment/sample` for a quality check only; nothing is stored until the user saves with a passkey grant (`/step-up/profile_write`). The profile is encrypted with Fernet and bound to the account and model id.
 3. **Monitoring.** Each window asks for a single-use ticket bound to the session and its DPoP key. The server enforces the window's timing, rejects byte-identical recordings, runs the liveness checks (scripted timing, near-duplicate replay against encrypted sketches of recent and enrollment windows), scores the window, applies the session policy, and stores the score and verdict. A high-confidence replay match restricts the session at once. Raw timings are not stored; short-lived encrypted timing sketches are ([anti-spoofing](ANTI_SPOOFING.md)).
 4. **Restrictions.** A high-confidence replay match restricts the submitting login immediately. Scripted timing and other ambiguous signals contribute low-confidence votes to the existing session policy. Insufficient evidence and partial replay matches abstain. Idleness still restricts after the configured limit (10 minutes by default). A restriction affects only that login and is cleared with a passkey session check.
-5. **Saving the note.** Each protected save requires a user-verified WebAuthn assertion for a `note_write` grant bound to the SHA-256 of the exact text. The grant expires after 60 seconds and is bound to the issuing session and DPoP key. The database consumes it in the same transaction that writes the note. The save confirmation leaves the active capture and risk history intact.
+5. **Saving the note.** Each protected save requires a user-verified WebAuthn assertion for a `note_write` grant bound to the SHA-256 of the exact text. The grant expires after 60 seconds and is bound to the issuing session and DPoP key. The database consumes it in the same transaction that writes the note. The note is stored encrypted and bound to its account. The save confirmation leaves the active capture and risk history intact.
 6. **Adaptation.** High-confidence, liveness-passing windows that also match the enrollment anchor are staged per verified session. A subsequent session check in that session can apply them within the existing drift bound. A restriction or a doubtful window discards that login's candidates. The unlock step never applies candidates from before a restriction.
 
 
@@ -69,7 +69,8 @@ Any failure answers 401 with `WWW-Authenticate: DPoP algs="ES256", error="..."` 
 | `backend/app/auth/dependencies.py` | `get_current_user()`: token, key binding, proof, revocation and replay checks |
 | `backend/app/routes/cadence.py` | Cadence API, WebAuthn ceremonies, request size cap |
 | `backend/app/repositories/cadence.py` | All Cadence state transitions in PostgreSQL |
-| `backend/app/services/` | Scoring off the event loop with bounded concurrency; profile encryption |
+| `backend/app/services/` | Scoring off the event loop with bounded concurrency; encryption; the replay sketch cache; the limit on password hashing |
+| `scripts/migrate.py` | Applies each file in `db/migrations` once |
 | `backend/app/routes/study.py`, `repositories/study.py` | Takeover-study markers, research mode only |
 | `frontend/src/lib/dpop.js` | Session key generation and storage, proof signing |
 | `frontend/src/api.js` | The one place requests are made and signed |
