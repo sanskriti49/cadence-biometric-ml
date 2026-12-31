@@ -50,7 +50,7 @@ BBA_PROFILE_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
 EOF
 ```
 
-Store a copy of `.env` somewhere safe and private, separate from the database backups. Without `BBA_PROFILE_KEY`, no saved rhythm can be opened and everyone has to set up again.
+Store a copy of `.env` somewhere safe and private, separate from the database backups. Without `BBA_PROFILE_KEY`, no saved rhythm or note can be opened and everyone has to set up again.
 
 Leave `BBA_RESEARCH_MODE` off. It shows exact scores, which would help an intruder tune their typing.
 
@@ -101,7 +101,24 @@ git pull
 sudo docker compose up --build -d
 ```
 
+Each file in `db/migrations` runs once and is remembered in the `schema_migrations` table.
+
+**Updating from a version before encrypted notes?** Notes used to be stored as plain text. They are encrypted when the new version first starts, but older backups still contain them, so delete those backups once you have a new one.
+
 **Look at problems:** `sudo docker compose logs --tail 100 backend`
+
+**Replace `BBA_PROFILE_KEY`** if it may have leaked. Take a backup first.
+
+1. Make a new key with `openssl rand -base64 32 | tr '+/' '-_'`. In `.env`, put it first and keep the old one after a comma: `BBA_PROFILE_KEY=new-key,old-key`. Then run `sudo docker compose up -d`.
+2. Encrypt everything again with the new key. People can keep working.
+
+   ```bash
+   sudo docker compose exec backend python -m backend.app.rotate_key
+   ```
+
+3. If that finished without an error, remove the comma and the old key, and run `sudo docker compose up -d` again. Keep the old key for as long as you keep backups made with it.
+
+**Floods of sign-ups or sign-ins** are limited per address in `proxy/nginx.conf`: 30 sign-ups a minute, and 2 sign-in requests a second, with room for short bursts. If another proxy or CDN sits in front of Cadence, every visitor looks like one address, so set nginx's `real_ip_header` first.
 
 ## Common mistakes
 

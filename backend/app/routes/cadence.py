@@ -3,13 +3,11 @@
 Mounted at ``<api_prefix>/cadence``. Every route requires a signed-in session.
 Behavior only decides *when* to ask for the passkey. The passkey is the proof.
 """
-from collections import OrderedDict
 from hashlib import sha256
 import json
 import logging
 from pathlib import Path
 from secrets import choice, token_bytes
-from threading import BoundedSemaphore, Lock
 from time import perf_counter, time
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -37,12 +35,12 @@ from backend.app.errors import AppError, error_response
 from backend.app.repositories.cadence import CadenceRepository
 from backend.app.routes.password import Authenticators, install_password
 from backend.app.routes.reports import install_reports
+from backend.app.services.passwords import PasswordGate
 from backend.app.services.scoring import ScoringService
+from backend.app.services.sketches import SketchCache
 from backend.app.services.vault import ProfileVault, canonical
 from ml.cadence.events import Recording, StrictModel
-from ml.cadence.liveness import (
-    assess, mutual_replay, parse_sketch, prepare_history, prepare_parsed_history, scripted_flags, sketch,
-)
+from ml.cadence.liveness import assess, mutual_replay, scripted_flags, sketch
 from ml.cadence.policy import WINDOW_SECONDS
 from ml.cadence.scoring import (
     MAX_ENROLL_WINDOWS, MIN_ENROLL_WINDOWS, InsufficientEnrollment, Profile, candidate, commit, enroll, quality, score,
@@ -204,100 +202,6 @@ class BoundedBody:
         await self.app(scope, replay, send)
 
 
-class _SketchCache:
-    """Bounded, key-scoped LRU cache for immutable decrypted replay sketches."""
-
-    def __init__(self, max_entries: int, max_prepared: int = 32) -> None:
-        self._max_entries = max(0, int(max_entries))
-        self._lock = Lock()
-        self._entries: OrderedDict = OrderedDict()
-        self._parsed: OrderedDict = OrderedDict()
-
-    def get_many(self, scope: str, sealed_list, opener):
-        """Return ``(sketches, hits, misses)`` preserving order, skipping invalid items."""
-        if self._max_entries == 0 or not sealed_list:
-            out = []
-            for item in sealed_list:
-                try:
-                    out.append(opener(item))
-                except AppError:
-                    continue
-            return out, 0, len(sealed_list)
-        result = []
-        hits = 0
-        misses = 0
-        digest_keys = []
-        for item in sealed_list:
-            raw = bytes(item)
-            digest = sha256(raw).digest()
-            key = (scope, digest)
-            with self._lock:
-                cached = self._entries.get(key)
-                if cached is not None:
-                    self._entries.move_to_end(key)
-            if cached is not None:
-                hits += 1
-                result.append(cached)
-                digest_keys.append(digest)
-                continue
-            misses += 1
-            try:
-                decoded = opener(raw)
-            except AppError:
-                continue
-            with self._lock:
-                self._entries[key] = decoded
-                self._entries.move_to_end(key)
-                while len(self._entries) > self._max_entries:
-                    self._entries.popitem(last=False)
-            result.append(decoded)
-            digest_keys.append(digest)
-        return result, hits, misses
-
-    def prepare(self, scope: str, sealed_list, opener):
-        """Return ``(prepared_history, hits, misses)`` using cached parsed numpy arrays per sketch."""
-        if not sealed_list:
-            return (), 0, 0
-        if self._max_entries == 0:
-            history, hits, misses = self.get_many(scope, sealed_list, opener)
-            return prepare_history(history) if history else (), hits, misses
-        parsed = []
-        hits = 0
-        misses = 0
-        for item in sealed_list:
-            raw = bytes(item)
-            digest = sha256(raw).digest()
-            key = (scope, digest)
-            with self._lock:
-                cached = self._parsed.get(key)
-                if cached is not None:
-                    self._parsed.move_to_end(key)
-            if cached is not None:
-                hits += 1
-                parsed.append(cached)
-                continue
-            misses += 1
-            try:
-                decoded = opener(raw)
-            except AppError:
-                continue
-            arrays = parse_sketch(decoded)
-            with self._lock:
-                self._parsed[key] = arrays
-                self._parsed.move_to_end(key)
-                while len(self._parsed) > self._max_entries:
-                    self._parsed.popitem(last=False)
-            parsed.append(arrays)
-        return (prepare_parsed_history(parsed) if parsed else ()), hits, misses
-
-    def evict_user(self, scope_prefix: str) -> None:
-        with self._lock:
-            for key in [k for k in self._entries if k[0].startswith(scope_prefix)]:
-                del self._entries[key]
-            for key in [k for k in self._parsed if k[0].startswith(scope_prefix)]:
-                del self._parsed[key]
-
-
 class Cadence:
     """Long-lived services for one application instance."""
 
@@ -309,8 +213,7 @@ class Cadence:
         self.scoring = ScoringService(settings, metrics=metrics)
         self.policy = self.scoring.policy
         self.vault = ProfileVault(settings.profile_key)
-        self._key_id = sha256(settings.profile_key.encode("utf-8")).hexdigest()[:16]
-        self._sketch_cache = _SketchCache(getattr(settings, "sketch_cache_size", 4096))
+        self._sketch_cache = SketchCache(settings.sketch_cache_size)
         self.store = CadenceRepository(settings.database_url, settings)
         self.store.model_id = self.model_id
         self.authenticators = Authenticators(self)
@@ -319,18 +222,14 @@ class Cadence:
         return f"{user.id}:{self.model_id}"
 
     def _sketch_scope(self, user):
-        return f"{user.id}:{self._key_id}"
+        return f"{user.id}:{user.session_id}"
 
-    def open_sketches(self, user, sealed):
-        history, hits, misses = self._sketch_cache.get_many(
-            self._sketch_scope(user), sealed, lambda item: self.vault.open(item, f"{user.id}:sketch"))
-        if self.metrics is not None:
-            self.metrics.record_sketch_cache(hits=hits, misses=misses)
-        return history
+    def held_sketches(self, user):
+        return self._sketch_cache.held(self._sketch_scope(user))
 
-    def prepare_sketches(self, user, sealed):
+    def prepare_sketches(self, user, ids, held, sealed):
         prepared, hits, misses = self._sketch_cache.prepare(
-            self._sketch_scope(user), sealed, lambda item: self.vault.open(item, f"{user.id}:sketch"))
+            self._sketch_scope(user), ids, held, sealed, lambda item: self.vault.open(item, f"{user.id}:sketch"))
         if self.metrics is not None:
             self.metrics.record_sketch_cache(hits=hits, misses=misses)
         return prepared
@@ -368,6 +267,25 @@ class Cadence:
     def seal_profile(self, user, profile):
         return self.vault.seal(self.binding(user), profile.to_dict())
 
+    def seal_note(self, user_id, text):
+        return self.vault.seal(f"{user_id}:note", text)
+
+    def open_note(self, user, sealed):
+        try:
+            return self.vault.open(sealed, f"{user.id}:note")
+        except AppError:
+            raise AppError("note_unavailable", "Your saved note could not be opened.", 503) from None
+
+    def encrypt_saved_notes(self):
+        """Encrypt notes saved as plain text before notes were encrypted. Runs when the API starts."""
+        try:
+            moved = self.store.encrypt_notes(self.seal_note)
+        except (DatabaseError, PoolTimeout) as exc:
+            logger.warning("note_encryption_postponed error_type=%s", type(exc).__name__)
+            return
+        if moved:
+            logger.info("notes_encrypted count=%s", moved)
+
     def close(self):
         self.scoring.close()
         self.store.close()
@@ -379,7 +297,7 @@ def build_router(settings, cadence):
     rp_id = relying_party(origin)
     store = cadence.store
     uv = UserVerificationRequirement.REQUIRED
-    password_slots = BoundedSemaphore(2)
+    password_gate = PasswordGate(2)
 
     def setting_up(user, state):
         """A brand-new account, minutes after signing in: nothing is protected yet, so nothing to confirm again."""
@@ -394,13 +312,9 @@ def build_router(settings, cadence):
             return
         if password is None:
             raise AppError("password_required", "Enter your account password to continue.", 403)
-        if not password_slots.acquire(timeout=1.5):
-            raise AppError("auth_busy", "Try again in a moment.", 503, headers={"Retry-After": "1"})
-        try:
-            account = users.get_by_id(user.id)
+        account = users.get_by_id(user.id)
+        with password_gate:
             ok = account and verify_password(password.get_secret_value(), account.password_hash)
-        finally:
-            password_slots.release()
         if not ok:
             raise AppError("invalid_confirmation_password", "That password is not correct.", 401)
 
@@ -421,7 +335,7 @@ def build_router(settings, cadence):
 
 
     report_summary = install_reports(api, settings, cadence)
-    install_password(api, settings, cadence, check_password, authentication_options, verify_assertion, password_slots)
+    install_password(api, settings, cadence, check_password, authentication_options, verify_assertion, password_gate)
 
     @api.get("/status")
     def status(user: Authenticated):
@@ -673,9 +587,10 @@ def build_router(settings, cadence):
         span = recording.span_ms()
         if span > WINDOW_SECONDS * 1000 + 250:
             raise AppError("capture_timing", "That check ran longer than a check window.", 422)
-        revision, sealed, started, finished, sketches = store.consume_capture(user, body.ticket, span)
+        held = cadence.held_sketches(user)
+        revision, sealed, started, finished, sketch_ids, sketches = store.consume_capture(user, body.ticket, span, held)
         profile = cadence.open_profile(user, sealed)
-        history = cadence.prepare_sketches(user, sketches)
+        history = cadence.prepare_sketches(user, sketch_ids, held, sketches)
         probe_sketch = sketch(recording)
         result, live = cadence.scoring.run(
             lambda model: (
@@ -704,11 +619,16 @@ def build_router(settings, cadence):
 
     @api.get("/note")
     def read_note(user: Authenticated):
-        return store.note(user)
+        text, sealed = store.note(user)
+        # Text wins: it is only there when this row has not been encrypted yet.
+        return {"note": text if text is not None else cadence.open_note(user, sealed) if sealed else ""}
 
     @api.post("/note")
     def save_note(body: Note, user: Authenticated):
-        return store.note(user, body.note, body.grant)
+        if body.grant is None:
+            raise AppError("fresh_passkey_required", "Confirm it's you with your passkey to save.", 403)
+        store.save_note(user, sha256(body.note.encode()).digest(), cadence.seal_note(user.id, body.note), body.grant)
+        return {"note": body.note}
 
     if settings.research_mode:
         from backend.app.routes.study import install_study

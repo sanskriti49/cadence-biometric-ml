@@ -24,7 +24,9 @@ Cadence
                                    Its redirect URI is ``<BBA_ORIGIN>/login/google``.
     ``BBA_ADMIN_USERNAMES``        comma-separated accounts that can read problem reports. Create the
                                    account before naming it here, so nobody else can take the name.
-    ``BBA_PROFILE_KEY``            Fernet key that encrypts behavioral profiles
+    ``BBA_PROFILE_KEY``            Fernet key that encrypts rhythms, notes and authenticator keys. To replace
+                                   it, put the new key first and keep the old one after a comma
+                                   (see docs/DEPLOYMENT.md)
     ``BBA_MODEL_PATH``             encoder directory (default ``models/browser-human-kmt``)
     ``BBA_POLICY_PATH``            optional JSON risk policy overriding the built-in defaults
     ``BBA_IDLE_TIMEOUT_SECONDS``   restrict a session after this long without evidence (default 600)
@@ -105,7 +107,7 @@ class Settings:
     inference_timeout_ms: int = 2000
     eager_model_load: bool = True
     metrics_enabled: bool = False
-    sketch_cache_size: int = 4096
+    sketch_cache_size: int = 16_384
     db_pool_min_size: int = 1
     db_pool_max_size: int = 12
     db_pool_timeout_seconds: int = 5

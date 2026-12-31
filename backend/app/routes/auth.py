@@ -29,7 +29,6 @@ it has credentials). The protected resources are enrollment and verification.
 
 from __future__ import annotations
 
-from threading import BoundedSemaphore
 import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -48,6 +47,7 @@ from backend.app.dependencies import get_settings, get_user_repository
 from backend.app.errors import AppError
 from backend.app.repositories.user_repository import UserRecord, UserRepository
 from backend.app.repositories.errors import utc_now
+from backend.app.services.passwords import PasswordGate
 
 
 _DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$iQvErpbpTEqmAh2axv1bPg$oues9llxLbaX40KpLES0NDEavBj7QCcOgzpOVQCy8jI"
@@ -56,12 +56,9 @@ _DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$iQvErpbpTEqmAh2axv1bPg$oues9llxLba
 def build_versioned_router(prefix: str) -> APIRouter:
     """Build the authentication router under ``prefix`` (e.g. ``/api/v1``)."""
     api = APIRouter(prefix=prefix, tags=["auth"])
-    password_slots = BoundedSemaphore(4)
-
-    def acquire_password_slot():
-        if not password_slots.acquire(timeout=1.5):
-            raise AppError("auth_busy", "Try the authentication request again.", 503, headers={"Retry-After": "1"})
-
+    # Separate, so a flood of sign-ups can't keep people from signing in.
+    sign_up_gate = PasswordGate(2, waiting=8)
+    sign_in_gate = PasswordGate(2, waiting=8)
 
     @api.post(
         "/auth/register",
@@ -74,11 +71,8 @@ def build_versioned_router(prefix: str) -> APIRouter:
         payload: RegisterRequest,
         repository: UserRepository = Depends(get_user_repository),
     ) -> UserResponse:
-        acquire_password_slot()
-        try:
+        with sign_up_gate:
             password_hash = hash_password(payload.password)
-        finally:
-            password_slots.release()
         timestamp = utc_now()
         user = UserRecord(
             id=str(uuid.uuid4()),
@@ -113,11 +107,8 @@ def build_versioned_router(prefix: str) -> APIRouter:
         proof = require_dpop_proof(request)
         claim_sign_in_proof(request, proof)
         user = repository.get_by_username(payload.username)
-        acquire_password_slot()
-        try:
+        with sign_in_gate:
             valid = verify_password(payload.password, user.password_hash if user and user.password_hash else _DUMMY_HASH)
-        finally:
-            password_slots.release()
         if user is None or not user.password_hash or not valid:
             repository.record_login_failure(payload.username, settings.login_max_failures,
                                             settings.login_lockout_seconds)

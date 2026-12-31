@@ -52,6 +52,7 @@ What that buys, and what was tested:
 | Malware on the owner's device, or a full browser compromise | It controls the page, the input events and the browser process. Web Crypto keys are software keys kept in the browser profile: "non-extractable" is enforced by the browser, not by hardware, and a copied profile can carry the key with it. | Endpoint security. Cadence does not claim hardware-backed device binding. |
 | A deliberate imitation attack by someone who has studied the owner's timing, or synthetic input generated from the owner's statistics | Behavioral biometrics are a soft factor. In simulation, tempo-matched imitators and statistical bots are accepted by the model most of the time ([anti-spoofing](ANTI_SPOOFING.md)). | A user-verified passkey confirmation for each protected write, bound to the exact text. |
 | Replayed or scripted behavioral input | Recorded timings can be resubmitted, shifted, rescaled or spliced; scripts produce machine-regular timing. | Server-side liveness checks (`ml/cadence/liveness.py`): high-confidence replay matches restrict the submitting session immediately. Scripted timing is evaluated across multiple windows. The detector still misses heavily modified replays and statistical generators. |
+| A flood of anonymous sign-ups or sign-ins | Hashing passwords is slow on purpose, so a flood could hold every request thread and stop rhythm checks. | Limits per address at the proxy, and a small cap on password hashing in the API. A large flood from many addresses can still make sign-in answer "busy". |
 | Password guessing | Not a session-takeover problem. | Per-username sign-in rate limiting, Argon2id hashing. |
 | Password reset by someone at the desk | A reset needs the account's passkey, never an email or a recovery code alone. If the account has an authenticator app, it needs a code too. It ends every existing session. | Unknown usernames get a made-up passkey ID so the reply looks the same. |
 | Someone at the desk writing to the admin | A report changes nothing: it can't unlock, delete or reveal earlier reports. Reports sent without a passkey check are marked for the admin. | Six reports an hour per account. Exact scores go only to the admin, never back to the sender. |
@@ -86,7 +87,7 @@ Describe the two protections separately. **DPoP** makes a copied token useless o
 - Enrollment happens in one sitting. Gradual drift is handled by a slow, bounded, passkey-committed profile update ([anti-spoofing](ANTI_SPOOFING.md)).
 - **Replay sketches.** To recognize modified replays, encrypted timing sketches (no key identities, no positions) are kept for 24 hours and with the profile.
 - **Browser interruption rates are unmeasured.** The KMT recordings do not represent assistive input tools, free browser activity, or recurring use across days.
-- Behavioral profiles are stored encrypted with a server key. Anyone with the key and database can read the enrolled embeddings. They do not contain typed characters.
+- Behavioral profiles and notes are stored encrypted with a server key. Anyone with the key and database can read the enrolled embeddings and the notes. The embeddings do not contain typed characters.
 
 ## Local performance measurements
 

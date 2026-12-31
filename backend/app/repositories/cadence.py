@@ -599,7 +599,8 @@ class CadenceRepository:
                 raise AppError("profile_required", "Set up your rhythm first.", 409)
             return self._issue(connection, user, "capture-live", CAPTURE_TICKET_SECONDS, str(profile[0]).encode())
 
-    def consume_capture(self, user, token, span_ms):
+    def consume_capture(self, user, token, span_ms, held=()):
+        """Burn a capture ticket and load what scoring needs. Sketches whose id is in ``held`` are not sent again."""
         with self._active(user) as connection:
             revision, expires = self._consume(connection, user, "capture-live", token)
             started = expires - timedelta(seconds=CAPTURE_TICKET_SECONDS)
@@ -612,14 +613,18 @@ class CadenceRepository:
                 (user.id, self.model_id)).fetchone()
             if profile is None or str(profile[0]).encode() != revision:
                 raise AppError("profile_changed", "Your saved rhythm changed during the check.", 409)
-            sketches = [row[0] for row in connection.execute(
-                """(SELECT ciphertext FROM browser_replay_sketches WHERE user_id = %s AND source = 'enrollment')
+            ids = [row[0] for row in connection.execute(
+                """(SELECT id FROM browser_replay_sketches WHERE user_id = %s AND source = 'enrollment')
                    UNION ALL
-                   (SELECT ciphertext FROM browser_replay_sketches
+                   (SELECT id FROM browser_replay_sketches
                     WHERE user_id = %s AND source = 'live' AND received_at > clock_timestamp() - interval '24 hours'
                       AND (session_id IS NULL OR session_id = %s)
                     ORDER BY id DESC LIMIT %s)""", (user.id, user.id, user.session_id, SKETCH_HISTORY)).fetchall()]
-        return *profile, started, finished, sketches
+            missing = [row_id for row_id in ids if row_id not in held]
+            sketches = dict(connection.execute(
+                "SELECT id, ciphertext FROM browser_replay_sketches WHERE user_id = %s AND id = ANY(%s)",
+                (user.id, missing)).fetchall()) if missing else {}
+        return *profile, started, finished, ids, sketches
 
     def observe(self, user, revision, window, observation, active_seconds, started, finished, policy, digests,
                 liveness=None, sketch=None, candidate=None):
@@ -752,25 +757,41 @@ class CadenceRepository:
         return pending
 
 
-    def note(self, user, text=None, grant=None):
-        """Read the note, or atomically consume its confirmation and save it."""
+    def note(self, user):
+        """The saved note as ``(plain text, ciphertext)``. At most one matters: see migration 017."""
         with self._active(user) as connection:
-            if text is None:
-                if not self._has_profile(connection, user):
-                    raise AppError("profile_required", "Set up your rhythm first.", 409)
-                self._require_unrestricted(connection, user)
-            else:
-                if grant is None:
-                    raise AppError("fresh_passkey_required", "Confirm it's you with your passkey to save.", 403)
-                self._consume_grant(connection, user, "note_write", grant, digest(text))
-                profile = connection.execute(
-                    "SELECT 1 FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR SHARE",
-                    (user.id, self.model_id)).fetchone()
-                if profile is None:
-                    raise AppError("profile_required", "Set up your rhythm first.", 409)
-                connection.execute(
-                    """INSERT INTO browser_workspace_notes (user_id, note) VALUES (%s, %s)
-                       ON CONFLICT (user_id) DO UPDATE SET note = excluded.note""", (user.id, text))
-            saved = connection.execute("SELECT note FROM browser_workspace_notes WHERE user_id = %s",
-                                       (user.id,)).fetchone()
-        return {"note": saved[0] if saved else ""}
+            if not self._has_profile(connection, user):
+                raise AppError("profile_required", "Set up your rhythm first.", 409)
+            self._require_unrestricted(connection, user)
+            return connection.execute("SELECT note, ciphertext FROM browser_workspace_notes WHERE user_id = %s",
+                                      (user.id,)).fetchone() or (None, None)
+
+    def save_note(self, user, operation, sealed, grant):
+        """Atomically consume the confirmation given for this exact text and save it, encrypted."""
+        with self._active(user) as connection:
+            self._consume_grant(connection, user, "note_write", grant, operation)
+            profile = connection.execute(
+                "SELECT 1 FROM browser_profiles WHERE user_id = %s AND bundle_id = %s FOR SHARE",
+                (user.id, self.model_id)).fetchone()
+            if profile is None:
+                raise AppError("profile_required", "Set up your rhythm first.", 409)
+            connection.execute(
+                """INSERT INTO browser_workspace_notes (user_id, ciphertext) VALUES (%s, %s)
+                   ON CONFLICT (user_id) DO UPDATE SET ciphertext = excluded.ciphertext, note = NULL""",
+                (user.id, sealed))
+
+    def encrypt_notes(self, seal, batch=200):
+        """Replace plain text notes with ``seal(user id, text)``. Several workers can run this at once."""
+        moved = 0
+        while True:
+            with self.pool.connection() as connection:
+                rows = connection.execute(
+                    """SELECT user_id, note FROM browser_workspace_notes WHERE note IS NOT NULL
+                       LIMIT %s FOR UPDATE SKIP LOCKED""", (batch,)).fetchall()
+                for user_id, text in rows:
+                    connection.execute(
+                        "UPDATE browser_workspace_notes SET ciphertext = %s, note = NULL WHERE user_id = %s",
+                        (seal(user_id, text), user_id))
+            moved += len(rows)
+            if len(rows) < batch:
+                return moved

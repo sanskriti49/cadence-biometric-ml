@@ -80,6 +80,10 @@ def google_keys(path=ROOT / ".env"):
     return keys
 
 
+def database_url(credentials, port):
+    return f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres"
+
+
 def start_database(credentials, port):
     binaries = postgres_bin()
     data = RUNTIME / "postgres"
@@ -98,12 +102,8 @@ def start_database(credentials, port):
     if not running:
         subprocess.run([*control, "-l", RUNTIME / "postgres.log", "-o",
                         f"-h 127.0.0.1 -p {port}", "-w", "start"], check=True)
-    connection = [tool(binaries, "psql"), "-X", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
-                  "-p", str(port), "-U", "postgres", "-d", "postgres", "-q", "-w"]
-    for migration in sorted((ROOT / "db/migrations").glob("*.sql")):
-        subprocess.run([*connection, "-f", migration], check=True,
-                       env={**os.environ, "PGPASSWORD": credentials["database"],
-                            "PGOPTIONS": "-c client_min_messages=warning"})
+    subprocess.run([sys.executable, ROOT / "scripts/migrate.py"], check=True,
+                   env={**os.environ, "BBA_DATABASE_URL": database_url(credentials, port)})
 
 
 def wait_until_ready(url, process):
@@ -197,8 +197,7 @@ def main():
         subprocess.run(["npm.cmd" if WINDOWS else "npm", "--prefix", "frontend", "ci"], check=True)
     origin = "http://localhost:5193"
     api = "http://127.0.0.1:8019"
-    environment = {**os.environ, "BBA_DATABASE_URL":
-                   f"postgresql://postgres:{credentials['database']}@127.0.0.1:{port}/postgres",
+    environment = {**os.environ, "BBA_DATABASE_URL": database_url(credentials, port),
                    "BBA_ORIGIN": origin, "BBA_CORS_ORIGINS": origin,
                    "BBA_JWT_SECRET_KEY": credentials["jwt"], "BBA_PROFILE_KEY": credentials["profile"],
                    "BBA_API_ORIGIN": origin, "VITE_API_BASE_URL": "/api/v1", **google, **admins}

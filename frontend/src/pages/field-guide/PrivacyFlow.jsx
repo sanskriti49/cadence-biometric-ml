@@ -2,7 +2,7 @@ const lanes = [
   ["While you work", "When keys go down and up, and how the mouse moves", "The result, plus a fingerprint of the sample for 24 hours to block replays"],
   ["When you teach Cadence", "The same timing, a few samples of it", "Your rhythm, encrypted, once you save it with your passkey"],
   ["When you report a problem", "What you write, your browser’s name, and why it locked", "The report, with this session’s last few check results, for the admin. Answered reports go after about six months"],
-  ["When you save a note", "The note’s text, only when you press Save", "The note, stored apart from your rhythm"],
+  ["When you save a note", "The note’s text, only when you press Save", "The note, encrypted and stored apart from your rhythm"],
 ];
 
 export default function PrivacyFlow() {

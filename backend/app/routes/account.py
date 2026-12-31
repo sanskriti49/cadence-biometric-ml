@@ -11,7 +11,6 @@ from hashlib import sha256
 from hmac import compare_digest, digest as hmac_digest
 import json
 from secrets import token_hex, token_urlsafe
-from threading import BoundedSemaphore
 from time import time
 import uuid
 
@@ -35,6 +34,7 @@ from backend.app.repositories.errors import utc_now
 from backend.app.repositories.user_repository import UserRecord, UsernameExistsError
 from backend.app.routes import cadence as cadence_routes
 from backend.app.services import google
+from backend.app.services.passwords import PasswordGate
 from ml.cadence.events import StrictModel
 
 RESET_SECONDS = 120
@@ -65,7 +65,7 @@ def build_router(settings, cadence):
     api = APIRouter(prefix=settings.api_prefix + "/auth", tags=["auth"])
     store = cadence.store
     rp_id = cadence_routes.relying_party(settings.origin)
-    password_slots = BoundedSemaphore(2)
+    password_gate = PasswordGate(2)
 
     def seal(purpose, seconds, **values):
         return cadence.vault.seal(purpose, {**values, "exp": time() + seconds}).decode()
@@ -118,14 +118,11 @@ def build_router(settings, cadence):
         store.record_passkey_use(user, key[0], key[2], verified.new_sign_count)
         # Only the passkey's holder gets this far, so asking for a code tells a stranger nothing.
         factor = cadence.authenticators.check(user, body.code)
-        if not password_slots.acquire(timeout=1.5):
-            raise AppError("auth_busy", "Try again in a moment.", 503, headers={"Retry-After": "1"})
         try:
-            password_hash = hash_password(body.password)
+            with password_gate:
+                password_hash = hash_password(body.password)
         except ValueError:
             raise AppError("invalid_password", "Choose a different password.", 422) from None
-        finally:
-            password_slots.release()
         cadence.authenticators.records.reset_password(user, factor, password_hash)
         return Response(status_code=204)
 
